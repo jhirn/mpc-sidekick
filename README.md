@@ -6,8 +6,8 @@ MPC hides behind menus: **Prev Track**, **Next Track**, **New Track**.
 
 It's built for an iPad on a stand next to the MPC, but any browser works.
 
-> **Status: pre-alpha.** Tested against a fake MPC only. On a real MPC the script can't reach
-> the relay yet: its Lua has no `io`, so the file bridge needs replacing.
+> **Status: pre-alpha.** The script is tested against a fake MPC; the relay and file bridge
+> also run on a real one. The whole thing has not been run inside the MPC app yet.
 > See [docs/hardware-checklist.md](docs/hardware-checklist.md).
 
 ## How it works
@@ -19,6 +19,8 @@ MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──
 
 - **`script/MpcSidekick.lua`** is an MPC 3.10 controller script. Every 50 ms it reads the
   Q-Links, the mode and the current track, writes them as JSON, and runs any queued commands.
+- **`bridge/`** is a small C library the script loads to read and write those files, because
+  the MPC's Lua has no `io`.
 - **`relay/`** is a small static Go binary that runs on the MPC. It serves the page plus
   `GET /events` (live push), `GET /state` and `POST /cmd` on port 6740. The page is
   embedded in the binary.
@@ -29,6 +31,7 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 
 - MPC Live III on MPC OS 3.10.x, with root SSH (`ssh root@mpc-live-iii` works)
 - [mise](https://mise.jdx.dev). It installs Go, Python, Lua and StyLua for this repo.
+- clang, plus either `ld.lld` or a Rust toolchain (for its `rust-lld`), to build the bridge
 
 ## Quick start
 
@@ -48,7 +51,7 @@ cp mise.local.toml.example mise.local.toml # add your salt (docs/signing.md)
 mise run mpc:verify-salt                   # prove the salt before using it
 mise run deploy                            # build, sign, copy relay + script
 mise run mpc:restart                       # save your project first!
-mise run mpc:logs                          # expect: MpcSidekick: loaded; io=true ...
+mise run mpc:logs                          # expect: MpcSidekick: loaded; bridge=true ...
 ```
 
 Then open `http://mpc-live-iii:6740` on the iPad. In Safari, use Share → Add to Home Screen.
@@ -68,6 +71,7 @@ Then open `http://mpc-live-iii:6740` on the iPad. In Safari, use Share → Add t
 ## Layout
 
 ```
+bridge/       bridge.c, the script's file access (runs inside the MPC app)
 relay/        Go relay (main.go, server.go, tests) + web/index.html
 script/       MpcSidekick.lua + .ini template (signed at build time)
 tests/        mock_mpc.lua (fake MPC API) + run.lua (script tests)

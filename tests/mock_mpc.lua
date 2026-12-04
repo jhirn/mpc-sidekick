@@ -135,7 +135,14 @@ function M.loadScript(dir, opts)
 			ORIGINAL_PRINT(...)
 		end
 	end
-	local chunk = assert(loadfile("script/MpcSidekick.lua"))
+	-- The MPC's Lua has no io or os, so hide them. The file bridge is the real one.
+	_G.SIDEKICK_LIB = opts and opts.lib or "tmp/bridge-host.so"
+	local env = {}
+	for k, v in pairs(_G) do
+		env[k] = v
+	end
+	env._G, env.io, env.os = env, nil, nil
+	local chunk = assert(loadfile("script/MpcSidekick.lua", "t", env))
 	chunk()
 	return fake
 end

@@ -9,7 +9,7 @@
 | `relay/web/index.html` | Browser (iPad Safari) | 4x4 grid + buttons, live via `/events` |
 
 Why a relay at all: iPad Safari has no Web MIDI, and a controller script can only talk
-MIDI or (we hope) files. The relay turns that into plain HTTP.
+MIDI or, through a native library, files. The relay turns that into plain HTTP.
 
 ## Script ↔ relay contract
 
@@ -36,6 +36,15 @@ lays them out that way and has a setting to switch to row-major.
 everything already in the file. Only one writer ever touches each file, so there are no
 lock or truncation races. `seq` starts at the relay's start time in milliseconds, so a
 relay restart never reuses a number.
+
+## File bridge
+
+The MPC's Lua has no `io` or `os`, but `package.loadlib` works, so the script loads
+`/data/mpc-sidekick/bridge.so` (`bridge/bridge.c`). The MPC doesn't export the Lua C API, so the
+library reads its string arguments straight from Lua 5.4's memory layout and never writes to it.
+It answers by how many values it returns. It reads through `process_vm_readv`, so a wrong pointer
+is an error, not a crash of the MPC app. The script refuses to use it on any Lua but 5.4 (5.5 lays
+strings out differently). Measured on the Live III: 55 µs per write.
 
 ## HTTP API (port 6740)
 
@@ -73,14 +82,10 @@ All calls are guarded (`pcall`, plus a log line the first time something is miss
 | Current track | `mpc.tracks.currentTrack.Name/Index`, `SizeNormalTracks()` | yes |
 | Next / prev track | `mpc.controlSurface.trackInc/trackDec` `.Press()/.Release()` | yes |
 | New track | `mpc.tracks.CreateTrack()` | **no**, listed in the API dump only |
-| File bridge | Lua `io.open`, `os.rename` | **unknown**, logged on load |
+| File bridge | `package.loadlib` | yes (Addin Restore); our library only in its own process |
 
 ## Ideas / next
 
-- **No-hardware port:** have the relay register its own ALSA sequencer client (as
-  `mpc-addin-remote` does) so the script's `.ini` binds to it, no USB device needed. This
-  is also Plan B if `io` turns out to be unavailable: MIDI SysEx through that port
-  replaces the files.
 - Merge the Q-Link export into the Launch Control XL 3 script, so one script drives both.
 - More buttons: anything under `mpc.controlSurface.*` is one entry in `ACTIONS` plus one
   in the relay's allow-list.

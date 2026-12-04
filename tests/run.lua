@@ -52,12 +52,12 @@ end
 
 ------------------------------------------------------------------------------- tests ---
 
-test("OnLoad reports io and starts the 50 ms timer", function()
+test("OnLoad reports the bridge and starts the 50 ms timer", function()
 	reset()
 	local f = mock.loadScript(TMP)
 	MpcSidekick.OnLoad()
 	assert(f.world.timerMs == 50, "timer not started at 50 ms")
-	assert(contains(f.logs[1], "loaded; io=true"), "load line missing: " .. tostring(f.logs[1]))
+	assert(contains(f.logs[1], "loaded; bridge=true"), "load line missing: " .. tostring(f.logs[1]))
 end)
 
 test("first tick writes state with mode, track and 16 Q-Links", function()
@@ -157,6 +157,45 @@ test("missing APIs degrade without errors", function()
 	MpcSidekick.HandleTimer()
 	local s = readFile(TMP .. "/state.json")
 	assert(contains(s, '{"n":"","v":"","p":null}'), "empty Q-Links not written: " .. tostring(s))
+end)
+
+test("a missing bridge library is logged and stops the script", function()
+	reset()
+	local f = mock.loadScript(TMP, { lib = "tmp/missing.so" })
+	MpcSidekick.OnLoad()
+	assert(contains(f.logs[1], "bridge=false"), tostring(f.logs[1]))
+	assert(f.world.timerMs == nil, "timer must not start")
+	MpcSidekick.HandleTimer()
+end)
+
+test("another Lua version is refused", function()
+	local real = _VERSION
+	_G._VERSION = "Lua 5.5"
+	local f = mock.loadScript(TMP)
+	_G._VERSION = real
+	MpcSidekick.OnLoad()
+	assert(contains(f.logs[1], "bridge=false") and f.world.timerMs == nil, tostring(f.logs[1]))
+end)
+
+test("a missing relay folder is logged, not fatal", function()
+	local f = mock.loadScript("tmp/no-such-dir")
+	MpcSidekick.OnLoad()
+	MpcSidekick.HandleTimer()
+	assert(contains(f.logs[#f.logs], "cannot write"), tostring(f.logs[#f.logs]))
+end)
+
+test("the bridge refuses bad arguments", function()
+	reset()
+	local write = assert(package.loadlib("tmp/bridge-host.so", "sidekick_write"))
+	local function n(...)
+		return select("#", ...)
+	end
+	assert(n(write()) == 0 and n(write(TMP)) == 0 and n(write(TMP, 5)) == 0 and n(write({}, "x")) == 0)
+	assert(n(write(TMP, "x", "extra")) == 0 and n(write(("d"):rep(300), "x")) == 0)
+	assert(readFile(TMP .. "/state.json") == nil)
+	local long = ("0123456789"):rep(3000)
+	assert(n(write(TMP, "short")) == 1 and readFile(TMP .. "/state.json") == "short")
+	assert(n(write(TMP, long)) == 1 and readFile(TMP .. "/state.json") == long)
 end)
 
 test("logs tick cost every 200 ticks", function()

@@ -18,7 +18,7 @@ MPC_ADDIN_DIR = "/data/mpc-sidekick"
 
 [tasks.build]
 description = "Build the relay and the signed script into dist/"
-depends = ["build:relay", "build:script"]
+depends = ["build:relay", "build:bridge", "build:script"]
 
 [tasks."build:relay"]
 description = "Cross-compile the relay for the MPC (linux/arm64, static)"
@@ -30,6 +30,31 @@ CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -C relay -trimpath \
   -ldflags "-s -w -X main.version=$VERSION" -o "$PWD/dist/sidekick" .
 echo "built dist/sidekick ($VERSION)"
 '''
+
+[tasks."build:bridge"]
+description = "Cross-compile the script's file bridge for the MPC (needs clang, plus lld or Rust's rust-lld)"
+sources = ["bridge/bridge.c"]
+outputs = ["dist/bridge.so"]
+run = '''
+set -eu
+mkdir -p dist tmp
+clang --target=aarch64-linux-gnu -ffreestanding -fPIC -fno-stack-protector -O2 -Wall -Wextra -Werror \
+  -c bridge/bridge.c -o tmp/bridge.o
+if command -v ld.lld >/dev/null; then LLD=ld.lld
+else
+  SYSROOT=$(rustc --print sysroot)
+  export DYLD_LIBRARY_PATH="$SYSROOT/lib" # rust-lld needs libLLVM from there
+  LLD="$(find "$SYSROOT/lib/rustlib" -name rust-lld | head -n 1) -flavor gnu"
+fi
+$LLD -shared -soname bridge.so -z now -o dist/bridge.so tmp/bridge.o
+echo "built dist/bridge.so"
+'''
+
+[tasks."build:bridge-host"]
+description = "Build the file bridge for this computer (tests and dev)"
+sources = ["bridge/bridge.c"]
+outputs = ["tmp/bridge-host.so"]
+run = "mkdir -p tmp && cc -shared -fPIC -O2 -Wall -Wextra -o tmp/bridge-host.so bridge/bridge.c"
 
 [tasks."build:script"]
 description = "Sign script/MpcSidekick.lua into dist/script/ (needs MPC_SALT or MPC_BIN)"
@@ -47,7 +72,8 @@ run = "go test -C relay ./..."
 
 [tasks."test:script"]
 description = "Run MpcSidekick.lua against the fake MPC in tests/mock_mpc.lua"
-run = "lua tests/run.lua"
+depends = ["build:bridge-host"]
+run = "mise exec -- lua tests/run.lua" # `mise exec`: a Homebrew lua can come first in PATH
 
 [tasks."test:sign"]
 description = "Signer tests with a dummy salt"
@@ -58,7 +84,7 @@ description = "go vet, gofmt, luac syntax, stylua"
 run = [
   "go vet -C relay ./...",
   "test -z \"$(gofmt -l relay)\" || { gofmt -l relay; echo 'run: mise run fmt'; exit 1; }",
-  "luac -p script/*.lua tests/*.lua tools/*.lua",
+  "mise exec -- luac -p script/*.lua tests/*.lua tools/*.lua",
   "sh -n tools/mpc-relay.sh",
   "stylua --check script tests tools",
 ]
@@ -75,9 +101,10 @@ depends = ["lint", "test"]
 
 [tasks.dev]
 description = "Real script + fake MPC + local relay. Open http://localhost:6740 (or your Mac's IP on the iPad)"
+depends = ["build:bridge-host"]
 run = '''
 mkdir -p tmp/sim
-lua tools/sim.lua "$PWD/tmp/sim" &
+mise exec -- lua tools/sim.lua "$PWD/tmp/sim" &
 SIM=$!
 trap 'kill $SIM 2>/dev/null' EXIT INT TERM
 go run -C relay . -addr ":$SIDEKICK_PORT" -dir "$PWD/tmp/sim"
@@ -163,10 +190,13 @@ echo "open http://${MPC_HOST#*@}:$SIDEKICK_PORT"
 '''
 
 [tasks."deploy:script"]
-description = "Copy the signed script to the MPC's Devices folder"
-depends = ["build:script"]
+description = "Copy the signed script and its file bridge to the MPC"
+depends = ["build:script", "build:bridge"]
 run = '''
 set -eu
+# rename into place: the MPC app may have the old library mapped
+B="$MPC_ADDIN_DIR/bridge.so"
+ssh $MPC_HOST "mkdir -p '$MPC_ADDIN_DIR' && cat > '$B.new' && mv -f '$B.new' '$B'" < dist/bridge.so
 D="$MPC_DEVICES_DIR/MpcSidekick"
 ssh $MPC_HOST "mkdir -p '$D'"
 for f in MpcSidekick.ini MpcSidekick.lua; do

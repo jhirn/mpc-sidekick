@@ -1,0 +1,151 @@
+// File bridge for MpcSidekick.lua, loaded with package.loadlib.
+//
+// The MPC's Lua has no io or os, and the MPC binary doesn't export the Lua C API.
+// So this library only READS its string arguments, using the Lua 5.4 memory layout
+// (same in 5.4.7, which the MPC embeds, and the 5.4.x used by the tests). It never
+// writes interpreter memory. It answers by returning its last N arguments, and the
+// script counts them with select("#", ...).
+//
+//   sidekick_write(dir, json)      -> 1 value if state.json was replaced, else 0
+//   sidekick_skip(dir)             -> 0 values; forgets commands queued so far
+//   sidekick_poll(dir, 0, 0, 0)    -> 0 none, 1 prev, 2 next, 3 new
+//
+// No headers: it is cross-compiled without a Linux sysroot.
+
+typedef unsigned char u8;
+typedef unsigned long size;
+typedef long ssize;
+
+extern int creat(const char *, unsigned short);
+extern int open(const char *, int, ...);
+extern ssize read(int, void *, size);
+extern ssize write(int, const void *, size);
+extern int close(int);
+extern int rename(const char *, const char *);
+
+// Copy memory that may not be what we think it is. On Linux a bad address is an
+// error, not a crash of the MPC app.
+#ifdef __linux__
+struct iov {
+	void *base;
+	size len;
+};
+extern int getpid(void);
+extern ssize process_vm_readv(int, const struct iov *, size, const struct iov *, size, size);
+static int peek(void *dst, const void *src, size n) {
+	struct iov l = {dst, n}, r = {(void *)src, n};
+	return process_vm_readv(getpid(), &l, 1, &r, 1, 0) == (ssize)n;
+}
+#else
+static int peek(void *dst, const void *src, size n) {
+	if (!src) return 0;
+	for (size i = 0; i < n; i++) ((u8 *)dst)[i] = ((const u8 *)src)[i];
+	return 1;
+}
+#endif
+
+// Lua 5.4 layouts (lstate.h, lobject.h), only the leading fields.
+struct state {
+	void *next;
+	u8 tt, marked, status, allowhook;
+	unsigned short nci;
+	u8 *top;
+	void *global;
+	u8 **ci; // first field of CallInfo is func
+};
+struct value {
+	const u8 *gc;
+	u8 tt;
+};
+struct string {
+	void *next;
+	u8 tt, marked, extra, shrlen;
+	unsigned hash;
+	size lnglen;
+};
+_Static_assert(sizeof(struct value) == 16, "TValue");
+_Static_assert(sizeof(struct string) == 24, "TString header");
+_Static_assert(__builtin_offsetof(struct state, top) == 16, "lua_State.top");
+_Static_assert(__builtin_offsetof(struct state, ci) == 32, "lua_State.ci");
+
+#define LUA_THREAD 8
+#define SHORT_STR 0x44 // LUA_VSHRSTR | collectable
+#define LONG_STR 0x54  // LUA_VLNGSTR | collectable
+
+// Argument i (1-based), if there are exactly nargs and it is a string.
+static const u8 *arg(const void *L, int nargs, int i, size *len) {
+	struct state s;
+	struct value v;
+	struct string str;
+	u8 *func;
+	if (!peek(&s, L, sizeof s) || s.tt != LUA_THREAD || !peek(&func, s.ci, sizeof func)) return 0;
+	if (s.top - func != 16 * (nargs + 1)) return 0;
+	if (!peek(&v, func + 16 * i, sizeof v) || (v.tt != SHORT_STR && v.tt != LONG_STR)) return 0;
+	if (!peek(&str, v.gc, sizeof str) || (str.tt | 0x40) != v.tt) return 0;
+	*len = v.tt == SHORT_STR ? str.shrlen : str.lnglen;
+	return v.gc + sizeof str;
+}
+
+// out = <dir argument> + name
+static int path(const void *L, int nargs, const char *name, char out[256]) {
+	size n;
+	const u8 *dir = arg(L, nargs, 1, &n);
+	if (!dir || n == 0 || n > 200 || !peek(out, dir, n)) return 0;
+	do out[n++] = *name;
+	while (*name++);
+	return 1;
+}
+
+int sidekick_write(void *L) {
+	char tmp[256], dst[256];
+	size len;
+	const u8 *json = arg(L, 2, 2, &len);
+	if (!json || len == 0 || len > 65536) return 0;
+	if (!path(L, 2, "/state.json.tmp", tmp) || !path(L, 2, "/state.json", dst)) return 0;
+	int fd = creat(tmp, 0644);
+	if (fd < 0) return 0;
+	int ok = write(fd, json, len) == (ssize)len;
+	close(fd);
+	return ok && rename(tmp, dst) == 0;
+}
+
+static unsigned long last; // highest command seq seen
+
+// Next command after `last`: 1 prev, 2 next, 3 new, 0 none. Lines are "<seq> <action>".
+static int next_command(const void *L, int nargs) {
+	static const char *const names[] = {"prev", "next", "new"};
+	char p[256], buf[4096];
+	if (!path(L, nargs, "/cmd", p)) return 0;
+	int fd = open(p, 0);
+	if (fd < 0) return 0;
+	ssize n = read(fd, buf, sizeof buf - 1);
+	close(fd);
+	if (n <= 0) return 0;
+	buf[n] = 0;
+	for (const char *c = buf; *c;) {
+		unsigned long seq = 0;
+		while (*c >= '0' && *c <= '9') seq = seq * 10 + (unsigned long)(*c++ - '0');
+		if (*c == ' ') c++;
+		const char *word = c;
+		while (*c && *c != '\n') c++;
+		if (seq > last) {
+			last = seq;
+			for (int k = 0; k < 3; k++) {
+				const char *a = word, *b = names[k];
+				while (*b && *a == *b) a++, b++;
+				if (!*b && a == c) return k + 1;
+			}
+		}
+		if (*c) c++;
+	}
+	return 0;
+}
+
+int sidekick_skip(void *L) {
+	last = 0;
+	while (next_command(L, 1)) {
+	}
+	return 0;
+}
+
+int sidekick_poll(void *L) { return next_command(L, 4); }

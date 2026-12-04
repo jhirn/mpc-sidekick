@@ -7,7 +7,8 @@
 --
 -- UNTESTED ON HARDWARE. API calls follow the device-verified contract in
 -- fuzboxz/mpc-launchcontrolxl-mk3 docs/API-CONTRACT.md (MPC 3.10.1.8, Live III), except:
---   * Lua `io` / `os` availability inside the script sandbox: unknown. Logged on load.
+--   * The native file bridge (bridge/bridge.c). The MPC's Lua has no `io` or `os`, so
+--     files go through it. Never use `io` or `os` here: the tests hide them too.
 --   * mpc.tracks.CreateTrack: listed in the API dump, never verified. "new" may do nothing.
 -- Every call is guarded, so a missing API logs once and never touches the host app.
 -----------------------------------------------------------------------------------------------
@@ -17,14 +18,13 @@ local dev = MpcSidekick
 
 -- SIDEKICK_DIR is only ever set by the test harness and simulator; on the MPC it is nil.
 local DIR = rawget(_G, "SIDEKICK_DIR") or "/dev/shm/mpc-sidekick"
-local STATE = DIR .. "/state.json"
-local STATE_TMP = DIR .. "/state.json.tmp"
-local CMD = DIR .. "/cmd"
+local LIB = rawget(_G, "SIDEKICK_LIB") or "/data/mpc-sidekick/bridge.so"
 local TICK_MS = 50 -- same cadence as the Launch Control XL 3 script
 local HEARTBEAT_MS = 1000 -- rewrite at least this often so the page can detect staleness
 
 local H, lastLog = {}, {}
-local lastJson, lastSeq, ticks, loaded = nil, 0, 0, false
+local lastJson, ticks, loaded = nil, 0, false
+local bridge = {} -- write / skip / poll, from LIB
 
 -- Self-timing: the cost of native getters on device is unknown, so measure it.
 -- Every PERF_EVERY ticks, log the average and worst tick time. If a tick averages
@@ -163,24 +163,34 @@ local function buildState()
 	)
 end
 
-local function writeState(json)
-	local f = io.open(STATE_TMP, "w")
-	if not f then
-		H.logOnce("nodir", "cannot write " .. STATE_TMP .. " (is the sidekick relay running?)")
-		return false
+-- The bridge answers by how many values it returns (see bridge/bridge.c).
+local function count(...)
+	return select("#", ...)
+end
+
+local function loadBridge()
+	if _VERSION ~= "Lua 5.4" then
+		return false, "the bridge reads Lua 5.4 memory, this is " .. tostring(_VERSION)
 	end
-	f:write(json)
-	f:close()
-	if os and os.rename then
-		os.rename(STATE_TMP, STATE)
-	else
-		local g = io.open(STATE, "w") -- non-atomic fallback; the relay drops invalid reads
-		if g then
-			g:write(json)
-			g:close()
+	if type(package) ~= "table" or type(package.loadlib) ~= "function" then
+		return false, "no package.loadlib"
+	end
+	for _, name in ipairs({ "write", "skip", "poll" }) do
+		local fn, err = package.loadlib(LIB, "sidekick_" .. name)
+		if not fn then
+			return false, err
 		end
+		bridge[name] = fn
 	end
 	return true
+end
+
+local function writeState(json)
+	if count(bridge.write(DIR, json)) == 1 then
+		return true
+	end
+	H.logOnce("nodir", "cannot write to " .. DIR .. " (is the sidekick relay running?)")
+	return false
 end
 
 ------------------------------------------------------------------------------ commands ---
@@ -216,47 +226,31 @@ local ACTIONS = {
 	end,
 }
 
-local function readCommands(execute)
-	local f = io.open(CMD, "r")
-	if not f then
-		return
-	end
-	local maxSeq = lastSeq
-	for line in f:lines() do
-		local seq, action = line:match("^(%d+)%s+(%a+)")
-		seq = tonumber(seq)
-		if seq and seq > lastSeq then
-			if execute and ACTIONS[action] then
-				H.log("cmd " .. seq .. " " .. action)
-				local ok, err = pcall(ACTIONS[action])
-				if not ok then
-					H.log("cmd " .. action .. " failed: " .. tostring(err))
-				end
-			end
-			if seq > maxSeq then
-				maxSeq = seq
-			end
+local POLL = { "prev", "next", "new" }
+
+local function runCommands()
+	for _ = 1, 32 do -- the relay keeps at most 32
+		local action = POLL[count(bridge.poll(DIR, 0, 0, 0))]
+		if not action then
+			return
+		end
+		H.log("cmd " .. action)
+		local ok, err = pcall(ACTIONS[action])
+		if not ok then
+			H.log("cmd " .. action .. " failed: " .. tostring(err))
 		end
 	end
-	f:close()
-	lastSeq = maxSeq
 end
 
 ---------------------------------------------------------------------------- callbacks ---
 function dev.OnLoad()
-	H.log(
-		"loaded; io="
-			.. tostring(io ~= nil and io.open ~= nil)
-			.. " os.rename="
-			.. tostring(os ~= nil and os.rename ~= nil)
-			.. " qlinks="
-			.. tostring(qlinks() ~= nil)
-	)
-	if io == nil or io.open == nil then
-		H.log("Lua io is not available in this sandbox: the file bridge cannot work (see README, plan B)")
+	local ok, err = loadBridge()
+	H.log("loaded; bridge=" .. tostring(ok) .. " qlinks=" .. tostring(qlinks() ~= nil))
+	if not ok then
+		H.log("cannot load " .. LIB .. ": " .. tostring(err))
 		return
 	end
-	readCommands(false) -- skip anything queued before this load
+	bridge.skip(DIR) -- ignore anything queued before this load
 	loaded = true
 	H.call(dev.timer and dev.timer.Start, TICK_MS)
 end
@@ -268,11 +262,7 @@ function dev.OnUnload()
 end
 
 local function nowMs()
-	local t = tonumber(H.call(dev.timer and dev.timer.Now))
-	if t then
-		return t
-	end
-	return os.clock() * 1000 -- CPU time; fine for relative cost
+	return tonumber(H.call(dev.timer and dev.timer.Now)) or 0
 end
 
 local function recordPerf(ms)
@@ -308,7 +298,7 @@ end
 
 tick = function()
 	ticks = ticks + 1
-	readCommands(true)
+	runCommands()
 	if popupOpen() then
 		return -- don't poke project state under a popup
 	end
