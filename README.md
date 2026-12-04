@@ -6,8 +6,9 @@ MPC hides behind menus: **Prev Track**, **Next Track**, **New Track**.
 
 It's built for an iPad on a stand next to the MPC, but any browser works.
 
-> **Status: pre-alpha.** The script is tested against a fake MPC; the relay and file bridge
-> also run on a real one. The whole thing has not been run inside the MPC app yet.
+> **Status: working on hardware.** Verified end to end on an MPC Live III (MPC OS 3.10.1.12):
+> the signed script loads, reads the 16 Q-Links, and the page updates live over the relay.
+> See [docs/hardware-checklist.md](docs/hardware-checklist.md).
 > See [docs/hardware-checklist.md](docs/hardware-checklist.md).
 
 ## How it works

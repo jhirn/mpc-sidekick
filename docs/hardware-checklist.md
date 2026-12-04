@@ -1,22 +1,22 @@
 # Hardware checklist
 
-Things only the real MPC can answer. Record the firmware build and the result in each row
-as you go.
+Things only the real MPC can answer. Results below are from an **MPC Live III on MPC OS
+3.10.1.12** (2026-12-04).
 
 | # | Question | How to check | Result |
 |---|---|---|---|
-| 1 | Does the relay run? | `mise run deploy:relay`, open `http://mpc-live-iii:6740` | |
-| 2 | Is the salt right? | `mise run mpc:verify-salt` | |
-| 3 | Which port does the script bind to? | `mise run mpc:ports`, set `SIDEKICK_MIDI_PORT` | None needed on 3.10.1.12: "Addin Restore" loads with no `input=`/`output=` lines |
-| 4 | Does the script load? | `mise run mpc:logs` shows `MpcSidekick: loaded` | |
-| 5 | Does the file bridge load? | Same log line: `bridge=true` | Works on the device in its own process; not yet inside the MPC app. Lua `io`: **no.** `io` and `os` are nil ([open-mpc FINDINGS 35](https://github.com/open-mpc/mpc-controllers/blob/HEAD/docs/findings/FINDINGS.md)); `package.loadlib` works |
-| 6 | Do names and values match the MPC screen? | Compare the page with the screen in Mixer, Program and FX modes | |
+| 1 | Does the relay run? | `mise run deploy:relay`, open `http://mpc-live-iii:6740` | **Yes** |
+| 2 | Is the salt right? | `mise run mpc:verify-salt` | **Yes** (from the 3.10.0.49 Gen2 image) |
+| 3 | Which port does the script bind to? | `mise run mpc:ports`, set `SIDEKICK_MIDI_PORT` | **None** — loads with no `input=`/`output=` lines |
+| 4 | Does the script load? | `mise run mpc:logs` shows `MpcSidekick: loaded` | **Yes**: `loaded; bridge=true qlinks=true` |
+| 5 | Does the file bridge load? | Same log line: `bridge=true` | **Yes**, inside the MPC app. `/dev/shm` is a shared mount, so the relay sees the script's writes |
+| 6 | Do names and values match the MPC screen? | Compare the page with the screen in Mixer, Program and FX modes | Main Mode names/values look right (TRACK LEVEL, PLAYHEAD, SWING…); spot-check other modes |
 | 7 | Does the grid order match the knobs? | Turn Q1–Q16; flip *Settings → Q-Link order* if needed | |
-| 8 | Does Prev/Next move tracks? | Buttons; log shows `cmd … next` | |
+| 8 | Does Prev/Next move tracks? | Buttons; log shows `cmd … next` | Command runs (`cmd next` logged); needs a 2+ track project to confirm the move |
 | 9 | Does New Track work? | Button; log shows `CreateTrack() -> …` | |
 | 10 | Can two scripts share one device port? | Bind to the same port as another script | |
-| 11 | Update lag after switching screens? | By eye; the tick is 50 ms | |
-| 12 | What does a tick cost? | `mise run mpc:logs` shows `perf: tick avg … max …` every ~10 s. The script slows itself to 100/200 ms if ticks average over half their budget | |
-| 13 | What does the relay cost? | `ssh root@mpc-live-iii top -b -n 1 \| grep sidekick` | |
+| 11 | Update lag after switching screens? | By eye; the tick is 50 ms | Live (`age_ms` ~200 ms over Wi-Fi) |
+| 12 | What does a tick cost? | `mise run mpc:logs` shows `perf: tick avg … max …` | avg ~45 ms **wall-clock** with a loaded project, so it backed the timer off to 100 ms — but MPC CPU stayed ~2%, so most of that is the low-priority thread being descheduled, not compute. Measuring CPU time instead of wall-clock would avoid the needless back-off |
+| 13 | What does the relay cost? | `ssh root@mpc-live-iii top -b -n 1 \| grep sidekick` | ~0% CPU idle |
 
 If #5 is `bridge=false`, the next log line says why.
