@@ -1,9 +1,10 @@
 # Copy to mise.local.toml (gitignored). Never commit or share the salt.
 
 [env]
-# One of these two. See docs/signing.md.
+# One of these two (see docs/signing.md). `mise run mpc:bootstrap -- <binary>`
+# fills this in for you from the 3.10.0.49 Gen2 binary.
+# MPC_BIN = "/path/to/MPC-3.10.0.49-gen2/MPC"   # preferred: salt decoded at build time
 # MPC_SALT = "<36 characters>"
-# MPC_BIN = "/path/to/MPC-3.10.0.49-gen2/MPC"
 
 # Optional: the script loads without a port. Set this only to attach it to a device
 # (ALSA sequencer PORT name, from `mise run mpc:ports`).

@@ -58,5 +58,38 @@ class SignTest(unittest.TestCase):
             self.assertNotEqual(run("verify", lua, ini, MPC_SALT="y" * 36).returncode, 0)
 
 
+class ConfigTest(unittest.TestCase):
+    def test_writes_salt_without_printing_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = os.path.join(d, "mise.local.toml")
+            r = run("write-config", cfg, MPC_SALT=DUMMY)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn(DUMMY, r.stdout + r.stderr, "the salt must never be printed")
+            body = open(cfg).read()
+            self.assertIn("[env]", body)
+            self.assertIn(f'MPC_SALT = "{DUMMY}"', body)
+
+    def test_merges_into_existing_env(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = os.path.join(d, "mise.local.toml")
+            open(cfg, "w").write('[env]\nSIDEKICK_PORT = "6740"\n')
+            self.assertEqual(run("write-config", cfg, MPC_SALT=DUMMY).returncode, 0)
+            body = open(cfg).read()
+            self.assertIn('SIDEKICK_PORT = "6740"', body)
+            self.assertIn("MPC_SALT", body)
+
+    def test_refuses_to_clobber(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = os.path.join(d, "mise.local.toml")
+            open(cfg, "w").write('[env]\nMPC_SALT = "old"\n')
+            r = run("write-config", cfg, MPC_SALT=DUMMY)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn('MPC_SALT = "old"', open(cfg).read())
+
+    def test_needs_something(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertNotEqual(run("write-config", os.path.join(d, "x.toml")).returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

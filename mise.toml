@@ -131,6 +131,22 @@ echo '== devices dir';   ls -la '$MPC_DEVICES_DIR' 2>&1 | head -n 20
 description = "List the MPC's ALSA sequencer ports (pick SIDEKICK_MIDI_PORT from these)"
 run = "ssh $MPC_HOST cat /proc/asound/seq/clients"
 
+[tasks."mpc:bootstrap"]
+description = "Prove a 3.10.0.49 Gen2 MPC binary against your MPC and record it in mise.local.toml. Usage: mise run mpc:bootstrap -- /path/to/MPC-3.10.0.49-gen2/MPC"
+run = '''
+set -eu
+BIN="${1:-}"
+[ -n "$BIN" ] || { echo "usage: mise run mpc:bootstrap -- /path/to/MPC-3.10.0.49-gen2/MPC" >&2; echo "(the binary from the 3.10.0.49 Gen2 firmware image; see docs/signing.md)" >&2; exit 2; }
+[ -f "$BIN" ] || { echo "no such file: $BIN" >&2; exit 2; }
+mkdir -p tmp/shipped
+for e in lua ini; do
+  ssh $MPC_HOST "f=\$(find /usr/share/Akai/SME0/Devices -name 'mpkMiniMkIV.$e' | head -n 1); test -n \"\$f\" && cat \"\$f\"" > tmp/shipped/mpkMiniMkIV.$e
+done
+MPC_BIN="$BIN" python tools/sign.py verify tmp/shipped/mpkMiniMkIV.lua tmp/shipped/mpkMiniMkIV.ini
+MPC_BIN="$BIN" python tools/sign.py write-config mise.local.toml
+echo "Recorded MPC_BIN in mise.local.toml. Next: mise run deploy && mise run mpc:restart (save your project first)."
+'''
+
 [tasks."mpc:verify-salt"]
 description = "Check your salt reproduces Akai's own shipped mpkMiniMkIV checksum"
 run = '''

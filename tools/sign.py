@@ -5,6 +5,8 @@
   sign.py verify  <shipped.lua> <shipped.ini>
                                            prove the salt by re-deriving the checksum
                                            of one of Akai's own shipped scripts
+  sign.py write-config <mise.local.toml>   record MPC_BIN/MPC_SALT (from the env) into
+                                           the gitignored config; never prints the value
 
 Salt, first match wins (it is never printed or written to disk):
   1. MPC_SALT  - exactly 36 ASCII characters
@@ -110,12 +112,45 @@ def verify(lua_path: str, ini_path: str) -> None:
     print(f"salt OK: reproduces the checksum of {os.path.basename(ini_path)}")
 
 
+def write_config(path: str) -> None:
+    """Record MPC_BIN (a path) or MPC_SALT (36 chars) from the environment into
+    a gitignored mise.local.toml, without ever printing the value."""
+    binary = os.environ.get("MPC_BIN")
+    s = os.environ.get("MPC_SALT")
+    if binary:
+        salt()  # dies unless the binary is the known build and decodes
+        entry, what = f'MPC_BIN = "{binary}"', "MPC_BIN"
+    elif s:
+        if len(s) != SALT_LEN or not s.isascii():
+            die(f"MPC_SALT must be {SALT_LEN} ASCII characters (got {len(s)})")
+        entry, what = f'MPC_SALT = "{s}"', "MPC_SALT"
+    else:
+        die("set MPC_BIN or MPC_SALT in the environment first (see docs/signing.md)")
+    text = ""
+    if os.path.exists(path):
+        text = open(path, encoding="utf-8").read()
+        low = text.lower()
+        if "mpc_salt" in low or "mpc_bin" in low:
+            die(f"{path} already sets MPC_SALT or MPC_BIN; edit it by hand to change it")
+    if "[env]" in text:
+        text = text.replace("[env]", "[env]\n" + entry, 1)
+    else:
+        if text and not text.endswith("\n"):
+            text += "\n"
+        text += "[env]\n" + entry + "\n"
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+    print(f"wrote {what} to {path}")
+
+
 def main() -> None:
     args = sys.argv[1:]
     if len(args) == 2 and args[0] == "build":
         build(args[1])
     elif len(args) == 3 and args[0] == "verify":
         verify(args[1], args[2])
+    elif len(args) == 2 and args[0] == "write-config":
+        write_config(args[1])
     else:
         die(__doc__.strip(), 2)
 
