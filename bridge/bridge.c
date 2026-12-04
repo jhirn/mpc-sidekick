@@ -8,7 +8,7 @@
 //
 //   sidekick_write(dir, json)      -> 1 value if state.json was replaced, else 0
 //   sidekick_skip(dir)             -> 0 values; forgets commands queued so far
-//   sidekick_poll(dir, 0, 0, 0)    -> 0 none, 1 prev, 2 next, 3 new
+//   sidekick_poll(dir, 0, 0, 0)    -> 0 none, 1 bank-next, 2 bank-prev, 3 new
 //
 // No headers: it is cross-compiled without a Linux sysroot.
 
@@ -115,10 +115,10 @@ int sidekick_write(void *L) {
 
 static unsigned long last; // highest command seq seen
 
-// Next command after `last`: 1 prev, 2 next, 3 new, 0 none. Lines are "<seq> <action>".
+// Next command after `last`: 1 bank-next, 2 bank-prev, 3 new. Lines are "<seq> <action>".
 static int next_command(const void *L, int nargs) {
 	// Order must match POLL in MpcSidekick.lua.
-	static const char *const names[] = {"prev", "next", "new", "bank1", "bank2", "bank3", "bank4"};
+	static const char *const names[] = {"bank-next", "bank-prev", "new"};
 	char p[256], buf[4096];
 	if (!path(L, nargs, "/cmd", p)) return 0;
 	int fd = open(p, 0);

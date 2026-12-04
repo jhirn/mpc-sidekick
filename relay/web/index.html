@@ -185,8 +185,8 @@
   </section>
   <div class="grid" id="grid"></div>
   <div class="buttons">
-    <button data-cmd="prev">◀ Prev Track</button>
-    <button data-cmd="next">Next Track ▶</button>
+    <button data-cmd="bank-prev">◀ Q-Link Bank</button>
+    <button data-cmd="bank-next">Q-Link Bank ▶</button>
     <button data-cmd="new">＋ New Track</button>
   </div>
 </main>
@@ -303,14 +303,9 @@
   function applyBankHighlight() {
     lanes.forEach((lane, bank) => lane.classList.toggle("bank-active", activeBank === bank));
   }
-  // TODO: controlSurface.bank1-4 turned out to be the PAD-bank buttons, not Q-Link
-  // banks (pressing them changed the pad bank, not the knobs). Until the real Q-Link
-  // bank control is found, tapping a tile only highlights its bank here.
-  const HW_BANK_SWITCH = false;
   function switchBank(i) {
     activeBank = bankForQlink(i);
     applyBankHighlight();
-    if (HW_BANK_SWITCH) sendCmd("bank" + (activeBank + 1));
   }
 
   function render(state) {
@@ -464,7 +459,12 @@
   document.querySelectorAll("[data-cmd]").forEach(b => {
     b.addEventListener("pointerdown", () => b.classList.add("pressed"));
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => b.classList.remove("pressed")));
-    b.addEventListener("click", () => sendCmd(b.dataset.cmd));
+    b.addEventListener("click", () => {
+      if (b.dataset.cmd === "bank-next") activeBank = (activeBank + 1) % 4;
+      else if (b.dataset.cmd === "bank-prev") activeBank = (activeBank + 3) % 4;
+      applyBankHighlight();
+      sendCmd(b.dataset.cmd);
+    });
   });
 
   // ---------- demo ----------
@@ -491,10 +491,8 @@
   }
   function demoNewPage() { demoVals = Array.from({ length: 16 }, () => Math.random()); demoBuild(); }
   function demoCmd(a) {
-    if (a !== "next" && a !== "prev" && a !== "new") return;
+    if (a !== "new") return;
     const t = demoState.track;
-    if (a === "next") t.index = Math.min(t.count - 1, t.index + 1);
-    if (a === "prev") t.index = Math.max(0, t.index - 1);
     if (a === "new") { demoTracks.push("Track " + (t.count + 1)); t.count++; t.index = t.count - 1; }
     t.name = demoTracks[t.index];
     demoNewPage();

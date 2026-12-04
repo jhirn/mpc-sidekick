@@ -16,7 +16,7 @@ end
 function M.new(opts)
 	opts = opts or {}
 	local world = {
-		calls = {}, -- log of side effects, e.g. "trackInc", "CreateTrack"
+		calls = {}, -- log of side effects, e.g. "qlink", "CreateTrack"
 		tracks = { "Drums", "Bass", "Keys" },
 		current = 1, -- 1-based into world.tracks
 		popup = "No Popup",
@@ -61,7 +61,9 @@ function M.new(opts)
 					fn()
 				end
 			end,
-			Release = function() end,
+			Release = function()
+				record(name .. "Release")
+			end,
 		}
 	end
 
@@ -84,10 +86,8 @@ function M.new(opts)
 			trackDec = button("trackDec", function()
 				world.current = math.max(1, world.current - 1)
 			end),
-			bank1 = button("bank1"),
-			bank2 = button("bank2"),
-			bank3 = button("bank3"),
-			bank4 = button("bank4"),
+			shift = button("shift"),
+			qlink = button("qlink"),
 		},
 		engineMode = setmetatable({}, {
 			__index = function(_, k)

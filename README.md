@@ -2,7 +2,7 @@
 
 A second screen for the Akai MPC Live III. It shows the 16 Q-Links (what each one controls
 and its current value) in a 4x4 grid in any browser on your network, plus a few buttons the
-MPC hides behind menus: **Prev Track**, **Next Track**, **New Track**.
+MPC hides behind menus: **Q-Link Bank Prev/Next** and **New Track**.
 
 It's built for an iPad on a stand next to the MPC, but any browser works.
 
@@ -87,7 +87,7 @@ docs/         architecture, signing, hardware checklist, roadmap
 - Everything is reversible: `mise run mpc:uninstall`, then `mise run mpc:restart`. Nothing
   touches the read-only system image.
 - The relay has **no authentication** and listens on your LAN. It only accepts three
-  commands (`prev`, `next`, `new`).
+  commands (`bank-prev`, `bank-next`, `new`).
 - The controller script starts the relay when MPC loads it, including after a reboot.
 - `mise run mpc:stop` stops the relay until the next time the controller script loads.
 - The signing salt is never committed, printed or written to disk. Don't share yours.

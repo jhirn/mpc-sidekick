@@ -3,7 +3,7 @@
 --
 -- It owns no hardware controls. Every tick it reads each Q-Link's target name and value
 -- string, and writes them as JSON to tmpfs for the sidekick relay to serve. It also reads a
--- command file the relay writes (prev / next / new track).
+-- command file the relay writes (bank-next / bank-prev / new track).
 --
 -- UNTESTED ON HARDWARE. API calls follow the device-verified contract in
 -- fuzboxz/mpc-launchcontrolxl-mk3 docs/API-CONTRACT.md (MPC 3.10.1.8, Live III), except:
@@ -217,12 +217,40 @@ local function pressButton(name)
 	H.call(H.callable(btn, "Release"))
 end
 
+local function pressShiftedButton(name)
+	local surface = H.safeIndex(mpc, "controlSurface")
+	local shift = H.safeIndex(surface, "shift")
+	local btn = H.safeIndex(surface, name)
+	local shiftPress, shiftRelease = H.callable(shift, "Press"), H.callable(shift, "Release")
+	local btnPress, btnRelease = H.callable(btn, "Press"), H.callable(btn, "Release")
+	if not shiftPress or not shiftRelease or not btnPress or not btnRelease then
+		H.logOnce("shiftbtn" .. name, "controlSurface.shift/" .. name .. " Press/Release missing")
+		return
+	end
+	local ok, err = pcall(shiftPress)
+	if not ok then
+		error(err)
+	end
+	local pressOk, pressErr = pcall(btnPress)
+	local releaseOk, releaseErr = pcall(btnRelease)
+	local shiftReleaseOk, shiftReleaseErr = pcall(shiftRelease)
+	if not pressOk then
+		error(pressErr)
+	end
+	if not releaseOk then
+		error(releaseErr)
+	end
+	if not shiftReleaseOk then
+		error(shiftReleaseErr)
+	end
+end
+
 local ACTIONS = {
-	next = function()
-		pressButton("trackInc")
+	["bank-next"] = function()
+		pressButton("qlink")
 	end,
-	prev = function()
-		pressButton("trackDec")
+	["bank-prev"] = function()
+		pressShiftedButton("qlink")
 	end,
 	new = function()
 		if popupOpen() then
@@ -239,15 +267,8 @@ local ACTIONS = {
 	end,
 }
 
--- Q-Link bank buttons: tapping a tile on the page selects its bank (1-4).
-for b = 1, 4 do
-	ACTIONS["bank" .. b] = function()
-		pressButton("bank" .. b)
-	end
-end
-
 -- Order must match names[] in bridge/bridge.c (bridge.poll returns an index into this).
-local POLL = { "prev", "next", "new", "bank1", "bank2", "bank3", "bank4" }
+local POLL = { "bank-next", "bank-prev", "new" }
 
 local function runCommands()
 	for _ = 1, 32 do -- the relay keeps at most 32
