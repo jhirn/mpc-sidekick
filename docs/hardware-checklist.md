@@ -16,7 +16,7 @@ Things only the real MPC can answer. Results below are from an **MPC Live III on
 | 9 | Does New Track work? | Button; log shows `CreateTrack() -> …` | |
 | 10 | Can two scripts share one device port? | Bind to the same port as another script | |
 | 11 | Update lag after switching screens? | By eye; the tick is 50 ms | Live (`age_ms` ~200 ms over Wi-Fi) |
-| 12 | What does a tick cost? | `mise run mpc:logs` shows `perf: tick avg … max …` | avg ~45 ms **wall-clock** with a loaded project, so it backed the timer off to 100 ms — but MPC CPU stayed ~2%, so most of that is the low-priority thread being descheduled, not compute. Measuring CPU time instead of wall-clock would avoid the needless back-off |
+| 12 | What does a tick cost? | `mise run mpc:logs` shows `perf: N/200 ticks over half the budget` | The meter now reads **thread CPU** (via the bridge), not wall-clock: MPC CPU is ~2%, so ticks stay well under budget and the timer holds at 50 ms. (Wall-clock was ~45 ms, mostly the low-priority thread being descheduled, which used to trigger a needless back-off to 100 ms.) |
 | 13 | What does the relay cost? | `ssh root@mpc-live-iii top -b -n 1 \| grep sidekick` | ~0% CPU idle |
 
 If #5 is `bridge=false`, the next log line says why.

@@ -198,7 +198,7 @@ test("the bridge refuses bad arguments", function()
 	assert(n(write(TMP, long)) == 1 and readFile(TMP .. "/state.json") == long)
 end)
 
-test("logs tick cost every 200 ticks", function()
+test("logs CPU cost every 200 ticks", function()
 	reset()
 	local f = mock.loadScript(TMP)
 	MpcSidekick.OnLoad()
@@ -207,20 +207,16 @@ test("logs tick cost every 200 ticks", function()
 	end
 	local found = false
 	for _, l in ipairs(f.logs) do
-		found = found or contains(l, "perf: tick avg")
+		found = found or contains(l, "ticks over half the")
 	end
 	assert(found, "no perf line after 200 ticks")
 	assert(f.world.timerMs == 50, "cheap ticks must not slow the timer")
 end)
 
-test("expensive ticks slow the timer down, up to 200 ms", function()
+test("CPU over half the budget slows the timer down, up to 200 ms", function()
 	reset()
 	local f = mock.loadScript(TMP)
-	local clock = 0
-	f.device.timer.Now = function()
-		clock = clock + 30 -- each reading 30 ms later: every tick costs 30 ms (> half of 50)
-		return clock
-	end
+	f.world.cpuMs = 30 -- 30 ms CPU per tick: > half of 50, but < half of 100
 	MpcSidekick.OnLoad()
 	for _ = 1, 200 do
 		MpcSidekick.HandleTimer()
@@ -229,7 +225,17 @@ test("expensive ticks slow the timer down, up to 200 ms", function()
 	for _ = 1, 600 do
 		MpcSidekick.HandleTimer()
 	end
-	assert(f.world.timerMs == 100, "30 ms ticks fit a 100 ms budget; must stay at 100")
+	assert(f.world.timerMs == 100, "30 ms CPU fits a 100 ms budget; must stay at 100")
+end)
+
+test("the bridge's CPU meter compares against the budget", function()
+	local cpu = assert(package.loadlib("tmp/bridge-host.so", "sidekick_cpu"))
+	local function n(...)
+		return select("#", ...)
+	end
+	assert(n(cpu("50", "30")) == 1, "30 ms > half of 50: busy")
+	assert(n(cpu("50", "20")) == 0, "20 ms < half of 50: idle")
+	assert(n(cpu("100", "40")) == 0, "40 ms < half of 100: idle")
 end)
 
 -------------------------------------------------------------------------------- run ---

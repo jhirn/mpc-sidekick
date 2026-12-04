@@ -142,6 +142,21 @@ function M.loadScript(dir, opts)
 		env[k] = v
 	end
 	env._G, env.io, env.os = env, nil, nil
+	-- Real bridge for write/skip/poll; the CPU meter is faked from world.cpuMs so
+	-- tests can make ticks "expensive" deterministically (no real CPU clock).
+	local realloadlib = package.loadlib
+	env.package = {
+		loadlib = function(path, sym)
+			if sym == "sidekick_cpu" then
+				return function(budget)
+					if (fake.world.cpuMs or 0) * 2 > (tonumber(budget) or 0) then
+						return 1
+					end
+				end
+			end
+			return realloadlib(path, sym)
+		end,
+	}
 	local chunk = assert(loadfile("script/MpcSidekick.lua", "t", env))
 	chunk()
 	return fake

@@ -149,3 +149,70 @@ int sidekick_skip(void *L) {
 }
 
 int sidekick_poll(void *L) { return next_command(L, 4); }
+
+// ---- tick cost meter -------------------------------------------------------
+// Thread CPU time, so a descheduled low-priority timer thread isn't counted as
+// work. Lua has no CPU clock, so the script asks us. Called once per tick as
+// sidekick_cpu(budget_ms): returns 1 if the CPU used since the previous call
+// exceeded half the budget, else 0. A test may pass sidekick_cpu(budget, sim_ms)
+// to supply the delta directly instead of reading the clock.
+
+struct sk_ts {
+	long tv_sec;
+	long tv_nsec;
+};
+extern int clock_gettime(int, struct sk_ts *);
+#define CLOCK_THREAD_CPUTIME_ID 3 // Linux value; the MPC is Linux
+
+static int frame_nargs(const void *L) {
+	struct state s;
+	u8 *func;
+	if (!peek(&s, L, sizeof s) || s.tt != LUA_THREAD || !peek(&func, s.ci, sizeof func)) {
+		return -1;
+	}
+	long n = ((u8 *)s.top - func) / 16 - 1;
+	return (n < 0 || n > 8) ? -1 : (int)n;
+}
+
+static long parse_uint(const u8 *p, size n) {
+	long v = 0;
+	for (size i = 0; i < n && p[i] >= '0' && p[i] <= '9'; i++) {
+		v = v * 10 + (p[i] - '0');
+	}
+	return v;
+}
+
+int sidekick_cpu(void *L) {
+	int na = frame_nargs(L);
+	if (na < 1) {
+		return 0;
+	}
+	size bl;
+	const u8 *bs = arg(L, na, 1, &bl);
+	if (!bs) {
+		return 0;
+	}
+	long budget = parse_uint(bs, bl), delta;
+	if (na >= 2) {
+		size dl;
+		const u8 *ds = arg(L, na, 2, &dl);
+		if (!ds) {
+			return 0;
+		}
+		delta = parse_uint(ds, dl);
+	} else {
+		static long last = 0;
+		struct sk_ts t;
+		if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t)) {
+			return 0;
+		}
+		long now = t.tv_sec * 1000000000L + t.tv_nsec;
+		if (!last) {
+			last = now;
+			return 0;
+		}
+		delta = (now - last) / 1000000L;
+		last = now;
+	}
+	return (delta * 2 > budget) ? 1 : 0;
+}

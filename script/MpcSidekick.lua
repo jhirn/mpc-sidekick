@@ -26,14 +26,14 @@ local H, lastLog = {}, {}
 local lastJson, ticks, loaded = nil, 0, false
 local bridge = {} -- write / skip / poll, from LIB
 
--- Self-timing: the cost of native getters on device is unknown, so measure it.
--- Every PERF_EVERY ticks, log the average and worst tick time. If a tick averages
--- more than half its budget, slow the timer down (50 -> 100 -> 200 ms) rather
--- than compete with the MPC's own work.
+-- Self-timing: measure how much THREAD CPU each tick costs (the bridge reads a
+-- thread CPU clock; Lua has none, and wall-clock would count time the low-priority
+-- timer thread spends descheduled, not real work). If most ticks in a window burn
+-- over half the budget of CPU, slow the timer down (50 -> 100 -> 200 ms).
 local PERF_EVERY = 200
 local MAX_TICK_MS = 200
 local tickMs = TICK_MS
-local perf = { n = 0, sum = 0, max = 0 }
+local ticks200, busy200 = 0, 0
 
 function H.log(msg)
 	pcall(function()
@@ -175,7 +175,7 @@ local function loadBridge()
 	if type(package) ~= "table" or type(package.loadlib) ~= "function" then
 		return false, "no package.loadlib"
 	end
-	for _, name in ipairs({ "write", "skip", "poll" }) do
+	for _, name in ipairs({ "write", "skip", "poll", "cpu" }) do
 		local fn, err = package.loadlib(LIB, "sidekick_" .. name)
 		if not fn then
 			return false, err
@@ -261,29 +261,23 @@ function dev.OnUnload()
 	H.log("unloaded")
 end
 
-local function nowMs()
-	return tonumber(H.call(dev.timer and dev.timer.Now)) or 0
-end
-
-local function recordPerf(ms)
-	perf.n, perf.sum = perf.n + 1, perf.sum + ms
-	if ms > perf.max then
-		perf.max = ms
+-- busy: did the last tick's CPU exceed half the budget (the bridge's verdict)?
+local function recordPerf(busy)
+	ticks200 = ticks200 + 1
+	if busy then
+		busy200 = busy200 + 1
 	end
-	if perf.n < PERF_EVERY then
+	if ticks200 < PERF_EVERY then
 		return
 	end
-	local avg = perf.sum / perf.n
-	H.log(
-		string.format("perf: tick avg %.2f ms, max %.2f ms over %d ticks (every %d ms)", avg, perf.max, perf.n, tickMs)
-	)
-	if avg > tickMs / 2 and tickMs < MAX_TICK_MS then
+	H.log(string.format("perf: %d/%d ticks over half the %d ms CPU budget", busy200, ticks200, tickMs))
+	if busy200 * 2 > ticks200 and tickMs < MAX_TICK_MS then
 		tickMs = tickMs * 2
 		H.call(dev.timer and dev.timer.Stop)
 		H.call(dev.timer and dev.timer.Start, tickMs)
-		H.log("perf: ticks too expensive, slowing timer to " .. tickMs .. " ms")
+		H.log("perf: CPU over budget, slowing timer to " .. tickMs .. " ms")
 	end
-	perf.n, perf.sum, perf.max = 0, 0, 0
+	ticks200, busy200 = 0, 0
 end
 
 local tick -- defined below
@@ -291,9 +285,8 @@ function dev.HandleTimer()
 	if not loaded then
 		return
 	end
-	local t0 = nowMs()
 	tick()
-	recordPerf(nowMs() - t0)
+	recordPerf(count(bridge.cpu(tostring(tickMs))) == 1)
 end
 
 tick = function()
