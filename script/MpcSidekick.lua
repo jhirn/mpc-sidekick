@@ -143,12 +143,8 @@ local function buildState()
 	local parts = {}
 	for i = 0, 15 do
 		local n, v, p = readQlink(i)
-		parts[#parts + 1] = string.format(
-			'{"n":%s,"v":%s,"p":%s}',
-			jstr(n),
-			jstr(v),
-			p and string.format("%.3f", p) or "null"
-		)
+		parts[#parts + 1] =
+			string.format('{"n":%s,"v":%s,"p":%s}', jstr(n), jstr(v), p and string.format("%.3f", p) or "null")
 	end
 	local em = H.safeIndex(mpc, "engineMode")
 	local mode = H.prop(em, "CurrentMode") or H.call(H.callable(em, "GetCurrentMode")) or ""
@@ -288,7 +284,9 @@ local function recordPerf(ms)
 		return
 	end
 	local avg = perf.sum / perf.n
-	H.log(string.format("perf: tick avg %.2f ms, max %.2f ms over %d ticks (every %d ms)", avg, perf.max, perf.n, tickMs))
+	H.log(
+		string.format("perf: tick avg %.2f ms, max %.2f ms over %d ticks (every %d ms)", avg, perf.max, perf.n, tickMs)
+	)
 	if avg > tickMs / 2 and tickMs < MAX_TICK_MS then
 		tickMs = tickMs * 2
 		H.call(dev.timer and dev.timer.Stop)

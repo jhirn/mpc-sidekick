@@ -89,14 +89,14 @@ go run -C relay . -addr ":$SIDEKICK_PORT" -dir "$PWD/tmp/sim"
 description = "Collect everything useful from the MPC in one paste (ports, kernel MIDI modules, relay, script log)"
 run = '''
 ssh $MPC_HOST "
-echo '== firmware';      cat /etc/os-release 2>/dev/null | head -3
+echo '== firmware';      cat /etc/os-release 2>/dev/null | head -n 3
 echo '== seq clients';   cat /proc/asound/seq/clients
 echo '== snd modules';   lsmod 2>/dev/null | grep -i snd
 echo '== virmidi';       find /lib/modules -name 'snd-virmidi*' 2>/dev/null
-echo '== relay';         sh '$MPC_ADDIN_DIR/relay.sh' status 2>/dev/null | head -3
+echo '== relay';         sh '$MPC_ADDIN_DIR/relay.sh' status 2>/dev/null | head -n 3
 echo '== relay cpu';     top -b -n 1 2>/dev/null | grep -i '[s]idekick'
-echo '== script log';    journalctl -u acvs -o cat --no-pager 2>/dev/null | grep MpcSidekick | tail -15
-echo '== devices dir';   ls -la '$MPC_DEVICES_DIR' 2>&1 | head -20
+echo '== script log';    journalctl -u acvs -o cat --no-pager 2>/dev/null | grep MpcSidekick | tail -n 15
+echo '== devices dir';   ls -la '$MPC_DEVICES_DIR' 2>&1 | head -n 20
 "
 '''
 
@@ -110,7 +110,7 @@ run = '''
 set -eu
 mkdir -p tmp/shipped
 for ext in lua ini; do
-  ssh $MPC_HOST "f=\$(find /usr/share/Akai/SME0/Devices -name 'mpkMiniMkIV.$ext' | head -1); test -n \"\$f\" && cat \"\$f\"" \
+  ssh $MPC_HOST "f=\$(find /usr/share/Akai/SME0/Devices -name 'mpkMiniMkIV.$ext' | head -n 1); test -n \"\$f\" && cat \"\$f\"" \
     > tmp/shipped/mpkMiniMkIV.$ext
 done
 python tools/sign.py verify tmp/shipped/mpkMiniMkIV.lua tmp/shipped/mpkMiniMkIV.ini
