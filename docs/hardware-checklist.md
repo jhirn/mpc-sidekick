@@ -11,12 +11,13 @@ Things only the real MPC can answer. Results below are from an **MPC Live III on
 | 4 | Does the script load? | `mise run mpc:logs` shows `MpcSidekick: loaded` | **Yes**: `loaded; bridge=true qlinks=true` |
 | 5 | Does the file bridge load? | Same log line: `bridge=true` | **Yes**, inside the MPC app. `/dev/shm` is a shared mount, so the relay sees the script's writes |
 | 6 | Do names and values match the MPC screen? | Compare the page with the screen in Mixer, Program and FX modes | Main Mode names/values look right (TRACK LEVEL, PLAYHEAD, SWING…); spot-check other modes |
-| 7 | Does the grid order match the knobs? | Turn Q1–Q16; flip *Settings → Q-Link order* if needed | |
+| 7 | Does bank grouping match the knobs? | Confirm Bank A contains Q1–Q4, then check B–D; in row mode A is at the bottom | |
 | 8 | Does Prev/Next move tracks? | Buttons; log shows `cmd … next` | Command runs (`cmd next` logged); needs a 2+ track project to confirm the move |
 | 9 | Does New Track work? | Button; log shows `CreateTrack() -> …` | |
 | 10 | Can two scripts share one device port? | Bind to the same port as another script | |
 | 11 | Update lag after switching screens? | By eye; the tick is 50 ms | Live (`age_ms` ~200 ms over Wi-Fi) |
 | 12 | What does a tick cost? | `mise run mpc:logs` shows `perf: N/200 ticks over half the budget` | The meter now reads **thread CPU** (via the bridge), not wall-clock: MPC CPU is ~2%, so ticks stay well under budget and the timer holds at 50 ms. (Wall-clock was ~45 ms, mostly the low-priority thread being descheduled, which used to trigger a needless back-off to 100 ms.) |
 | 13 | What does the relay cost? | `ssh root@mpc-live-iii top -b -n 1 \| grep sidekick` | ~0% CPU idle |
+| 14 | Does the bank highlight follow the last-touched Q-Link? | Touch a Q-Link in each bank; check it remains highlighted after release in both layouts | Not yet checked; relies on `IsTouched()` |
 
 If #5 is `bridge=false`, the next log line says why.

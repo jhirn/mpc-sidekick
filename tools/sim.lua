@@ -2,6 +2,7 @@
 -- every 50 ms, so the relay and page can be developed with no hardware.
 --   mise run dev     (starts this plus a local relay on :6740)
 -- Values drift, and the Q-Link page changes every ~6 s, the way switching screens does.
+-- An occasional simulated knob touch exercises the bank highlight.
 package.path = "./tests/?.lua;" .. package.path
 local mock = require("mock_mpc")
 
@@ -108,6 +109,10 @@ print("sim: writing " .. DIR .. "/state.json every 50 ms (Ctrl-C to stop)")
 local seen, tick = 0, 0
 while true do
 	tick = tick + 1
+	local touchedQlink = tick % 60 == 1 and math.random(0, 15) or nil
+	for i = 0, 15 do
+		fake.world.qlinks[i].touched = i == touchedQlink
+	end
 	if tick % 120 == 0 then
 		page = page % #pages + 1
 		for i = 0, 15 do

@@ -75,6 +75,23 @@ test("first tick writes state with mode, track and 16 Q-Links", function()
 	assert(n == 16, "want 16 qlinks, got " .. n)
 end)
 
+test("state retains the last touched Q-Link and updates it on a later touch", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	f.world.qlinks[9].touched = true
+	MpcSidekick.HandleTimer()
+	assert(contains(readFile(TMP .. "/state.json"), '"last_touched_qlink":9'), "touched Q-Link missing")
+	assert(contains(readFile(TMP .. "/state.json"), '"touched_qlink":9'), "current touch missing")
+	f.world.qlinks[9].touched = false
+	MpcSidekick.HandleTimer()
+	assert(contains(readFile(TMP .. "/state.json"), '"touched_qlink":null'), "touch release not reported")
+	assert(contains(readFile(TMP .. "/state.json"), '"last_touched_qlink":9'), "touch release cleared bank")
+	f.world.qlinks[2].touched = true
+	MpcSidekick.HandleTimer()
+	assert(contains(readFile(TMP .. "/state.json"), '"last_touched_qlink":2'), "later touch did not update bank")
+end)
+
 test("names are JSON-escaped", function()
 	reset()
 	local f = mock.loadScript(TMP)

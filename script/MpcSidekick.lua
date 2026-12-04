@@ -24,6 +24,7 @@ local HEARTBEAT_MS = 1000 -- rewrite at least this often so the page can detect 
 
 local H, lastLog = {}, {}
 local lastJson, ticks, loaded = nil, 0, false
+local lastTouchedQlink = nil
 local bridge = {} -- write / skip / poll, from LIB
 
 -- Self-timing: measure how much THREAD CPU each tick costs (the bridge reads a
@@ -121,7 +122,7 @@ end
 local function readQlink(i)
 	local q = H.safeIndex(qlinks(), i)
 	if q == nil then
-		return "", "", nil
+		return "", "", nil, false
 	end
 	local name = H.call(H.callable(q, "GetTargetName"))
 	if type(name) ~= "string" then
@@ -131,18 +132,27 @@ local function readQlink(i)
 	if type(val) ~= "string" then
 		val = H.prop(q, "ValueString")
 	end
-	-- GetPosition lags one change (known); fine for a bar. Range assumed 0..1, clamped.
+	-- GetPosition lags one change (known); range assumed 0..1, clamped.
 	local pos = tonumber(H.call(H.callable(q, "GetPosition")))
 	if pos then
 		pos = math.max(0, math.min(1, pos))
 	end
-	return tostring(name or ""), tostring(val or ""), pos
+	local isTouched = H.callable(q, "IsTouched")
+	if not isTouched then
+		H.logOnce("qlink-touch", "Q-Link IsTouched() missing; bank highlighting will use page taps only")
+	end
+	local touched = H.call(isTouched) == true
+	return tostring(name or ""), tostring(val or ""), pos, touched
 end
 
 local function buildState()
-	local parts = {}
+	local parts, touchedQlink = {}, nil
 	for i = 0, 15 do
-		local n, v, p = readQlink(i)
+		local n, v, p, touched = readQlink(i)
+		if touched then
+			lastTouchedQlink = i
+			touchedQlink = i
+		end
 		parts[#parts + 1] =
 			string.format('{"n":%s,"v":%s,"p":%s}', jstr(n), jstr(v), p and string.format("%.3f", p) or "null")
 	end
@@ -154,11 +164,13 @@ local function buildState()
 	local tidx = tonumber(H.prop(cur, "Index") or H.call(H.callable(cur, "GetIndex"))) or 0
 	local tcount = tonumber(H.call(H.callable(tracks, "SizeNormalTracks"))) or 0
 	return string.format(
-		'{"mode":%s,"track":{"name":%s,"index":%d,"count":%d},"qlinks":[%s]}',
+		'{"mode":%s,"track":{"name":%s,"index":%d,"count":%d},"touched_qlink":%s,"last_touched_qlink":%s,"qlinks":[%s]}',
 		jstr(mode),
 		jstr(tname),
 		math.floor(tidx),
 		math.floor(tcount),
+		touchedQlink and tostring(touchedQlink) or "null",
+		lastTouchedQlink and tostring(lastTouchedQlink) or "null",
 		table.concat(parts, ",")
 	)
 end

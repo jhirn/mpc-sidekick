@@ -44,6 +44,9 @@ function M.new(opts)
 			GetPosition = function()
 				return q.pos
 			end,
+			IsTouched = function()
+				return q.touched == true
+			end,
 		}
 	end
 	qlinks.GetNumQLinks = function()
