@@ -23,13 +23,33 @@ never see a half-written file. The relay also falls back to the last valid copy.
 {
   "mode": "Main",
   "track": { "name": "Drums", "index": 0, "count": 3 },
+  "touched_qlink": null,
+  "last_touched_qlink": 5,
   "qlinks": [ { "n": "Vol T1", "v": "-6.0 dB", "p": 0.42 }, … 16 entries, index 0–15 ]
 }
 ```
 
 `p` is `GetPosition()` clamped to 0–1, or `null`. It lags one change (known MPC behaviour)
-and is only used for the bar. Q-Link indices are column-major on the Live III. The page
-lays them out that way and has a setting to switch to row-major.
+and is used as the normalized position for control bars. Track Level and Metronome Level use
+their displayed dB values for a green-to-red bar on a -60 to +6 dB visual scale, with a 0 dB
+marker. Known parameter ranges are shown at bar endpoints; transpose is centered at zero.
+`touched_qlink` is the index of a currently touched Q-Link, or
+`null`; `last_touched_qlink` is the most recently touched Q-Link index and the script retains
+it after release. The MPC API doesn't expose the selected Q-Link bank when no knob is touched.
+Tapping a grid cell selects its bank in the browser only; it doesn't switch the MPC's hardware
+bank. The page defaults to displaying each Q-Link bank as a column; the Settings dialog can
+instead display banks as rows. Banks always group sequential Q-Link indices (1–4, 5–8, 9–12,
+13–16). In column mode, Bank A is leftmost; in row mode, Bank A is at the bottom. The selected
+orientation and color theme are saved in the browser's local storage. The available themes are
+Retro and Black; both use Akai-red highlights, with Black as the default. Each bank is a
+labeled lane containing its four Q-Link cells. Settings apply immediately; boolean Q-Link
+values such as On/Off use an indicator light instead of a position meter. At phone widths
+(430px and below) and short landscape screens (500px tall and below), header details and track
+buttons are hidden, Q-Link labels are shortened, and tiles keep a usable minimum size; the page
+has a 320px minimum width.
+When relay data is unavailable or stale, the Q-Link grid and track controls are hidden and a
+centered disconnected message is shown; the header connection icon also opens the status message
+on tap.
 
 **`cmd`** is written by the relay: one `<seq> <action>` per line, newest last, with the last
 32 kept. The script remembers the highest `seq` it has run, and on load it skips
@@ -79,6 +99,7 @@ All calls are guarded (`pcall`, plus a log line the first time something is miss
 | Need | Call | Verified on device? |
 |---|---|---|
 | Q-Link name / value / position | `mpc.controlSurface.qlinks[i].GetTargetName/GetValueString/GetPosition` | yes (LCXL3 project) |
+| Q-Link touch state | `mpc.controlSurface.qlinks[i].IsTouched` | **no**, guarded; verify on device |
 | Mode | `mpc.engineMode.CurrentMode.value` | yes |
 | Popup guard | `mpc.engineMode.CurrentPopup.value` | yes |
 | Current track | `mpc.tracks.currentTrack.Name/Index`, `SizeNormalTracks()` | yes |

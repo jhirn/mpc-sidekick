@@ -8,62 +8,166 @@
 <title>MPC Sidekick</title>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #0b0c0e; --panel: #15171a; --cell: #1c1f23; --cell-hi: #262a30; --line: #2a2e34;
-    --text: #ececec; --dim: #8b929b; --faint: #4a4f57; --accent: #ff5a1f; --ok: #3ccf7a; --warn: #e6b422; --bad: #ff4d4d;
+    --text: #ececec; --dim: #8b929b; --faint: #4a4f57; --accent: #ed1c24; --ok: #3ccf7a; --warn: #e6b422; --bad: #ff4d4d;
+    --banner-bg: #2a2207; --banner-line: #4a3c0c; --banner-text: var(--warn);
+  }
+  :root[data-theme="retro"] {
+    color-scheme: light;
+    --bg: #d7d0bd; --panel: #bdb5a1; --cell: #eee8d8; --cell-hi: #fff7e2; --line: #8c836f;
+    --text: #24221d; --dim: #625c4e; --faint: #8a806d; --accent: #c8102e; --ok: #26734b; --warn: #956b12; --bad: #b52e2e;
+    --banner-bg: #f3e7c2; --banner-line: #c4a95c; --banner-text: #765516;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; }
+  html, body { height: 100%; min-width: 320px; }
   body { margin: 0; background: var(--bg); color: var(--text);
          font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
          display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
          -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
-  header { display: flex; align-items: center; gap: 14px; padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; }
   .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+  .connection-btn { display: grid; place-items: center; width: 30px; height: 30px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; }
+  .connection-btn .dot { display: grid; place-items: center; width: 18px; height: 18px; font-size: 12px; font-weight: 800; }
+  .connection-btn .dot.warn::after, .connection-btn .dot.bad::after { content: "!"; color: var(--bg); }
+  .connection-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  body.disconnected header { justify-content: flex-end; }
+  body.disconnected .header-info, body.disconnected .spacer, body.disconnected .status { display: none; }
+  body.disconnected main { justify-content: center; align-items: center; padding: 24px; }
+  body.disconnected .grid, body.disconnected .buttons { display: none; }
+  .disconnected-message { display: none; width: min(440px, 100%); padding: 24px; background: var(--panel);
+                          border: 1px solid var(--line); border-radius: 14px; text-align: center; }
+  body.disconnected .disconnected-message { display: grid; justify-items: center; gap: 8px; }
+  .disconnected-mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%;
+                       background: var(--banner-bg); color: var(--banner-text); font-size: 22px; font-weight: 800; }
+  .disconnected-message h1 { margin: 0; font-size: 20px; }
+  .disconnected-message p { margin: 0; color: var(--dim); font-size: 14px; overflow-wrap: anywhere; }
   .mode { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
   .track { font-weight: 600; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .track small { color: var(--dim); font-weight: 400; margin-left: 6px; }
   .spacer { flex: 1; }
   .status { color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .header-info { min-width: 0; }
   .icon-btn { background: none; border: 1px solid var(--line); color: var(--dim); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; }
-  main { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 14px 18px 18px; min-height: 0; }
-  .grid { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 10px; min-height: 0; }
-  .cell { position: relative; background: var(--cell); border-radius: 12px; padding: 12px 14px 10px;
-          display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 0;
-          border: 1px solid transparent; transition: background .35s; overflow: hidden; }
+  main { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 8px 14px 12px; min-height: 0; }
+  .grid { flex: 1; display: grid; gap: 6px; min-height: 0; }
+  .grid.columns { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+  .grid.rows { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(0, 1fr)); }
+  .bank-lane { display: grid; gap: 4px; padding: 3px; min-width: 0; min-height: 0;
+               background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .grid.columns .bank-lane { grid-template-columns: 1fr; grid-template-rows: auto repeat(4, minmax(0, 1fr)); }
+  .grid.rows .bank-lane { grid-template-columns: auto repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+  .bank-lane.bank-active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .bank-label { color: var(--accent); font-size: 9px; font-weight: 700; letter-spacing: .12em; text-align: center; text-transform: uppercase; }
+  .grid.rows .bank-label { white-space: nowrap; padding: 0 6px; align-self: center; }
+  .cell { position: relative; background: var(--cell); border-radius: 8px; padding: 0;
+          display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0;
+          border: 1px solid transparent; transition: background .35s; overflow: hidden; container-type: size; }
   .cell.flash { background: var(--cell-hi); transition: none; }
-  .cell .idx { position: absolute; top: 9px; right: 12px; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
-  .cell .name { color: var(--dim); font-size: clamp(11px, 1.6vw, 15px); padding-right: 26px;
+  .cell-content { position: relative; width: 85%; height: 85%; min-width: 0; }
+  .cell .name { position: absolute; top: 0; left: 0; width: 100%; color: var(--dim); font-size: clamp(9px, 1.2vw, 12px); text-align: center;
                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cell .value { font-size: clamp(16px, 3.2vw, 30px); font-weight: 650; font-variant-numeric: tabular-nums;
+  .cell .name-short { display: none; }
+  .cell .value-row { position: absolute; top: 50%; left: 0; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; transform: translateY(-50%); z-index: 1; }
+  .cell .value { min-width: 0; font-size: clamp(13px, 2.2vw, 22px); font-weight: 650; font-variant-numeric: tabular-nums; text-align: center;
                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cell .bar { height: 4px; border-radius: 2px; background: #000; overflow: hidden; }
-  .cell .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .12s; }
+  .cell .led { display: none; width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--faint); border: 1px solid var(--line); }
+  .cell.boolean .led { display: block; }
+  .cell.boolean.on .led { background: var(--ok); border-color: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  .meter-bar { display: none; position: absolute; left: 7.5%; right: 7.5%; bottom: 14%; height: 5px; border-radius: 3px; background: var(--line); }
+  .cell.metered .meter-bar { display: block; }
+  .meter-fill { position: absolute; top: 0; left: 0; display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .12s, left .12s; }
+  .cell.level-meter .meter-fill { background: linear-gradient(90deg, var(--ok) 0%, var(--ok) 70%, var(--warn) 80%, var(--bad) 90.91%, var(--bad) 100%); }
+  .meter-zero { display: none; position: absolute; top: -2px; left: 90.91%; width: 1px; height: 9px; background: var(--text); opacity: .8; }
+  .cell.level-meter .meter-zero { display: block; }
+  .cell.transpose-meter .meter-zero { display: block; left: 50%; }
+  .meter-range { position: absolute; left: 7.5%; right: 7.5%; bottom: 0; display: flex; justify-content: space-between; color: var(--dim); font-size: 8px; line-height: 1; }
   .cell.empty .name, .cell.empty .value { color: var(--faint); }
-  .cell.empty .bar i { width: 0 !important; }
   .grid .cell { cursor: pointer; }
-  .cell.bank-active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .cell.bank-active .name { color: var(--accent); }
-  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
   .buttons button { background: var(--cell); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
-                    padding: 18px 10px; font: inherit; font-size: 17px; font-weight: 600; touch-action: manipulation; }
+                    padding: 10px 8px; font: inherit; font-size: 14px; font-weight: 600; touch-action: manipulation; }
   .buttons button:active, .buttons button.pressed { background: var(--accent); border-color: var(--accent); color: #000; }
   .buttons button:disabled { opacity: .4; }
-  .banner { display: none; background: #2a2207; color: var(--warn); border: 1px solid #4a3c0c; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+  .banner { display: none; position: fixed; z-index: 20; top: calc(env(safe-area-inset-top) + 48px); left: 50%; transform: translateX(-50%);
+            width: min(600px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; pointer-events: none;
+            background: var(--banner-bg); color: var(--banner-text); border: 1px solid var(--banner-line); border-radius: 10px;
+            padding: 8px 12px; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   .banner.show { display: block; }
-  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; max-width: 420px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: clamp(12px, 3vw, 20px);
+           width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+           overflow-y: auto; overscroll-behavior: contain; }
   dialog::backdrop { background: rgba(0,0,0,.6); }
-  dialog label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0; }
-  dialog input[type=text] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 200px; font: inherit; }
-  dialog .row { display: flex; justify-content: flex-end; margin-top: 14px; }
-  dialog button { background: var(--cell); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; }
-  @media (max-width: 700px) { main { padding: 10px; gap: 10px; } .grid { gap: 6px; } .cell { padding: 8px 10px; border-radius: 9px; } }
+  .settings-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .settings-header h2 { margin: 0; font-size: 20px; line-height: 1.2; }
+  .settings-header p { margin: 4px 0 0; color: var(--dim); font-size: 12px; }
+  .close-btn { display: grid; place-items: center; width: 32px; height: 32px; flex: none; background: var(--cell); color: var(--dim); border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 22px; line-height: 1; }
+  dialog label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 1fr); align-items: center; gap: 12px; margin: 10px 0; min-height: 40px; }
+  dialog input[type="checkbox"] { justify-self: end; width: 20px; height: 20px; accent-color: var(--accent); }
+  dialog select { min-width: 0; width: 100%; min-height: 40px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; }
+  @supports (height: 100dvh) {
+    .banner { max-height: calc(100dvh - 24px); }
+    dialog { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); }
+  }
+  @media (max-width: 700px) { main { padding: 8px; gap: 6px; } .buttons button { padding: 9px 6px; font-size: 13px; } }
+  @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+    .cell .name-full { display: none; }
+    .cell .name-short { display: inline; }
+  }
+  @media (max-width: 430px) {
+    header { justify-content: flex-end; padding: 4px 8px; background: var(--bg); border-bottom: 0; }
+    header .dot, header .header-info, header .spacer, header .status { display: none; }
+    .icon-btn { padding: 4px 8px; font-size: 12px; }
+    main { padding: 4px; gap: 4px; overflow-y: auto; }
+    .grid { min-height: min-content; gap: 3px; }
+    .bank-lane { min-height: min-content; gap: 2px; padding: 2px; border-radius: 7px; }
+    .grid.columns .bank-lane { grid-template-rows: auto repeat(4, minmax(80px, 1fr)); }
+    .grid.rows .bank-lane { grid-template-columns: auto repeat(4, minmax(64px, 1fr)); }
+    .cell { border-radius: 6px; }
+    .cell .name { font-size: clamp(7px, 2.4vw, 9px); }
+    .cell .value { font-size: clamp(11px, 3.5vw, 14px); }
+    .meter-bar { left: 5%; right: 5%; bottom: 15%; height: 4px; }
+    .meter-range { left: 5%; right: 5%; font-size: 7px; }
+    .buttons { display: none; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    header { justify-content: flex-end; padding: 2px 6px; background: var(--bg); border-bottom: 0; }
+    header .dot, header .header-info, header .spacer, header .status { display: none; }
+    .icon-btn { padding: 3px 8px; font-size: 11px; }
+    main { padding: 3px; gap: 3px; overflow-y: auto; }
+    .grid { min-height: min-content; gap: 3px; }
+    .bank-lane { min-height: min-content; gap: 2px; padding: 2px; border-radius: 7px; }
+    .grid.columns .bank-lane { grid-template-rows: auto repeat(4, minmax(52px, 1fr)); }
+    .grid.rows .bank-lane { grid-template-columns: auto repeat(4, minmax(64px, 1fr)); grid-template-rows: minmax(56px, 1fr); }
+    .cell { border-radius: 6px; }
+    .cell .name { font-size: clamp(7px, 1.3vw, 9px); }
+    .cell .value { font-size: clamp(10px, 2vw, 14px); }
+    .meter-bar { left: 5%; right: 5%; bottom: 17%; height: 3px; }
+    .meter-range { left: 5%; right: 5%; font-size: 7px; }
+    .buttons { display: none; }
+  }
+  @media (max-width: 430px) {
+    dialog { width: calc(100vw - 16px); padding: 14px; }
+    dialog label { grid-template-columns: 1fr; gap: 6px; margin: 12px 0; }
+    dialog input[type="checkbox"] { justify-self: start; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    .banner { top: calc(env(safe-area-inset-top) + 30px); padding: 6px 10px; font-size: 12px; }
+    dialog { width: min(460px, calc(100vw - 24px)); padding: 10px 14px; }
+    .settings-header { margin-bottom: 8px; padding-bottom: 8px; }
+    .settings-header h2 { font-size: 18px; }
+    dialog label { margin: 6px 0; min-height: 36px; }
+    dialog select { min-height: 36px; }
+  }
 </style>
 </head>
-<body>
+<body class="disconnected">
 <header>
-  <span class="dot" id="dot"></span>
-  <div style="min-width:0">
+  <button class="connection-btn" id="connectionBtn" type="button" aria-label="Connecting to MPC relay" title="Connecting to MPC relay">
+    <span class="dot" id="dot"></span>
+  </button>
+  <div class="header-info">
     <div class="mode" id="mode">—</div>
     <div class="track" id="track">—</div>
   </div>
@@ -72,8 +176,13 @@
   <button class="icon-btn" id="settingsBtn">Settings</button>
 </header>
 
+<div class="banner" id="banner" role="status" aria-live="polite"></div>
 <main>
-  <div class="banner" id="banner"></div>
+  <section class="disconnected-message" role="status" aria-live="polite">
+    <span class="disconnected-mark" aria-hidden="true">!</span>
+    <h1 id="disconnectedTitle">Connecting…</h1>
+    <p id="disconnectedDetail">Waiting for the MPC relay.</p>
+  </section>
   <div class="grid" id="grid"></div>
   <div class="buttons">
     <button data-cmd="prev">◀ Prev Track</button>
@@ -83,10 +192,26 @@
 </main>
 
 <dialog id="settings">
-  <strong>Settings</strong>
+  <div class="settings-header">
+    <div>
+      <h2>Settings</h2>
+      <p>Display and behavior</p>
+    </div>
+    <button class="close-btn" id="closeSettings" type="button" aria-label="Close settings">&times;</button>
+  </div>
   <label>Demo mode <input type="checkbox" id="demoToggle"></label>
-  <label>Server <input type="text" id="server" placeholder="same as this page"></label>
-  <div class="row"><button id="closeSettings">Done</button></div>
+  <label>Q-Link banks
+    <select id="layout">
+      <option value="columns">Banks as columns</option>
+      <option value="rows">Banks as rows</option>
+    </select>
+  </label>
+  <label>Color theme
+    <select id="theme">
+      <option value="retro">Retro</option>
+      <option value="black">Black</option>
+    </select>
+  </label>
 </dialog>
 
 <script>
@@ -98,7 +223,11 @@
     set(k, v) { try { localStorage.setItem("mpc-sidekick." + k, v); } catch {} }
   };
   const params = new URLSearchParams(location.search);
-  let server = params.get("server") || store.get("server", "");
+  const savedTheme = store.get("theme", "black");
+  let theme = savedTheme === "retro" ? "retro" : "black";
+  store.set("theme", theme);
+  document.documentElement.dataset.theme = theme;
+  let layout = store.get("layout", "columns") === "rows" ? "rows" : "columns";
   // Demo by default when not served by the MPC relay (e.g. a hosted preview).
   let demo = params.has("demo") ? params.get("demo") !== "0" : store.get("demo", "auto") === "1";
   let autoDemo = !params.has("demo") && store.get("demo", "auto") === "auto";
@@ -106,41 +235,96 @@
   // ---------- grid ----------
   const grid = document.getElementById("grid");
   const cells = []; // display slot -> elements
-  for (let s = 0; s < 16; s++) {
+  const lanes = [];
+  const laneLabels = [];
+  let lastState = null, initialBankLoaded = false, activeTouchedQlink = null;
+  let activeBank = null; // 0-3
+  const bankForQlink = (i) => Math.floor(i / 4);
+  const validQlinkIndex = (i) => Number.isInteger(i) && i >= 0 && i < 16;
+  const meterRanges = {
+    "TRACK LEVEL": ["-60dB", "+6dB"],
+    "METRONOME LEVEL": ["-60dB", "+6dB"],
+    SWING: ["50", "75"],
+    "TIME CORRECT STRENGTH": ["0", "100"],
+    "TRACK VELOCITY": ["0", "200"],
+    "TRACK TRANSPOSE": ["-24", "+24"]
+  };
+  const shortNames = {
+    "METRONOME ENABLE": "MET ENABLE",
+    "METRONOME LEVEL": "MET LEVEL",
+    "TIME CORRECT": "TC",
+    "TIME CORRECT STRENGTH": "TC STRENGTH",
+    "CURRENT TRACK": "TRACK",
+    "SEQUENCE TEMPO": "SEQ TEMPO",
+    "SEQUENCE LENGTH": "SEQ LENGTH",
+    "SEQUENCE LOOP START": "LOOP START",
+    "SEQUENCE LOOP END": "LOOP END",
+    "TRACK VELOCITY": "VELOCITY",
+    "TRACK TRANSPOSE": "TRANSPOSE",
+    "TIME DIVISION": "DIVISION"
+  };
+  grid.classList.add(layout);
+  for (let b = 0; b < 4; b++) {
+    const lane = document.createElement("div");
+    lane.className = "bank-lane";
+    lanes.push(lane);
+    const label = document.createElement("div");
+    label.className = "bank-label";
+    label.textContent = String.fromCharCode(65 + b);
+    laneLabels.push(label);
+  }
+  for (let i = 0; i < 16; i++) {
     const el = document.createElement("div");
     el.className = "cell empty";
-    el.innerHTML = '<span class="idx"></span><div class="name">—</div><div class="value">—</div><div class="bar"><i></i></div>';
-    grid.appendChild(el);
-    el.addEventListener("click", () => switchBank(s));
-    cells.push({ el, idx: el.querySelector(".idx"), name: el.querySelector(".name"),
-                 value: el.querySelector(".value"), bar: el.querySelector(".bar i"), last: "" });
+    el.innerHTML = '<div class="cell-content"><div class="name"><span class="name-full">—</span><span class="name-short">—</span></div><div class="value-row"><div class="value">—</div><span class="led" aria-hidden="true"></span></div></div><div class="meter-bar" aria-hidden="true"><span class="meter-fill"></span><span class="meter-zero"></span></div><div class="meter-range"><span class="meter-min"></span><span class="meter-max"></span></div>';
+    el.addEventListener("click", () => switchBank(i));
+    const cell = { el, nameFull: el.querySelector(".name-full"), nameShort: el.querySelector(".name-short"),
+                   value: el.querySelector(".value"), led: el.querySelector(".led"),
+                   meterFill: el.querySelector(".meter-fill"), meterMin: el.querySelector(".meter-min"),
+                   meterMax: el.querySelector(".meter-max"),
+                   last: "", lastValue: null };
+    cells.push(cell);
   }
-  // Q-Link layout. TODO: per-device layouts — only the MPC Live III is handled now.
-  // The Live III has 4 knobs x 4 banks; here each BANK is a COLUMN (bank c = column c =
-  // Q-Link indices {c, 4+c, 8+c, 12+c}, with the 4 knobs down the rows). Slot order on
-  // screen is row-major, which for the Live III is the identity index map.
-  const qIndexForSlot = (s) => s;
-
-  // A Q-Link bank is 4 of the 16 (index % 4) — a column here. We can't read which bank
-  // the MPC has active, so we track the one we last switched to from this page.
-  let activeBank = null; // 0-3 (column)
-  const bankForSlot = (s) => s % 4;
-  function applyBankHighlight() {
-    for (let s = 0; s < 16; s++) {
-      cells[s].el.classList.toggle("bank-active", activeBank !== null && bankForSlot(s) === activeBank);
+  // Q-Link layout. The selected orientation controls whether banks are columns or rows.
+  // Banks group sequential Q-Link indices: 1-4, 5-8, 9-12, and 13-16.
+  // The MPC has no selected-bank getter; keep the last bank selected here or touched on hardware.
+  function arrangeLanes() {
+    grid.classList.remove("columns", "rows");
+    grid.classList.add(layout);
+    const order = layout === "rows" ? [3, 2, 1, 0] : [0, 1, 2, 3];
+    for (const bank of order) {
+      const lane = lanes[bank];
+      lane.replaceChildren(laneLabels[bank]);
+      grid.appendChild(lane);
+      for (let i = bank * 4; i < bank * 4 + 4; i++) lane.appendChild(cells[i].el);
     }
+  }
+  arrangeLanes();
+  function applyBankHighlight() {
+    lanes.forEach((lane, bank) => lane.classList.toggle("bank-active", activeBank === bank));
   }
   // TODO: controlSurface.bank1-4 turned out to be the PAD-bank buttons, not Q-Link
   // banks (pressing them changed the pad bank, not the knobs). Until the real Q-Link
   // bank control is found, tapping a tile only highlights its bank here.
   const HW_BANK_SWITCH = false;
-  function switchBank(s) {
-    activeBank = bankForSlot(s);
+  function switchBank(i) {
+    activeBank = bankForQlink(i);
     applyBankHighlight();
     if (HW_BANK_SWITCH) sendCmd("bank" + (activeBank + 1));
   }
 
   function render(state) {
+    lastState = state;
+    if (!initialBankLoaded) {
+      if (validQlinkIndex(state.last_touched_qlink)) activeBank = bankForQlink(state.last_touched_qlink);
+      initialBankLoaded = true;
+    }
+    if (validQlinkIndex(state.touched_qlink)) {
+      if (state.touched_qlink !== activeTouchedQlink) activeBank = bankForQlink(state.touched_qlink);
+      activeTouchedQlink = state.touched_qlink;
+    } else {
+      activeTouchedQlink = null;
+    }
     document.getElementById("mode").textContent = state.mode || "—";
     const t = state.track || {};
     const trackEl = document.getElementById("track");
@@ -151,32 +335,84 @@
       trackEl.appendChild(sm);
     }
     const q = state.qlinks || [];
-    for (let s = 0; s < 16; s++) {
-      const i = qIndexForSlot(s), c = cells[s], d = q[i] || {};
+    for (let i = 0; i < 16; i++) {
+      const c = cells[i], d = q[i] || {};
       const name = d.n || "", val = d.v || "";
-      c.idx.textContent = "Q" + (i + 1);
+      const normalizedName = name.trim().toUpperCase();
+      const displayVal = normalizedName === "TRACK TRANSPOSE" && /^off$/i.test(val.trim()) ? "0" : val;
       const key = name + "\u0000" + val;
       if (key !== c.last) {
         if (c.last !== "") { c.el.classList.add("flash"); setTimeout(() => c.el.classList.remove("flash"), 60); }
+        if (c.lastValue !== null && c.lastValue !== val) activeBank = bankForQlink(i);
         c.last = key;
-        c.name.textContent = name || "—";
-        c.value.textContent = val || "—";
+        c.lastValue = val;
+        c.nameFull.textContent = name || "—";
+        c.nameShort.textContent = shortNames[normalizedName] || name || "—";
+        c.value.textContent = displayVal || "—";
         c.el.classList.toggle("empty", !name);
+        const booleanValue = normalizedName !== "METRONOME ENABLE" && normalizedName !== "TRACK TRANSPOSE" &&
+          /^(on|off|enabled|disabled|true|false)$/i.test(val.trim());
+        const booleanOn = /^(on|enabled|true)$/i.test(val.trim());
+        c.el.classList.toggle("boolean", booleanValue);
+        c.el.classList.toggle("on", booleanValue && booleanOn);
       }
       const p = typeof d.p === "number" ? Math.max(0, Math.min(1, d.p)) : null;
-      c.bar.style.width = p === null ? "0" : (p * 100).toFixed(1) + "%";
+      const dbMatch = /^([-+]?\d+(?:\.\d+)?)\s*dB$/i.exec(val.trim());
+      const dbValue = dbMatch ? Number(dbMatch[1]) : null;
+      const showLevel = /^(?:TRACK LEVEL|METRONOME LEVEL)$/.test(normalizedName) && dbValue !== null;
+      const discrete = /(?:ENABLE|MODE|DIVISION|REC ARM|CURRENT TRACK|SEQUENCE LENGTH|LOOP START|LOOP END|PLAYHEAD|TIME CORRECT)$/.test(normalizedName) ||
+        (normalizedName.startsWith("METRONOME ") && normalizedName !== "METRONOME LEVEL");
+      const numericMatch = /^([-+]?\d+(?:\.\d+)?)/.exec(val.trim());
+      const numericValue = numericMatch !== null;
+      const range = meterRanges[normalizedName];
+      const valueNumber = numericMatch ? Number(numericMatch[1]) : null;
+      const rangeMin = range ? Number.parseFloat(range[0]) : null;
+      const rangeMax = range ? Number.parseFloat(range[1]) : null;
+      const rangeProgress = valueNumber !== null && rangeMin !== null && rangeMax !== null && rangeMax > rangeMin
+        ? Math.max(0, Math.min(1, (valueNumber - rangeMin) / (rangeMax - rangeMin)))
+        : null;
+      const showBar = numericValue && !discrete && !showLevel && !c.el.classList.contains("boolean") &&
+        (p !== null || rangeProgress !== null);
+      c.el.classList.toggle("metered", showBar || showLevel);
+      c.el.classList.toggle("level-meter", showLevel);
+      const transposeMeter = normalizedName === "TRACK TRANSPOSE" && showBar;
+      c.el.classList.toggle("transpose-meter", transposeMeter);
+      c.meterMin.textContent = showBar || showLevel ? range?.[0] || "" : "";
+      c.meterMax.textContent = showBar || showLevel ? range?.[1] || "" : "";
+      const meterProgress = showLevel ? Math.max(0, Math.min(1, (dbValue + 60) / 66)) : showBar ? (rangeProgress ?? p) : 0;
+      const meterStart = transposeMeter ? Math.min(meterProgress, 0.5) : 0;
+      const meterWidth = transposeMeter ? Math.abs(meterProgress - 0.5) * 2 : meterProgress;
+      c.meterFill.style.left = (meterStart * 100).toFixed(1) + "%";
+      c.meterFill.style.width = (meterWidth * 100).toFixed(1) + "%";
     }
     applyBankHighlight();
   }
 
   // ---------- status ----------
-  const dot = document.getElementById("dot"), statusEl = document.getElementById("status"), banner = document.getElementById("banner");
-  function setStatus(cls, text, warn) {
-    dot.className = "dot " + cls; statusEl.textContent = text;
-    banner.textContent = warn || ""; banner.classList.toggle("show", !!warn);
+  const dot = document.getElementById("dot"), connectionBtn = document.getElementById("connectionBtn");
+  const statusEl = document.getElementById("status"), banner = document.getElementById("banner");
+  const disconnectedTitle = document.getElementById("disconnectedTitle"), disconnectedDetail = document.getElementById("disconnectedDetail");
+  let statusMessage = "", toastTimer = null;
+  function showStatusMessage() {
+    if (!statusMessage) return;
+    banner.textContent = statusMessage;
+    banner.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => banner.classList.remove("show"), 5000);
   }
-  const base = () => (server ? server.replace(/\/$/, "") : "");
-
+  connectionBtn.addEventListener("click", showStatusMessage);
+  function setStatus(cls, text, warn, connected = false) {
+    dot.className = "dot " + cls; statusEl.textContent = text;
+    statusMessage = warn || "";
+    connectionBtn.title = statusMessage || text;
+    connectionBtn.setAttribute("aria-label", statusMessage ? text + ": " + statusMessage : text);
+    document.body.classList.toggle("disconnected", !connected);
+    disconnectedTitle.textContent = text === "Connecting…" ? text : "Disconnected";
+    disconnectedDetail.textContent = statusMessage || "Waiting for the MPC relay.";
+    banner.textContent = statusMessage;
+    banner.classList.remove("show");
+    clearTimeout(toastTimer);
+  }
   // ---------- live updates: Server-Sent Events, polling as fallback ----------
   let pollTimer = null, failures = 0, everConnected = false, es = null, lastMsg = 0;
   function applyPayload(j) {
@@ -184,29 +420,29 @@
     if (j.state) render(j.state);
     if (!j.state) setStatus("warn", "Relay up", "Relay is running but the MPC script hasn't written any state yet. Check the script loaded (mise run mpc:logs).");
     else if (j.age_ms > 3000) setStatus("warn", "Stale " + Math.round(j.age_ms / 1000) + "s", "No fresh data from the MPC script. Is a project open and the script loaded?");
-    else setStatus("ok", es ? "Live" : "Live (polling)");
+    else setStatus("ok", es ? "Live" : "Live (polling)", "", true);
   }
   function offline() {
     failures++;
     if (autoDemo && !everConnected && failures >= 2) { stopLive(); startDemo(true); return true; }
-    setStatus("bad", "Offline", "Can't reach the relay at " + (base() || location.host) + ".");
+    setStatus("bad", "Offline", "Can't reach the MPC relay. Check the connection and try again.");
     return false;
   }
   function connect() {
     if (demo) return;
     if (!window.EventSource) return poll();
-    es = new EventSource(base() + "/events");
+    es = new EventSource("/events");
     es.onmessage = (e) => { try { applyPayload(JSON.parse(e.data)); } catch {} };
     es.onerror = () => {
       // EventSource retries on its own; give up on it only if it never worked.
       if (!everConnected) { es.close(); es = null; if (!offline()) poll(); }
-      else setStatus("bad", "Reconnecting…");
+      else setStatus("bad", "Reconnecting…", "The connection to the relay was interrupted. Reconnecting…");
     };
   }
   async function poll() {
     if (demo) return;
     try {
-      const r = await fetch(base() + "/state", { cache: "no-store" });
+      const r = await fetch("/state", { cache: "no-store" });
       if (!r.ok) throw new Error("HTTP " + r.status);
       applyPayload(await r.json());
     } catch (e) {
@@ -221,7 +457,7 @@
   async function sendCmd(action) {
     if (demo) return demoCmd(action);
     try {
-      const r = await fetch(base() + "/cmd", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "a=" + encodeURIComponent(action) });
+      const r = await fetch("/cmd", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "a=" + encodeURIComponent(action) });
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) { setStatus("bad", "Command failed", "Couldn't send '" + action + "': " + e.message); }
   }
@@ -267,7 +503,7 @@
     demo = true; stopLive();
     demoState = { mode: "", track: { name: demoTracks[0], index: 0, count: demoTracks.length }, qlinks: [] };
     demoTick = 0; demoPage = 0; demoNewPage();
-    setStatus("warn", "Demo", auto ? "No MPC relay found, so this is demo data. Run the relay on the MPC and open this page from it." : "Demo mode — data is simulated.");
+    setStatus("warn", "Demo", auto ? "No MPC relay found, so this is demo data. Run the relay on the MPC and open this page from it." : "Demo mode — data is simulated.", true);
     clearInterval(demoTimer);
     demoTimer = setInterval(() => {
       demoTick++;
@@ -277,25 +513,43 @@
       demoBuild();
     }, 140);
   }
-  function stopDemo() { demo = false; clearInterval(demoTimer); failures = 0; everConnected = false; setStatus("", "Connecting…"); connect(); }
+  function stopDemo() {
+    demo = false; clearInterval(demoTimer); failures = 0; everConnected = false;
+    initialBankLoaded = false; activeTouchedQlink = null;
+    setStatus("", "Connecting…"); connect();
+  }
 
   // ---------- settings dialog ----------
   const dlg = document.getElementById("settings");
-  const demoBox = document.getElementById("demoToggle"), serverIn = document.getElementById("server");
+  const demoBox = document.getElementById("demoToggle"), layoutIn = document.getElementById("layout"), themeIn = document.getElementById("theme");
+  function setLayout(value) {
+    if (value === layout) return;
+    layout = value; store.set("layout", layout);
+    arrangeLanes();
+    if (lastState) render(lastState);
+    else applyBankHighlight();
+  }
+  function setTheme(value) {
+    theme = value; store.set("theme", theme);
+    document.documentElement.dataset.theme = theme;
+  }
+  function setDemo(enabled) {
+    if (enabled === demo) return;
+    autoDemo = false;
+    store.set("demo", enabled ? "1" : "0");
+    if (enabled) startDemo(false);
+    else { stopLive(); stopDemo(); }
+  }
+  layoutIn.addEventListener("change", () => setLayout(layoutIn.value));
+  themeIn.addEventListener("change", () => setTheme(themeIn.value));
+  demoBox.addEventListener("change", () => setDemo(demoBox.checked));
   document.getElementById("settingsBtn").onclick = () => {
-    demoBox.checked = demo; serverIn.value = server;
+    demoBox.checked = demo;
+    layoutIn.value = layout;
+    themeIn.value = theme;
     dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
   };
-  document.getElementById("closeSettings").onclick = () => {
-    const newServer = serverIn.value.trim();
-    const serverChanged = newServer !== server;
-    server = newServer; store.set("server", server);
-    autoDemo = false; store.set("demo", demoBox.checked ? "1" : "0");
-    dlg.close ? dlg.close() : dlg.removeAttribute("open");
-    if (demoBox.checked && !demo) startDemo(false);
-    else if (!demoBox.checked && (demo || serverChanged)) { stopLive(); stopDemo(); }
-    else if (demo) demoBuild();
-  };
+  document.getElementById("closeSettings").onclick = () => dlg.close ? dlg.close() : dlg.removeAttribute("open");
 
   // keep the screen awake where supported (iPadOS 16.4+ Safari)
   async function wake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
