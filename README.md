@@ -47,7 +47,7 @@ page from the iPad at `http://<your-mac>.local:6740` without the MPC.
 ## Install on the MPC
 
 ```sh
-mise run mpc:bootstrap -- /path/to/MPC-3.10.0.49-gen2/MPC  # record the salt source (docs/signing.md)
+mise run mpc:bootstrap /path/to/MPC-3.10.0-Gen2-update.img # salt from the firmware image (docs/signing.md)
 mise run mpc:verify-salt                   # prove the salt before using it
 mise run deploy                            # build, sign, copy relay + script
 mise run mpc:restart                       # save your project first!

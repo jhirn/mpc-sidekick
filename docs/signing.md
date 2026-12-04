@@ -28,31 +28,32 @@ it, and nobody has located it there yet — a scan of the on-device binary, the 
 binary and the 3.9.1 image finds no 36-char value that reproduces Akai's shipped checksum. So
 the salt can't be harvested from a current device; you need that one older binary.
 
-Get it from the **3.10.0.49 Gen2 firmware update image** (inMusic Software Center, under your
-account). The binary sits inside the image's root filesystem; extract `usr/bin/MPC` from it.
+Get it from the **3.10.0.49 Gen2 firmware update image** (`MPC-3.10.0-Gen2-update.img`, from
+the inMusic Software Center under your account). It's an `AZ0x` container; the binary lives in
+an xz-compressed ext root filesystem inside it.
 
 ## Providing it
 
-Put **one** of these in `mise.local.toml` (gitignored):
+Point the bootstrap task at that image. It unpacks the binary, proves the salt against your
+own MPC's shipped `mpkMiniMkIV` checksum, and writes the 36-char salt to `mise.local.toml`:
+
+```sh
+mise run mpc:bootstrap /path/to/MPC-3.10.0-Gen2-update.img
+```
+
+Then you can delete the image. Unpacking uses Python's `lzma` and the `7z` CLI
+(`brew install p7zip`); the salt decode follows
+[fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3)
+`tools/sign_script.py`. The result in `mise.local.toml` (gitignored) is:
 
 ```toml
 [env]
-MPC_BIN = "/path/to/MPC-3.10.0.49-gen2/MPC"   # preferred: the salt is decoded at build time, never stored
-# MPC_SALT = "<36 chars>"                      # or, if you already have the 36 characters
+MPC_SALT = "<36 chars>"
 ```
 
-`MPC_BIN` is a path, so the secret never lands in a file. The decode logic follows
-[fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3)
-`tools/sign_script.py`. Once you have the binary, let the bootstrap task fill in the config
-for you (it proves the binary against your own MPC first):
-
-```sh
-mise run mpc:bootstrap -- /path/to/MPC-3.10.0.49-gen2/MPC
-```
-
-If instead you already hold the 36-char salt, put it in `MPC_SALT` and record it with
-`MPC_SALT=... mise run -- tools/sign.py write-config mise.local.toml`, or just paste it into
-`mise.local.toml` by hand. Either way it stays in that gitignored file; never commit it.
+If you'd rather not store the value, point `MPC_BIN` at the extracted binary instead — the
+salt is then decoded at build time and never written to a file. `mise run mpc:bootstrap` also
+accepts an already-extracted `usr/bin/MPC` in place of the image. Never commit either.
 
 ## Check it before trusting it
 

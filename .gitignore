@@ -4,4 +4,3 @@ mise.local.toml
 *.salt
 .DS_Store
 *.img
-/MPC-3.10.0.49-gen2

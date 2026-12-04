@@ -1,6 +1,7 @@
 #  mpc-sidekick tasks:  `mise tasks` to list,  `mise run <task>` to run.
-#  Personal settings (salt, MIDI port) go in mise.local.toml (gitignored);
-#  copy mise.local.toml.example to start.
+#  Personal settings go in mise.local.toml (gitignored): the signing salt
+#  (via `mise run mpc:bootstrap <firmware.img>`) and an optional MIDI port.
+#  Copy mise.local.toml.example to start.
 
 [tools]
 go = "1.24"
@@ -132,19 +133,22 @@ description = "List the MPC's ALSA sequencer ports (pick SIDEKICK_MIDI_PORT from
 run = "ssh $MPC_HOST cat /proc/asound/seq/clients"
 
 [tasks."mpc:bootstrap"]
-description = "Prove a 3.10.0.49 Gen2 MPC binary against your MPC and record it in mise.local.toml. Usage: mise run mpc:bootstrap /path/to/MPC-3.10.0.49-gen2/MPC"
-usage = 'arg "<mpc_binary>" help="Path to the 3.10.0.49 Gen2 MPC binary"'
+description = "One-time: get the signing salt from a 3.10.0.49 Gen2 firmware image (or its extracted MPC binary) and record it in mise.local.toml. See docs/signing.md."
+usage = 'arg "<firmware>" help="the 3.10.0.49 Gen2 firmware .img, or an MPC binary pulled from it"'
 run = '''
 set -eu
-BIN="${usage_mpc_binary:?path to the 3.10.0.49 Gen2 MPC binary}"
-[ -f "$BIN" ] || { echo "no such file: $BIN" >&2; exit 2; }
-mkdir -p tmp/shipped
+SRC="${usage_firmware:?pass the 3.10.0.49 Gen2 firmware .img or MPC binary}"
+[ -f "$SRC" ] || { echo "no such file: $SRC" >&2; exit 2; }
+mkdir -p tmp tmp/shipped
+BIN="$(python tools/unpack_firmware.py "$SRC" tmp/mpc-bin)"
+trap 'rm -f tmp/mpc-bin' EXIT
 for e in lua ini; do
   ssh $MPC_HOST "f=\$(find /usr/share/Akai/SME0/Devices -name 'mpkMiniMkIV.$e' | head -n 1); test -n \"\$f\" && cat \"\$f\"" > tmp/shipped/mpkMiniMkIV.$e
 done
 MPC_BIN="$BIN" python tools/sign.py verify tmp/shipped/mpkMiniMkIV.lua tmp/shipped/mpkMiniMkIV.ini
-MPC_BIN="$BIN" python tools/sign.py write-config mise.local.toml
-echo "Recorded MPC_BIN in mise.local.toml. Next: mise run deploy && mise run mpc:restart (save your project first)."
+MPC_BIN="$BIN" python tools/sign.py write-config --salt mise.local.toml
+echo "Recorded MPC_SALT in mise.local.toml. You can delete $SRC now."
+echo "Next: mise run deploy && mise run mpc:restart (save your project first)."
 '''
 
 [tasks."mpc:verify-salt"]

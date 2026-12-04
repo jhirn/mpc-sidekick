@@ -90,6 +90,25 @@ class ConfigTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.assertNotEqual(run("write-config", os.path.join(d, "x.toml")).returncode, 0)
 
+    def test_salt_flag_writes_decoded_value(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = os.path.join(d, "mise.local.toml")
+            r = run("write-config", "--salt", cfg, MPC_SALT=DUMMY)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertNotIn(DUMMY, r.stdout + r.stderr)
+            self.assertIn(f'MPC_SALT = "{DUMMY}"', open(cfg).read())
+
+
+class UnpackTest(unittest.TestCase):
+    def test_passthrough_non_image(self):
+        unpack = os.path.join(HERE, "unpack_firmware.py")
+        with tempfile.TemporaryDirectory() as d:
+            src, out = os.path.join(d, "bin"), os.path.join(d, "out")
+            open(src, "wb").write(b"\x7fELF not an AZ0x image")
+            r = subprocess.run([sys.executable, unpack, src, out], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(open(out, "rb").read(), b"\x7fELF not an AZ0x image")
+
 
 if __name__ == "__main__":
     unittest.main()

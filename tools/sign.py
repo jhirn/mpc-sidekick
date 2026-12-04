@@ -5,8 +5,10 @@
   sign.py verify  <shipped.lua> <shipped.ini>
                                            prove the salt by re-deriving the checksum
                                            of one of Akai's own shipped scripts
-  sign.py write-config <mise.local.toml>   record MPC_BIN/MPC_SALT (from the env) into
-                                           the gitignored config; never prints the value
+  sign.py write-config [--salt] <mise.local.toml>
+                                           record MPC_BIN (or, with --salt, the decoded
+                                           MPC_SALT) from the env into the gitignored
+                                           config; never prints the value
 
 Salt, first match wins (it is never printed or written to disk):
   1. MPC_SALT  - exactly 36 ASCII characters
@@ -112,11 +114,15 @@ def verify(lua_path: str, ini_path: str) -> None:
     print(f"salt OK: reproduces the checksum of {os.path.basename(ini_path)}")
 
 
-def write_config(path: str) -> None:
-    """Record MPC_BIN (a path) or MPC_SALT (36 chars) from the environment into
-    a gitignored mise.local.toml, without ever printing the value."""
+def write_config(path: str, as_salt: bool = False) -> None:
+    """Record MPC_BIN (a path), or MPC_SALT (36 chars), from the environment into
+    a gitignored mise.local.toml, without ever printing the value. With as_salt,
+    the salt is decoded from MPC_BIN and stored as MPC_SALT, so no binary is kept."""
     binary = os.environ.get("MPC_BIN")
     s = os.environ.get("MPC_SALT")
+    if as_salt:
+        s = salt().decode("ascii")  # from MPC_BIN or MPC_SALT; dies if neither works
+        binary = None
     if binary:
         salt()  # dies unless the binary is the known build and decodes
         entry, what = f'MPC_BIN = "{binary}"', "MPC_BIN"
@@ -149,8 +155,13 @@ def main() -> None:
         build(args[1])
     elif len(args) == 3 and args[0] == "verify":
         verify(args[1], args[2])
-    elif len(args) == 2 and args[0] == "write-config":
-        write_config(args[1])
+    elif len(args) in (2, 3) and args[0] == "write-config":
+        rest = args[1:]
+        as_salt = "--salt" in rest
+        rest = [a for a in rest if a != "--salt"]
+        if len(rest) != 1:
+            die(__doc__.strip(), 2)
+        write_config(rest[0], as_salt=as_salt)
     else:
         die(__doc__.strip(), 2)
 
