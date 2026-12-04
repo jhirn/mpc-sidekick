@@ -19,13 +19,14 @@ local dev = MpcSidekick
 -- SIDEKICK_DIR is only ever set by the test harness and simulator; on the MPC it is nil.
 local DIR = rawget(_G, "SIDEKICK_DIR") or "/dev/shm/mpc-sidekick"
 local LIB = rawget(_G, "SIDEKICK_LIB") or "/data/mpc-sidekick/bridge.so"
+local START_RELAY = rawget(_G, "SIDEKICK_DIR") == nil
 local TICK_MS = 50 -- same cadence as the Launch Control XL 3 script
 local HEARTBEAT_MS = 1000 -- rewrite at least this often so the page can detect staleness
 
 local H, lastLog = {}, {}
 local lastJson, ticks, loaded = nil, 0, false
 local lastTouchedQlink = nil
-local bridge = {} -- write / skip / poll, from LIB
+local bridge = {} -- functions loaded from LIB
 
 -- Self-timing: measure how much THREAD CPU each tick costs (the bridge reads a
 -- thread CPU clock; Lua has none, and wall-clock would count time the low-priority
@@ -187,7 +188,7 @@ local function loadBridge()
 	if type(package) ~= "table" or type(package.loadlib) ~= "function" then
 		return false, "no package.loadlib"
 	end
-	for _, name in ipairs({ "write", "skip", "poll", "cpu" }) do
+	for _, name in ipairs({ "write", "skip", "poll", "cpu", "start" }) do
 		local fn, err = package.loadlib(LIB, "sidekick_" .. name)
 		if not fn then
 			return false, err
@@ -269,6 +270,12 @@ function dev.OnLoad()
 	if not ok then
 		H.log("cannot load " .. LIB .. ": " .. tostring(err))
 		return
+	end
+	if START_RELAY then
+		local relayScript = LIB:gsub("/bridge%.so$", "/relay.sh")
+		if count(bridge.start(relayScript)) ~= 1 then
+			H.log("relay startup failed: " .. relayScript)
+		end
 	end
 	bridge.skip(DIR) -- ignore anything queued before this load
 	loaded = true

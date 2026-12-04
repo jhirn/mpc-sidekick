@@ -161,7 +161,13 @@ function M.loadScript(dir, opts)
 					end
 				end
 			end
-			return realloadlib(path, sym)
+			if sym == "sidekick_start" then
+				return function(script)
+					fake.world.calls[#fake.world.calls + 1] = "relayStart:" .. script
+					return 1
+				end
+			end
+			return realloadlib(opts and opts.hostLib or path, sym)
 		end,
 	}
 	local chunk = assert(loadfile("script/MpcSidekick.lua", "t", env))

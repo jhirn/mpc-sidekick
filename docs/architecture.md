@@ -66,7 +66,9 @@ It answers by how many values it returns. It reads through `process_vm_readv`, s
 is an error, not a crash of the MPC app. It also exposes a thread-CPU clock the script
 uses to time its own ticks (Lua has none), so the self-throttle reacts to real CPU cost
 rather than to scheduling latency. The script refuses to use it on any Lua but 5.4 (5.5 lays
-strings out differently). Measured on the Live III: 55 µs per write.
+strings out differently). On `OnLoad`, it also runs the duplicate-safe relay launcher so the
+relay starts whenever MPC loads the script, including after a reboot. This avoids changing the
+read-only system image. Measured on the Live III: 55 µs per write.
 
 ## HTTP API (port 6740)
 

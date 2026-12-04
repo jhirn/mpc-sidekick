@@ -22,6 +22,10 @@ extern ssize read(int, void *, size);
 extern ssize write(int, const void *, size);
 extern int close(int);
 extern int rename(const char *, const char *);
+extern int fork(void);
+extern int execv(const char *, char *const []);
+extern int waitpid(int, int *, int);
+extern void _exit(int);
 
 // Copy memory that may not be what we think it is. On Linux a bad address is an
 // error, not a crash of the MPC app.
@@ -150,6 +154,24 @@ int sidekick_skip(void *L) {
 }
 
 int sidekick_poll(void *L) { return next_command(L, 4); }
+
+// Start the relay through its existing duplicate-safe launcher.
+int sidekick_start(void *L) {
+	size len;
+	const u8 *script = arg(L, 1, 1, &len);
+	char path[256];
+	if (!script || len == 0 || len >= sizeof path || !peek(path, script, len)) return 0;
+	path[len] = 0;
+	int pid = fork();
+	if (pid < 0) return 0;
+	if (pid == 0) {
+		char *const argv[] = {"sh", path, "start", 0};
+		execv("/bin/sh", argv);
+		_exit(127);
+	}
+	int status;
+	return waitpid(pid, &status, 0) == pid && status == 0;
+}
 
 // ---- tick cost meter -------------------------------------------------------
 // Thread CPU time, so a descheduled low-priority timer thread isn't counted as

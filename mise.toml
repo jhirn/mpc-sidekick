@@ -223,5 +223,5 @@ ssh $MPC_HOST "mkdir -p '$D'"
 for f in MpcSidekick.ini MpcSidekick.lua; do
   ssh $MPC_HOST "cat > '$D/$f'" < "dist/script/$f"
 done
-echo "script installed in $D. The MPC app will reload it after deployment."
+echo "script installed in $D. Restart the MPC app to load the updated script."
 '''

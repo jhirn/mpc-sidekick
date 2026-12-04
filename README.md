@@ -27,6 +27,7 @@ MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──
   embedded in the binary.
 
 More detail is in [docs/architecture.md](docs/architecture.md).
+Ideas for future work are collected in [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
 
@@ -78,7 +79,7 @@ relay/        Go relay (main.go, server.go, tests) + web/index.html
 script/       MpcSidekick.lua + .ini template (signed at build time)
 tests/        mock_mpc.lua (fake MPC API) + run.lua (script tests)
 tools/        sign.py (+ tests), sim.lua (simulator for `mise run dev`), mpc-relay.sh (runs on the MPC)
-docs/         architecture, signing, hardware checklist
+docs/         architecture, signing, hardware checklist, roadmap
 ```
 
 ## Safety
@@ -87,7 +88,8 @@ docs/         architecture, signing, hardware checklist
   touches the read-only system image.
 - The relay has **no authentication** and listens on your LAN. It only accepts three
   commands (`prev`, `next`, `new`).
-- The relay doesn't survive a reboot yet. Re-run `mise run deploy:relay` after one.
+- The controller script starts the relay when MPC loads it, including after a reboot.
+- `mise run mpc:stop` stops the relay until the next time the controller script loads.
 - The signing salt is never committed, printed or written to disk. Don't share yours.
 
 ## Credits

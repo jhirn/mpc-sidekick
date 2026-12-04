@@ -58,6 +58,17 @@ test("OnLoad reports the bridge and starts the 50 ms timer", function()
 	MpcSidekick.OnLoad()
 	assert(f.world.timerMs == 50, "timer not started at 50 ms")
 	assert(contains(f.logs[1], "loaded; bridge=true"), "load line missing: " .. tostring(f.logs[1]))
+	assert(not contains(table.concat(f.world.calls, ","), "relayStart:"), "test mode must not start the relay")
+end)
+
+test("MPC startup starts the relay through its launcher", function()
+	reset()
+	local f = mock.loadScript(nil, {
+		lib = "/data/mpc-sidekick/bridge.so",
+		hostLib = "tmp/bridge-host.so",
+	})
+	MpcSidekick.OnLoad()
+	assert(has(f.world.calls, "relayStart:/data/mpc-sidekick/relay.sh"), "relay startup not requested")
 end)
 
 test("first tick writes state with mode, track and 16 Q-Links", function()
