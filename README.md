@@ -50,8 +50,8 @@ page from the iPad at `http://<your-mac>.local:6740` without the MPC.
 ```sh
 mise run mpc:bootstrap /path/to/MPC-3.10.0-Gen2-update.img # salt from the firmware image (docs/signing.md)
 mise run mpc:verify-salt                   # prove the salt before using it
-mise run deploy                            # build, sign, copy relay + script
-mise run mpc:restart                       # save your project first!
+mise run deploy                            # build, sign, copy relay + script, restart MPC app
+                                              # prompts you to save your project first
 mise run mpc:logs                          # expect: MpcSidekick: loaded; bridge=true ...
 ```
 
@@ -64,7 +64,8 @@ Then open `http://mpc-live-iii:6740` on the iPad. In Safari, use Share → Add t
 | `test`, `lint`, `fmt`, `ci` | Go + Lua + signer tests, vet/format checks |
 | `dev` | Local relay plus a simulator running the real script |
 | `build` | `dist/sidekick` (linux/arm64) and the signed `dist/script/` |
-| `deploy`, `deploy:relay`, `deploy:script` | Install on the MPC over SSH |
+| `deploy` | Install relay + script and restart the MPC app (asks you to save first) |
+| `deploy:relay`, `deploy:script` | Install only the selected component over SSH |
 | `mpc:ports`, `mpc:logs`, `mpc:relay` | Inspect the MPC (ports, script log, relay status) |
 | `mpc:restart`, `mpc:stop`, `mpc:uninstall` | Control it (with confirmation) |
 | `mpc:verify-salt` | Check your salt against Akai's own shipped script |

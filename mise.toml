@@ -148,7 +148,7 @@ done
 MPC_BIN="$BIN" python tools/sign.py verify tmp/shipped/mpkMiniMkIV.lua tmp/shipped/mpkMiniMkIV.ini
 MPC_BIN="$BIN" python tools/sign.py write-config --salt mise.local.toml
 echo "Recorded MPC_SALT in mise.local.toml. You can delete $SRC now."
-echo "Next: mise run deploy && mise run mpc:restart (save your project first)."
+echo "Next: save your project, then run 'mise run deploy' (it restarts the MPC app after deployment)."
 '''
 
 [tasks."mpc:verify-salt"]
@@ -191,8 +191,9 @@ echo "Removed. Run 'mise run mpc:restart' to unload the script."
 # ----------------------------------------------------------------- deploy ---
 
 [tasks.deploy]
-description = "Build, then install the relay and the script on the MPC"
-run = [{ task = "deploy:relay" }, { task = "deploy:script" }]
+description = "Build, install and restart the MPC app"
+confirm = "Deploy to the MPC and restart its app? Save your project first; unsaved changes may be lost."
+run = [{ task = "deploy:relay" }, { task = "deploy:script" }, "ssh $MPC_HOST systemctl restart acvs"]
 
 [tasks."deploy:relay"]
 description = "Copy the relay to the MPC and (re)start it"
@@ -222,5 +223,5 @@ ssh $MPC_HOST "mkdir -p '$D'"
 for f in MpcSidekick.ini MpcSidekick.lua; do
   ssh $MPC_HOST "cat > '$D/$f'" < "dist/script/$f"
 done
-echo "script installed in $D. Load it with: mise run mpc:restart (save your project first)"
+echo "script installed in $D. The MPC app will reload it after deployment."
 '''
