@@ -1,8 +1,7 @@
 [info]
 device=MPC Sidekick
 manufacturer=mpc-sidekick
-input=@MIDI_PORT@
-output=@MIDI_PORT@
+@PORTS@
 script=MpcSidekick.lua
 scriptVersion=1.0
 checksum=@CHECKSUM@

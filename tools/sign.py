@@ -11,7 +11,8 @@ Salt, first match wins (it is never printed or written to disk):
   2. MPC_BIN   - path to YOUR OWN MPC 3.10.0.49 Gen2 binary (from the firmware
                  update image); the salt is decoded from it at run time
 
-Port names come from SIDEKICK_MIDI_PORT (comma-separated candidates allowed).
+SIDEKICK_MIDI_PORT is optional (comma-separated candidates allowed). Without it the
+.ini has no input/output lines, and the script loads with no controller attached.
 
 Salt location, XOR key and checksum rule: fuzboxz/mpc-launchcontrolxl-mk3
 tools/sign_script.py (MIT), proven there against Akai's shipped scripts.
@@ -78,19 +79,20 @@ def checksum(lua_bytes: bytes) -> str:
 
 def build(out_dir: str) -> None:
     port = os.environ.get("SIDEKICK_MIDI_PORT", "").strip()
-    if not port or "\n" in port:
-        die("set SIDEKICK_MIDI_PORT in mise.local.toml (find it with `mise run mpc:ports`)")
+    if "\n" in port:
+        die("SIDEKICK_MIDI_PORT must be a single line")
     with open(os.path.join(SCRIPT_DIR, "MpcSidekick.lua"), "rb") as fh:
         lua = fh.read()
     with open(os.path.join(SCRIPT_DIR, "MpcSidekick.ini.in"), encoding="utf-8") as fh:
         ini = fh.read()
     digest = checksum(lua)
-    ini = ini.replace("@MIDI_PORT@", port).replace("@CHECKSUM@", digest)
+    ports = f"input={port}\noutput={port}\n" if port else ""
+    ini = ini.replace("@PORTS@\n", ports).replace("@CHECKSUM@", digest)
     os.makedirs(out_dir, exist_ok=True)
     shutil.copyfile(os.path.join(SCRIPT_DIR, "MpcSidekick.lua"), os.path.join(out_dir, "MpcSidekick.lua"))
     with open(os.path.join(out_dir, "MpcSidekick.ini"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(ini)
-    print(f"signed {out_dir}/MpcSidekick.ini (port: {port})")
+    print(f"signed {out_dir}/MpcSidekick.ini (port: {port or 'none'})")
 
 
 def verify(lua_path: str, ini_path: str) -> None:

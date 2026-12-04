@@ -7,9 +7,9 @@ as you go.
 |---|---|---|---|
 | 1 | Does the relay run? | `mise run deploy:relay`, open `http://mpc-live-iii:6740` | |
 | 2 | Is the salt right? | `mise run mpc:verify-salt` | |
-| 3 | Which port does the script bind to? | `mise run mpc:ports`, set `SIDEKICK_MIDI_PORT` | |
+| 3 | Which port does the script bind to? | `mise run mpc:ports`, set `SIDEKICK_MIDI_PORT` | None needed on 3.10.1.12: "Addin Restore" loads with no `input=`/`output=` lines |
 | 4 | Does the script load? | `mise run mpc:logs` shows `MpcSidekick: loaded` | |
-| 5 | Is Lua `io` available? | Same log line: `io=true` | |
+| 5 | Is Lua `io` available? | Same log line: `io=true` | **No.** `io` and `os` are nil ([open-mpc FINDINGS 35](https://github.com/open-mpc/mpc-controllers/blob/HEAD/docs/findings/FINDINGS.md)); `package.loadlib` works |
 | 6 | Do names and values match the MPC screen? | Compare the page with the screen in Mixer, Program and FX modes | |
 | 7 | Does the grid order match the knobs? | Turn Q1–Q16; flip *Settings → Q-Link order* if needed | |
 | 8 | Does Prev/Next move tracks? | Buttons; log shows `cmd … next` | |

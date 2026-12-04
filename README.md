@@ -6,7 +6,8 @@ MPC hides behind menus: **Prev Track**, **Next Track**, **New Track**.
 
 It's built for an iPad on a stand next to the MPC, but any browser works.
 
-> **Status: pre-alpha.** Fully tested against a fake MPC, not yet on hardware.
+> **Status: pre-alpha.** Tested against a fake MPC only. On a real MPC the script can't reach
+> the relay yet: its Lua has no `io`, so the file bridge needs replacing.
 > See [docs/hardware-checklist.md](docs/hardware-checklist.md).
 
 ## How it works
@@ -28,8 +29,6 @@ More detail is in [docs/architecture.md](docs/architecture.md).
 
 - MPC Live III on MPC OS 3.10.x, with root SSH (`ssh root@mpc-live-iii` works)
 - [mise](https://mise.jdx.dev). It installs Go, Python, Lua and StyLua for this repo.
-- A USB MIDI device plugged into the MPC for the script to attach to (for now, see the
-  [hardware checklist](docs/hardware-checklist.md))
 
 ## Quick start
 
@@ -45,8 +44,7 @@ page from the iPad at `http://<your-mac>.local:6740` without the MPC.
 ## Install on the MPC
 
 ```sh
-cp mise.local.toml.example mise.local.toml # add your salt + MIDI port (docs/signing.md)
-mise run mpc:ports                         # find the MIDI port name
+cp mise.local.toml.example mise.local.toml # add your salt (docs/signing.md)
 mise run mpc:verify-salt                   # prove the salt before using it
 mise run deploy                            # build, sign, copy relay + script
 mise run mpc:restart                       # save your project first!

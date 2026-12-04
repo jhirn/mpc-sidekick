@@ -33,9 +33,18 @@ class SignTest(unittest.TestCase):
             self.assertNotIn("@", ini)
             self.assertNotIn(DUMMY, r.stdout + r.stderr, "salt must never be printed")
 
-    def test_requires_port_and_salt(self):
+    def test_port_is_optional(self):
         with tempfile.TemporaryDirectory() as out:
-            self.assertNotEqual(run("build", out, MPC_SALT=DUMMY).returncode, 0)
+            r = run("build", out, MPC_SALT=DUMMY)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            with open(os.path.join(out, "MpcSidekick.ini")) as fh:
+                ini = fh.read()
+            self.assertNotIn("input=", ini)
+            self.assertNotIn("output=", ini)
+            self.assertNotIn("@", ini)
+
+    def test_requires_salt(self):
+        with tempfile.TemporaryDirectory() as out:
             self.assertNotEqual(run("build", out, SIDEKICK_MIDI_PORT="p").returncode, 0)
             self.assertNotEqual(run("build", out, MPC_SALT="short", SIDEKICK_MIDI_PORT="p").returncode, 0)
 
