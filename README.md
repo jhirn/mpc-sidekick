@@ -1,0 +1,98 @@
+# mpc-sidekick
+
+A second screen for the Akai MPC Live III. It shows the 16 Q-Links (what each one controls
+and its current value) in a 4x4 grid in any browser on your network, plus a few buttons the
+MPC hides behind menus: **Prev Track**, **Next Track**, **New Track**.
+
+It's built for an iPad on a stand next to the MPC, but any browser works.
+
+> **Status: pre-alpha.** Fully tested against a fake MPC, not yet on hardware.
+> See [docs/hardware-checklist.md](docs/hardware-checklist.md).
+
+## How it works
+
+```
+MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──► sidekick relay ──HTTP──► browser
+         (controller script) ◄── /dev/shm/mpc-sidekick/cmd ◄────── POST /cmd ◄────────────┘
+```
+
+- **`script/MpcSidekick.lua`** is an MPC 3.10 controller script. Every 50 ms it reads the
+  Q-Links, the mode and the current track, writes them as JSON, and runs any queued commands.
+- **`relay/`** is a small static Go binary that runs on the MPC. It serves the page plus
+  `GET /events` (live push), `GET /state` and `POST /cmd` on port 6740. The page is
+  embedded in the binary.
+
+More detail is in [docs/architecture.md](docs/architecture.md).
+
+## Requirements
+
+- MPC Live III on MPC OS 3.10.x, with root SSH (`ssh root@mpc-live-iii` works)
+- [mise](https://mise.jdx.dev). It installs Go, Python, Lua and StyLua for this repo.
+- A USB MIDI device plugged into the MPC for the script to attach to (for now, see the
+  [hardware checklist](docs/hardware-checklist.md))
+
+## Quick start
+
+```sh
+mise install                               # toolchain
+mise run test                              # everything, no hardware needed
+mise run dev                               # real script + fake MPC + relay on :6740
+```
+
+`mise run dev` runs the actual Lua script against a simulated MPC, so you can work on the
+page from the iPad at `http://<your-mac>.local:6740` without the MPC.
+
+## Install on the MPC
+
+```sh
+cp mise.local.toml.example mise.local.toml # add your salt + MIDI port (docs/signing.md)
+mise run mpc:ports                         # find the MIDI port name
+mise run mpc:verify-salt                   # prove the salt before using it
+mise run deploy                            # build, sign, copy relay + script
+mise run mpc:restart                       # save your project first!
+mise run mpc:logs                          # expect: MpcSidekick: loaded; io=true ...
+```
+
+Then open `http://mpc-live-iii:6740` on the iPad. In Safari, use Share → Add to Home Screen.
+
+## Tasks
+
+| Task | What it does |
+|---|---|
+| `test`, `lint`, `fmt`, `ci` | Go + Lua + signer tests, vet/format checks |
+| `dev` | Local relay plus a simulator running the real script |
+| `build` | `dist/sidekick` (linux/arm64) and the signed `dist/script/` |
+| `deploy`, `deploy:relay`, `deploy:script` | Install on the MPC over SSH |
+| `mpc:ports`, `mpc:logs`, `mpc:relay-logs` | Inspect the MPC |
+| `mpc:restart`, `mpc:stop`, `mpc:uninstall` | Control it (with confirmation) |
+| `mpc:verify-salt` | Check your salt against Akai's own shipped script |
+
+## Layout
+
+```
+relay/        Go relay (main.go, server.go, tests) + web/index.html
+script/       MpcSidekick.lua + .ini template (signed at build time)
+tests/        mock_mpc.lua (fake MPC API) + run.lua (script tests)
+tools/        sign.py (+ tests), sim.lua (simulator for `mise run dev`)
+docs/         architecture, signing, hardware checklist
+```
+
+## Safety
+
+- Everything is reversible: `mise run mpc:uninstall`, then `mise run mpc:restart`. Nothing
+  touches the read-only system image.
+- The relay has **no authentication** and listens on your LAN. It only accepts three
+  commands (`prev`, `next`, `new`).
+- The relay doesn't survive a reboot yet. Re-run `mise run deploy:relay` after one.
+- The signing salt is never committed, printed or written to disk. Don't share yours.
+
+## Credits
+
+The controller-script API knowledge and the signing scheme come from
+[open-mpc/mpc-controllers](https://github.com/open-mpc/mpc-controllers) and
+[fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3).
+This project is not affiliated with or endorsed by Akai Professional / inMusic.
+
+## License
+
+MIT

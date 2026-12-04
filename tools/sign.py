@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Sign MpcSidekick for MPC 3.10.x: checksum = sha256(lua_bytes || salt).
+
+  sign.py build   <out_dir>               write <out_dir>/MpcSidekick.{lua,ini}, signed
+  sign.py verify  <shipped.lua> <shipped.ini>
+                                           prove the salt by re-deriving the checksum
+                                           of one of Akai's own shipped scripts
+
+Salt, first match wins (it is never printed or written to disk):
+  1. MPC_SALT  - exactly 36 ASCII characters
+  2. MPC_BIN   - path to YOUR OWN MPC 3.10.0.49 Gen2 binary (from the firmware
+                 update image); the salt is decoded from it at run time
+
+Port names come from SIDEKICK_MIDI_PORT (comma-separated candidates allowed).
+
+Salt location, XOR key and checksum rule: fuzboxz/mpc-launchcontrolxl-mk3
+tools/sign_script.py (MIT), proven there against Akai's shipped scripts.
+"""
+
+import hashlib
+import os
+import shutil
+import sys
+
+SALT_LEN = 36
+SALT_OFFSET = 0x5287C10  # 3.10.0.49 Gen2 binary only
+SALT_REGION_LEN = 0x25  # 36 chars + NUL
+XOR_KEY = 0x5F694973D3C78945
+BUILD_ID = b"2209920bc0a"
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+SCRIPT_DIR = os.path.join(ROOT, "script")
+
+
+def die(msg: str, code: int = 1) -> None:
+    print(f"sign: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def _binary_has_build_id(path: str) -> bool:
+    tail = b""
+    with open(path, "rb") as fh:
+        while chunk := fh.read(1 << 20):
+            window = tail + chunk
+            if BUILD_ID in window:
+                return True
+            tail = window[-(len(BUILD_ID) - 1):]
+    return False
+
+
+def salt() -> bytes:
+    env = os.environ.get("MPC_SALT")
+    if env:
+        if len(env) != SALT_LEN or not env.isascii():
+            die(f"MPC_SALT must be {SALT_LEN} ASCII characters (got {len(env)})")
+        return env.encode("ascii")
+    binary = os.environ.get("MPC_BIN")
+    if not binary:
+        die("set MPC_SALT or MPC_BIN in mise.local.toml (see docs/signing.md)")
+    if not os.path.isfile(binary):
+        die(f"MPC_BIN not found: {binary}")
+    if not _binary_has_build_id(binary):
+        die(f"MPC_BIN is not the 3.10.0.49 Gen2 binary (build id {BUILD_ID.decode()} missing); use MPC_SALT")
+    with open(binary, "rb") as fh:
+        fh.seek(SALT_OFFSET)
+        enc = fh.read(SALT_REGION_LEN)
+    dec = bytes(b ^ ((XOR_KEY >> (8 * (i % 8))) & 0xFF) for i, b in enumerate(enc))
+    s = dec.split(b"\x00")[0]
+    if len(s) != SALT_LEN or not s.isascii():
+        die("could not decode the salt from MPC_BIN; use MPC_SALT")
+    return s
+
+
+def checksum(lua_bytes: bytes) -> str:
+    return hashlib.sha256(lua_bytes + salt()).hexdigest()
+
+
+def build(out_dir: str) -> None:
+    port = os.environ.get("SIDEKICK_MIDI_PORT", "").strip()
+    if not port or "\n" in port:
+        die("set SIDEKICK_MIDI_PORT in mise.local.toml (find it with `mise run mpc:ports`)")
+    with open(os.path.join(SCRIPT_DIR, "MpcSidekick.lua"), "rb") as fh:
+        lua = fh.read()
+    with open(os.path.join(SCRIPT_DIR, "MpcSidekick.ini.in"), encoding="utf-8") as fh:
+        ini = fh.read()
+    digest = checksum(lua)
+    ini = ini.replace("@MIDI_PORT@", port).replace("@CHECKSUM@", digest)
+    os.makedirs(out_dir, exist_ok=True)
+    shutil.copyfile(os.path.join(SCRIPT_DIR, "MpcSidekick.lua"), os.path.join(out_dir, "MpcSidekick.lua"))
+    with open(os.path.join(out_dir, "MpcSidekick.ini"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(ini)
+    print(f"signed {out_dir}/MpcSidekick.ini (port: {port})")
+
+
+def verify(lua_path: str, ini_path: str) -> None:
+    with open(lua_path, "rb") as fh:
+        lua = fh.read()
+    want = None
+    with open(ini_path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            if line.strip().lower().startswith("checksum="):
+                want = line.split("=", 1)[1].strip().lower()
+    if not want:
+        die(f"no checksum= line in {ini_path}")
+    if checksum(lua) != want:
+        die(f"salt does NOT reproduce {os.path.basename(ini_path)}; scripts signed with it will be ignored")
+    print(f"salt OK: reproduces the checksum of {os.path.basename(ini_path)}")
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if len(args) == 2 and args[0] == "build":
+        build(args[1])
+    elif len(args) == 3 and args[0] == "verify":
+        verify(args[1], args[2])
+    else:
+        die(__doc__.strip(), 2)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,157 @@
+#  mpc-sidekick tasks:  `mise tasks` to list,  `mise run <task>` to run.
+#  Personal settings (salt, MIDI port) go in mise.local.toml (gitignored);
+#  copy mise.local.toml.example to start.
+
+[tools]
+go = "1.24"
+python = "3.12"
+lua = "5.4"
+stylua = "2"
+
+[env]
+MPC_HOST = "root@mpc-live-iii"
+SIDEKICK_PORT = "6740"
+MPC_DEVICES_DIR = "/nvme/MPC Documents/Devices"
+MPC_ADDIN_DIR = "/data/mpc-sidekick"
+
+# ------------------------------------------------------------------ build ---
+
+[tasks.build]
+description = "Build the relay and the signed script into dist/"
+depends = ["build:relay", "build:script"]
+
+[tasks."build:relay"]
+description = "Cross-compile the relay for the MPC (linux/arm64, static)"
+sources = ["relay/**/*.go", "relay/web/**", "relay/go.mod"]
+outputs = ["dist/sidekick"]
+run = '''
+VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -C relay -trimpath \
+  -ldflags "-s -w -X main.version=$VERSION" -o "$PWD/dist/sidekick" .
+echo "built dist/sidekick ($VERSION)"
+'''
+
+[tasks."build:script"]
+description = "Sign script/MpcSidekick.lua into dist/script/ (needs MPC_SALT or MPC_BIN, SIDEKICK_MIDI_PORT)"
+run = "python tools/sign.py build dist/script"
+
+# ------------------------------------------------------------- test & lint ---
+
+[tasks.test]
+description = "Run all tests (no hardware needed)"
+depends = ["test:relay", "test:script", "test:sign"]
+
+[tasks."test:relay"]
+description = "Go tests for the relay"
+run = "go test -C relay ./..."
+
+[tasks."test:script"]
+description = "Run MpcSidekick.lua against the fake MPC in tests/mock_mpc.lua"
+run = "lua tests/run.lua"
+
+[tasks."test:sign"]
+description = "Signer tests with a dummy salt"
+run = "python tools/test_sign.py"
+
+[tasks.lint]
+description = "go vet, gofmt, luac syntax, stylua"
+run = [
+  "go vet -C relay ./...",
+  "test -z \"$(gofmt -l relay)\" || { gofmt -l relay; echo 'run: mise run fmt'; exit 1; }",
+  "luac -p script/*.lua tests/*.lua tools/*.lua",
+  "stylua --check script tests tools",
+]
+
+[tasks.fmt]
+description = "Format Go and Lua"
+run = ["gofmt -w relay", "stylua script tests tools"]
+
+[tasks.ci]
+description = "What CI runs"
+depends = ["lint", "test"]
+
+# -------------------------------------------------------------------- dev ---
+
+[tasks.dev]
+description = "Real script + fake MPC + local relay. Open http://localhost:6740 (or your Mac's IP on the iPad)"
+run = '''
+mkdir -p tmp/sim
+lua tools/sim.lua "$PWD/tmp/sim" &
+SIM=$!
+trap 'kill $SIM 2>/dev/null' EXIT INT TERM
+go run -C relay . -addr ":$SIDEKICK_PORT" -dir "$PWD/tmp/sim"
+'''
+
+# -------------------------------------------------------------------- MPC ---
+
+[tasks."mpc:ports"]
+description = "List the MPC's ALSA sequencer ports (pick SIDEKICK_MIDI_PORT from these)"
+run = "ssh $MPC_HOST cat /proc/asound/seq/clients"
+
+[tasks."mpc:verify-salt"]
+description = "Check your salt reproduces Akai's own shipped mpkMiniMkIV checksum"
+run = '''
+set -eu
+mkdir -p tmp/shipped
+for ext in lua ini; do
+  ssh $MPC_HOST "f=\$(find /usr/share/Akai/SME0/Devices -name 'mpkMiniMkIV.$ext' | head -1); test -n \"\$f\" && cat \"\$f\"" \
+    > tmp/shipped/mpkMiniMkIV.$ext
+done
+python tools/sign.py verify tmp/shipped/mpkMiniMkIV.lua tmp/shipped/mpkMiniMkIV.ini
+'''
+
+[tasks."mpc:logs"]
+description = "Follow the script's log lines on the MPC"
+run = "ssh $MPC_HOST \"journalctl -u acvs -o cat -f | grep --line-buffered MpcSidekick\""
+
+[tasks."mpc:relay-logs"]
+description = "Show the relay log on the MPC"
+run = "ssh $MPC_HOST tail -n 50 /tmp/sidekick.log"
+
+[tasks."mpc:restart"]
+description = "Restart the MPC app so it reloads scripts"
+confirm = "Restart the MPC app now? Unsaved project changes will be lost."
+run = "ssh $MPC_HOST systemctl restart acvs"
+
+[tasks."mpc:stop"]
+description = "Stop the relay on the MPC"
+run = "ssh $MPC_HOST 'pkill -x sidekick && echo stopped || echo not running'"
+
+[tasks."mpc:uninstall"]
+description = "Remove the relay and the script from the MPC"
+confirm = "Remove mpc-sidekick from the MPC?"
+run = '''
+ssh $MPC_HOST "pkill -x sidekick; rm -rf '$MPC_ADDIN_DIR' '$MPC_DEVICES_DIR/MpcSidekick'"
+echo "Removed. Run 'mise run mpc:restart' to unload the script."
+'''
+
+# ----------------------------------------------------------------- deploy ---
+
+[tasks.deploy]
+description = "Build, then install the relay and the script on the MPC"
+run = [{ task = "deploy:relay" }, { task = "deploy:script" }]
+
+[tasks."deploy:relay"]
+description = "Copy the relay to the MPC and (re)start it"
+depends = ["build:relay"]
+run = '''
+set -eu
+ssh $MPC_HOST "mkdir -p '$MPC_ADDIN_DIR'; pkill -x sidekick || true"
+ssh $MPC_HOST "cat > '$MPC_ADDIN_DIR/sidekick' && chmod 755 '$MPC_ADDIN_DIR/sidekick'" < dist/sidekick
+ssh $MPC_HOST "nohup '$MPC_ADDIN_DIR/sidekick' -addr :$SIDEKICK_PORT >/tmp/sidekick.log 2>&1 </dev/null &
+  sleep 1; pgrep -x sidekick >/dev/null || { cat /tmp/sidekick.log; exit 1; }"
+echo "relay running: http://${MPC_HOST#*@}:$SIDEKICK_PORT"
+'''
+
+[tasks."deploy:script"]
+description = "Copy the signed script to the MPC's Devices folder"
+depends = ["build:script"]
+run = '''
+set -eu
+D="$MPC_DEVICES_DIR/MpcSidekick"
+ssh $MPC_HOST "mkdir -p '$D'"
+for f in MpcSidekick.ini MpcSidekick.lua; do
+  ssh $MPC_HOST "cat > '$D/$f'" < "dist/script/$f"
+done
+echo "script installed in $D. Load it with: mise run mpc:restart (save your project first)"
+'''

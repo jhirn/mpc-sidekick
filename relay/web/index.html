@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>MPC Sidekick</title>
+<style>
+  :root {
+    --bg: #0b0c0e; --panel: #15171a; --cell: #1c1f23; --cell-hi: #262a30; --line: #2a2e34;
+    --text: #ececec; --dim: #8b929b; --faint: #4a4f57; --accent: #ff5a1f; --ok: #3ccf7a; --warn: #e6b422; --bad: #ff4d4d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+         display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+         -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); }
+  .mode { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+  .track { font-weight: 600; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track small { color: var(--dim); font-weight: 400; margin-left: 6px; }
+  .spacer { flex: 1; }
+  .status { color: var(--dim); font-size: 12px; white-space: nowrap; }
+  .icon-btn { background: none; border: 1px solid var(--line); color: var(--dim); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; }
+  main { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 14px 18px 18px; min-height: 0; }
+  .grid { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: 10px; min-height: 0; }
+  .cell { position: relative; background: var(--cell); border-radius: 12px; padding: 12px 14px 10px;
+          display: flex; flex-direction: column; justify-content: space-between; min-width: 0; min-height: 0;
+          border: 1px solid transparent; transition: background .35s; overflow: hidden; }
+  .cell.flash { background: var(--cell-hi); transition: none; }
+  .cell .idx { position: absolute; top: 9px; right: 12px; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .cell .name { color: var(--dim); font-size: clamp(11px, 1.6vw, 15px); padding-right: 26px;
+                white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell .value { font-size: clamp(16px, 3.2vw, 30px); font-weight: 650; font-variant-numeric: tabular-nums;
+                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell .bar { height: 4px; border-radius: 2px; background: #000; overflow: hidden; }
+  .cell .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .12s; }
+  .cell.empty .name, .cell.empty .value { color: var(--faint); }
+  .cell.empty .bar i { width: 0 !important; }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .buttons button { background: var(--cell); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+                    padding: 18px 10px; font: inherit; font-size: 17px; font-weight: 600; touch-action: manipulation; }
+  .buttons button:active, .buttons button.pressed { background: var(--accent); border-color: var(--accent); color: #000; }
+  .buttons button:disabled { opacity: .4; }
+  .banner { display: none; background: #2a2207; color: var(--warn); border: 1px solid #4a3c0c; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+  .banner.show { display: block; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; max-width: 420px; }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog label { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 10px 0; }
+  dialog input[type=text] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; width: 200px; font: inherit; }
+  dialog .row { display: flex; justify-content: flex-end; margin-top: 14px; }
+  dialog button { background: var(--cell); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; font: inherit; }
+  @media (max-width: 700px) { main { padding: 10px; gap: 10px; } .grid { gap: 6px; } .cell { padding: 8px 10px; border-radius: 9px; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <div style="min-width:0">
+    <div class="mode" id="mode">—</div>
+    <div class="track" id="track">—</div>
+  </div>
+  <span class="spacer"></span>
+  <span class="status" id="status">Connecting…</span>
+  <button class="icon-btn" id="settingsBtn">Settings</button>
+</header>
+
+<main>
+  <div class="banner" id="banner"></div>
+  <div class="grid" id="grid"></div>
+  <div class="buttons">
+    <button data-cmd="prev">◀ Prev Track</button>
+    <button data-cmd="next">Next Track ▶</button>
+    <button data-cmd="new">＋ New Track</button>
+  </div>
+</main>
+
+<dialog id="settings">
+  <strong>Settings</strong>
+  <label>Q-Link order
+    <select id="order">
+      <option value="col">Column-major (Live III)</option>
+      <option value="row">Row-major</option>
+    </select>
+  </label>
+  <label>Demo mode <input type="checkbox" id="demoToggle"></label>
+  <label>Server <input type="text" id="server" placeholder="same as this page"></label>
+  <div class="row"><button id="closeSettings">Done</button></div>
+</dialog>
+
+<script>
+(() => {
+  "use strict";
+  // ---------- settings ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("mpc-sidekick." + k); return v === null ? d : v; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("mpc-sidekick." + k, v); } catch {} }
+  };
+  const params = new URLSearchParams(location.search);
+  let order = store.get("order", "col");
+  let server = params.get("server") || store.get("server", "");
+  // Demo by default when not served by the MPC relay (e.g. a hosted preview).
+  let demo = params.has("demo") ? params.get("demo") !== "0" : store.get("demo", "auto") === "1";
+  let autoDemo = !params.has("demo") && store.get("demo", "auto") === "auto";
+
+  // ---------- grid ----------
+  const grid = document.getElementById("grid");
+  const cells = []; // display slot -> elements
+  for (let s = 0; s < 16; s++) {
+    const el = document.createElement("div");
+    el.className = "cell empty";
+    el.innerHTML = '<span class="idx"></span><div class="name">—</div><div class="value">—</div><div class="bar"><i></i></div>';
+    grid.appendChild(el);
+    cells.push({ el, idx: el.querySelector(".idx"), name: el.querySelector(".name"),
+                 value: el.querySelector(".value"), bar: el.querySelector(".bar i"), last: "" });
+  }
+  // slot (row-major on screen) -> Q-Link index
+  const qIndexForSlot = (s) => order === "col" ? (s % 4) * 4 + Math.floor(s / 4) : s;
+
+  function render(state) {
+    document.getElementById("mode").textContent = state.mode || "—";
+    const t = state.track || {};
+    const trackEl = document.getElementById("track");
+    trackEl.textContent = t.name || "—";
+    if (t.count) {
+      const sm = document.createElement("small");
+      sm.textContent = `${(t.index ?? 0) + 1} / ${t.count}`;
+      trackEl.appendChild(sm);
+    }
+    const q = state.qlinks || [];
+    for (let s = 0; s < 16; s++) {
+      const i = qIndexForSlot(s), c = cells[s], d = q[i] || {};
+      const name = d.n || "", val = d.v || "";
+      c.idx.textContent = "Q" + (i + 1);
+      const key = name + "\u0000" + val;
+      if (key !== c.last) {
+        if (c.last !== "") { c.el.classList.add("flash"); setTimeout(() => c.el.classList.remove("flash"), 60); }
+        c.last = key;
+        c.name.textContent = name || "—";
+        c.value.textContent = val || "—";
+        c.el.classList.toggle("empty", !name);
+      }
+      const p = typeof d.p === "number" ? Math.max(0, Math.min(1, d.p)) : null;
+      c.bar.style.width = p === null ? "0" : (p * 100).toFixed(1) + "%";
+    }
+  }
+
+  // ---------- status ----------
+  const dot = document.getElementById("dot"), statusEl = document.getElementById("status"), banner = document.getElementById("banner");
+  function setStatus(cls, text, warn) {
+    dot.className = "dot " + cls; statusEl.textContent = text;
+    banner.textContent = warn || ""; banner.classList.toggle("show", !!warn);
+  }
+  const base = () => (server ? server.replace(/\/$/, "") : "");
+
+  // ---------- live updates: Server-Sent Events, polling as fallback ----------
+  let pollTimer = null, failures = 0, everConnected = false, es = null, lastMsg = 0;
+  function applyPayload(j) {
+    failures = 0; everConnected = true; lastMsg = Date.now();
+    if (j.state) render(j.state);
+    if (!j.state) setStatus("warn", "Relay up", "Relay is running but the MPC script hasn't written any state yet. Check the script loaded (mise run mpc:logs).");
+    else if (j.age_ms > 3000) setStatus("warn", "Stale " + Math.round(j.age_ms / 1000) + "s", "No fresh data from the MPC script. Is a project open and the script loaded?");
+    else setStatus("ok", es ? "Live" : "Live (polling)");
+  }
+  function offline() {
+    failures++;
+    if (autoDemo && !everConnected && failures >= 2) { stopLive(); startDemo(true); return true; }
+    setStatus("bad", "Offline", "Can't reach the relay at " + (base() || location.host) + ".");
+    return false;
+  }
+  function connect() {
+    if (demo) return;
+    if (!window.EventSource) return poll();
+    es = new EventSource(base() + "/events");
+    es.onmessage = (e) => { try { applyPayload(JSON.parse(e.data)); } catch {} };
+    es.onerror = () => {
+      // EventSource retries on its own; give up on it only if it never worked.
+      if (!everConnected) { es.close(); es = null; if (!offline()) poll(); }
+      else setStatus("bad", "Reconnecting…");
+    };
+  }
+  async function poll() {
+    if (demo) return;
+    try {
+      const r = await fetch(base() + "/state", { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      applyPayload(await r.json());
+    } catch (e) {
+      if (offline()) return;
+    }
+    pollTimer = setTimeout(poll, 120);
+  }
+  function stopLive() { if (es) { es.close(); es = null; } clearTimeout(pollTimer); }
+  // A stream that silently stalls (iPad sleep, Wi-Fi hop) shows up as missing heartbeats.
+  setInterval(() => { if (es && everConnected && Date.now() - lastMsg > 3500) { stopLive(); connect(); } }, 1000);
+
+  async function sendCmd(action) {
+    if (demo) return demoCmd(action);
+    try {
+      const r = await fetch(base() + "/cmd", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "a=" + encodeURIComponent(action) });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+    } catch (e) { setStatus("bad", "Command failed", "Couldn't send '" + action + "': " + e.message); }
+  }
+  document.querySelectorAll("[data-cmd]").forEach(b => {
+    b.addEventListener("pointerdown", () => b.classList.add("pressed"));
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => b.classList.remove("pressed")));
+    b.addEventListener("click", () => sendCmd(b.dataset.cmd));
+  });
+
+  // ---------- demo ----------
+  const pages = {
+    "Mixer": ["Vol T1","Vol T2","Vol T3","Vol T4","Pan T1","Pan T2","Pan T3","Pan T4","Send 1 T1","Send 1 T2","Send 1 T3","Send 1 T4","Send 2 T1","Send 2 T2","Send 2 T3","Send 2 T4"],
+    "Program Edit": ["Tune","Fine","Cutoff","Resonance","Env Amt","Attack","Decay","Release","Layer 1 Lvl","Layer 2 Lvl","Layer 3 Lvl","Layer 4 Lvl","Pan","Velo Sens","Send 1","Send 2"],
+    "Insert FX": ["Comp Thresh","Comp Ratio","Comp Attack","Comp Release","Low Gain","Mid Gain","Mid Freq","High Gain","Rev Size","Rev Mix","Dly Time","Dly Feedback","Dly Mix","Drive","Width","Output"]
+  };
+  const pageNames = Object.keys(pages);
+  const demoTracks = ["Drums", "Bass", "Keys", "Vox Chop"];
+  let demoState = null, demoTimer = null, demoTick = 0, demoPage = 0, demoVals = [];
+  const fmt = (name, x) => /Vol|Gain|Thresh|Output|Lvl/.test(name) ? (x < 0.01 ? "-inf" : (40 * Math.log10(x) + 6).toFixed(1) + " dB")
+      : /Pan|Width/.test(name) ? (Math.abs(x - .5) < .02 ? "C" : (x < .5 ? "L" : "R") + Math.round(Math.abs(x - .5) * 200))
+      : /Freq/.test(name) ? Math.round(200 * Math.pow(50, x)) + " Hz"
+      : /Time|Attack|Decay|Release/.test(name) ? Math.round(5 + x * 995) + " ms"
+      : /Ratio/.test(name) ? (1 + x * 19).toFixed(1) + ":1"
+      : /Tune/.test(name) ? (Math.round((x - .5) * 48)) + " st"
+      : Math.round(x * 100) + "%";
+  function demoBuild() {
+    const names = pages[pageNames[demoPage]];
+    demoState.mode = pageNames[demoPage];
+    demoState.qlinks = names.map((n, i) => ({ n, v: fmt(n, demoVals[i]), p: demoVals[i] }));
+    render(demoState);
+  }
+  function demoNewPage() { demoVals = Array.from({ length: 16 }, () => Math.random()); demoBuild(); }
+  function demoCmd(a) {
+    const t = demoState.track;
+    if (a === "next") t.index = Math.min(t.count - 1, t.index + 1);
+    if (a === "prev") t.index = Math.max(0, t.index - 1);
+    if (a === "new") { demoTracks.push("Track " + (t.count + 1)); t.count++; t.index = t.count - 1; }
+    t.name = demoTracks[t.index];
+    demoNewPage();
+  }
+  function startDemo(auto) {
+    demo = true; stopLive();
+    demoState = { mode: "", track: { name: demoTracks[0], index: 0, count: demoTracks.length }, qlinks: [] };
+    demoTick = 0; demoPage = 0; demoNewPage();
+    setStatus("warn", "Demo", auto ? "No MPC relay found, so this is demo data. Run the relay on the MPC and open this page from it." : "Demo mode — data is simulated.");
+    clearInterval(demoTimer);
+    demoTimer = setInterval(() => {
+      demoTick++;
+      if (demoTick % 60 === 0) { demoPage = (demoPage + 1) % pageNames.length; demoNewPage(); return; }
+      const i = Math.floor(Math.random() * 16);
+      demoVals[i] = Math.max(0, Math.min(1, demoVals[i] + (Math.random() - .5) * .15));
+      demoBuild();
+    }, 140);
+  }
+  function stopDemo() { demo = false; clearInterval(demoTimer); failures = 0; everConnected = false; setStatus("", "Connecting…"); connect(); }
+
+  // ---------- settings dialog ----------
+  const dlg = document.getElementById("settings");
+  const orderSel = document.getElementById("order"), demoBox = document.getElementById("demoToggle"), serverIn = document.getElementById("server");
+  document.getElementById("settingsBtn").onclick = () => {
+    orderSel.value = order; demoBox.checked = demo; serverIn.value = server;
+    dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
+  };
+  document.getElementById("closeSettings").onclick = () => {
+    order = orderSel.value; store.set("order", order);
+    const newServer = serverIn.value.trim();
+    const serverChanged = newServer !== server;
+    server = newServer; store.set("server", server);
+    autoDemo = false; store.set("demo", demoBox.checked ? "1" : "0");
+    dlg.close ? dlg.close() : dlg.removeAttribute("open");
+    if (demoBox.checked && !demo) startDemo(false);
+    else if (!demoBox.checked && (demo || serverChanged)) { stopLive(); stopDemo(); }
+    else if (demo) demoBuild();
+  };
+
+  // keep the screen awake where supported (iPadOS 16.4+ Safari)
+  async function wake() { try { await navigator.wakeLock?.request("screen"); } catch {} }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+  wake();
+
+  if (demo) startDemo(false); else connect();
+})();
+</script>
+</body>
+</html>

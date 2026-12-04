@@ -1,0 +1,14 @@
+# Copy to mise.local.toml (gitignored). Never commit or share the salt.
+
+[env]
+# One of these two. See docs/signing.md.
+# MPC_SALT = "<36 characters>"
+# MPC_BIN = "/path/to/MPC-3.10.0.49-gen2/MPC"
+
+# ALSA sequencer PORT name the script attaches to (from `mise run mpc:ports`).
+# Comma-separated candidates are allowed, like Akai's own scripts use.
+SIDEKICK_MIDI_PORT = "KL Essential 61 mk3 MIDI"
+
+# Override the defaults from mise.toml if needed:
+# MPC_HOST = "root@mpc-live-iii"
+# SIDEKICK_PORT = "6740"

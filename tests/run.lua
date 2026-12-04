@@ -1,0 +1,175 @@
+-- Script tests: run MpcSidekick.lua against tests/mock_mpc.lua and check the
+-- files it exchanges with the relay. Run from the repo root: `mise run test:script`.
+package.path = "./tests/?.lua;" .. package.path
+local mock = require("mock_mpc")
+
+local TMP = os.getenv("SIDEKICK_TEST_DIR") or "tmp/test"
+os.execute('mkdir -p "' .. TMP .. '"')
+
+local function readFile(p)
+	local f = io.open(p, "r")
+	if not f then
+		return nil
+	end
+	local s = f:read("a")
+	f:close()
+	return s
+end
+local function writeFile(p, s)
+	local f = assert(io.open(p, "w"))
+	f:write(s)
+	f:close()
+end
+local function reset()
+	os.remove(TMP .. "/state.json")
+	os.remove(TMP .. "/cmd")
+end
+local function contains(hay, needle)
+	return hay ~= nil and hay:find(needle, 1, true) ~= nil
+end
+local function has(list, item)
+	for _, v in ipairs(list) do
+		if v == item then
+			return true
+		end
+	end
+	return false
+end
+local function count(list, item)
+	local n = 0
+	for _, v in ipairs(list) do
+		if v == item then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+local tests, failures = {}, 0
+local function test(name, fn)
+	tests[#tests + 1] = { name = name, fn = fn }
+end
+
+------------------------------------------------------------------------------- tests ---
+
+test("OnLoad reports io and starts the 50 ms timer", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	assert(f.world.timerMs == 50, "timer not started at 50 ms")
+	assert(contains(f.logs[1], "loaded; io=true"), "load line missing: " .. tostring(f.logs[1]))
+end)
+
+test("first tick writes state with mode, track and 16 Q-Links", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	MpcSidekick.HandleTimer()
+	local s = readFile(TMP .. "/state.json")
+	assert(s, "state.json not written")
+	assert(contains(s, '"mode":"Main"'), "mode missing")
+	assert(contains(s, '"track":{"name":"Drums","index":0,"count":3}'), "track missing: " .. s)
+	assert(contains(s, '{"n":"Param 1","v":"0","p":0.000}'), "Q1 missing")
+	assert(contains(s, '{"n":"Param 16","v":"15","p":1.000}'), "Q16 missing")
+	local _, n = s:gsub('"n":', "")
+	assert(n == 16, "want 16 qlinks, got " .. n)
+end)
+
+test("names are JSON-escaped", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	f.world.qlinks[0].name = 'Say "hi"\\now\n'
+	MpcSidekick.OnLoad()
+	MpcSidekick.HandleTimer()
+	local s = readFile(TMP .. "/state.json")
+	assert(contains(s, '"n":"Say \\"hi\\"\\\\now\\n"'), "bad escaping: " .. s)
+end)
+
+test("value changes are written on the next tick", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	MpcSidekick.HandleTimer()
+	f.world.qlinks[5].value = "-6.0 dB"
+	MpcSidekick.HandleTimer()
+	assert(contains(readFile(TMP .. "/state.json"), '"v":"-6.0 dB"'), "change not written")
+end)
+
+test("commands queued before load are skipped", function()
+	reset()
+	writeFile(TMP .. "/cmd", "100 next\n101 next\n")
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	MpcSidekick.HandleTimer()
+	assert(#f.world.calls == 0, "stale commands replayed")
+end)
+
+test("new commands run once, in order", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	writeFile(TMP .. "/cmd", "200 next\n201 prev\n202 new\n")
+	MpcSidekick.HandleTimer()
+	assert(table.concat(f.world.calls, ",") == "trackInc,trackDec,CreateTrack", table.concat(f.world.calls, ","))
+	MpcSidekick.HandleTimer()
+	assert(#f.world.calls == 3, "commands replayed on the next tick")
+	writeFile(TMP .. "/cmd", "200 next\n201 prev\n202 new\n203 next\n")
+	MpcSidekick.HandleTimer()
+	assert(count(f.world.calls, "trackInc") == 2, "appended command not run exactly once")
+end)
+
+test("unknown actions are ignored", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	writeFile(TMP .. "/cmd", "300 reboot\n301 next\n")
+	MpcSidekick.HandleTimer()
+	assert(table.concat(f.world.calls, ",") == "trackInc")
+end)
+
+test("new track is refused while a popup is open", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	f.world.popup = "Save Project"
+	writeFile(TMP .. "/cmd", "400 new\n")
+	MpcSidekick.HandleTimer()
+	assert(not has(f.world.calls, "CreateTrack"), "CreateTrack ran under a popup")
+end)
+
+test("state is not touched while a popup is open", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	f.world.popup = "Save Project"
+	MpcSidekick.HandleTimer()
+	assert(readFile(TMP .. "/state.json") == nil, "state written under a popup")
+end)
+
+test("missing APIs degrade without errors", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	f.mpc.controlSurface.qlinks = nil
+	f.mpc.controlSurface.trackInc = nil
+	f.mpc.tracks.CreateTrack = nil
+	MpcSidekick.OnLoad()
+	writeFile(TMP .. "/cmd", "500 next\n501 new\n")
+	MpcSidekick.HandleTimer()
+	local s = readFile(TMP .. "/state.json")
+	assert(contains(s, '{"n":"","v":"","p":null}'), "empty Q-Links not written: " .. tostring(s))
+end)
+
+-------------------------------------------------------------------------------- run ---
+for _, t in ipairs(tests) do
+	local ok, err = pcall(t.fn)
+	if ok then
+		io.write("ok   ", t.name, "\n")
+	else
+		failures = failures + 1
+		io.write("FAIL ", t.name, "\n     ", tostring(err), "\n")
+	end
+end
+io.write(string.format("\n%d passed, %d failed\n", #tests - failures, failures))
+if failures > 0 then
+	os.exit(1)
+end

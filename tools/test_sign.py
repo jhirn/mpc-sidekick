@@ -1,0 +1,53 @@
+"""Tests for tools/sign.py with a dummy salt (no firmware needed): python3 tools/test_sign.py"""
+
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SIGN = os.path.join(HERE, "sign.py")
+DUMMY = "x" * 36
+
+
+def run(*args, **env):
+    e = {k: v for k, v in os.environ.items() if k not in ("MPC_SALT", "MPC_BIN", "SIDEKICK_MIDI_PORT")}
+    e.update(env)
+    return subprocess.run([sys.executable, SIGN, *args], capture_output=True, text=True, env=e)
+
+
+class SignTest(unittest.TestCase):
+    def test_build_writes_signed_pair(self):
+        with tempfile.TemporaryDirectory() as out:
+            r = run("build", out, MPC_SALT=DUMMY, SIDEKICK_MIDI_PORT="KL Essential 61 mk3 MIDI")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            ini = open(os.path.join(out, "MpcSidekick.ini")).read()
+            lua = open(os.path.join(out, "MpcSidekick.lua"), "rb").read()
+            self.assertTrue(ini.startswith("[info]\n"), "loader needs [info] first")
+            self.assertIn("input=KL Essential 61 mk3 MIDI\n", ini)
+            self.assertIn("scriptVersion=1.0\n", ini)
+            digest = hashlib.sha256(lua + DUMMY.encode()).hexdigest()
+            self.assertIn(f"checksum={digest}\n", ini)
+            self.assertNotIn("@", ini)
+            self.assertNotIn(DUMMY, r.stdout + r.stderr, "salt must never be printed")
+
+    def test_requires_port_and_salt(self):
+        with tempfile.TemporaryDirectory() as out:
+            self.assertNotEqual(run("build", out, MPC_SALT=DUMMY).returncode, 0)
+            self.assertNotEqual(run("build", out, SIDEKICK_MIDI_PORT="p").returncode, 0)
+            self.assertNotEqual(run("build", out, MPC_SALT="short", SIDEKICK_MIDI_PORT="p").returncode, 0)
+
+    def test_verify(self):
+        with tempfile.TemporaryDirectory() as d:
+            lua, ini = os.path.join(d, "a.lua"), os.path.join(d, "a.ini")
+            open(lua, "wb").write(b"print('hi')")
+            good = hashlib.sha256(b"print('hi')" + DUMMY.encode()).hexdigest()
+            open(ini, "w").write(f"[info]\nchecksum={good}\n")
+            self.assertEqual(run("verify", lua, ini, MPC_SALT=DUMMY).returncode, 0)
+            self.assertNotEqual(run("verify", lua, ini, MPC_SALT="y" * 36).returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

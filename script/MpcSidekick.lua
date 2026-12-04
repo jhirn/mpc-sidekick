@@ -1,0 +1,290 @@
+-----------------------------------------------------------------------------------------------
+-- MpcSidekick.lua -- MPC 3.10.x controller script: mirrors the 16 Q-Links to the sidekick relay.
+--
+-- It owns no hardware controls. Every tick it reads each Q-Link's target name and value
+-- string, and writes them as JSON to tmpfs for the sidekick relay to serve. It also reads a
+-- command file the relay writes (prev / next / new track).
+--
+-- UNTESTED ON HARDWARE. API calls follow the device-verified contract in
+-- fuzboxz/mpc-launchcontrolxl-mk3 docs/API-CONTRACT.md (MPC 3.10.1.8, Live III), except:
+--   * Lua `io` / `os` availability inside the script sandbox: unknown. Logged on load.
+--   * mpc.tracks.CreateTrack: listed in the API dump, never verified. "new" may do nothing.
+-- Every call is guarded, so a missing API logs once and never touches the host app.
+-----------------------------------------------------------------------------------------------
+
+local deviceName = "MpcSidekick" -- must match the file name
+local dev = MpcSidekick
+
+-- SIDEKICK_DIR is only ever set by the test harness and simulator; on the MPC it is nil.
+local DIR = rawget(_G, "SIDEKICK_DIR") or "/dev/shm/mpc-sidekick"
+local STATE = DIR .. "/state.json"
+local STATE_TMP = DIR .. "/state.json.tmp"
+local CMD = DIR .. "/cmd"
+local TICK_MS = 50 -- same cadence as the Launch Control XL 3 script
+local HEARTBEAT_TICKS = 20 -- rewrite at least once a second so the page can detect staleness
+
+local H, lastLog = {}, {}
+local lastJson, lastSeq, ticks, loaded = nil, 0, 0, false
+
+function H.log(msg)
+	pcall(function()
+		print(deviceName .. ": " .. tostring(msg))
+	end)
+end
+function H.logOnce(key, msg)
+	if not lastLog[key] then
+		lastLog[key] = true
+		H.log(msg)
+	end
+end
+function H.call(f, ...)
+	if type(f) ~= "function" then
+		return nil
+	end
+	local ok, r = pcall(f, ...)
+	if ok then
+		return r
+	end
+	return nil
+end
+function H.safeIndex(obj, key)
+	if obj == nil then
+		return nil
+	end
+	local ok, v = pcall(function()
+		return obj[key]
+	end)
+	if ok then
+		return v
+	end
+	return nil
+end
+function H.callable(obj, key)
+	local v = H.safeIndex(obj, key)
+	if type(v) == "function" then
+		return v
+	end
+	return nil
+end
+function H.prop(obj, name) -- mpc state properties are sol2 userdata with .value
+	local p = H.safeIndex(obj, name)
+	if p == nil then
+		return nil
+	end
+	local ok, v = pcall(function()
+		return p.value
+	end)
+	if ok then
+		return v
+	end
+	return nil
+end
+
+-- popups own the UI; project-scoped native calls can abort the app while one is open
+local function popupOpen()
+	local em = H.safeIndex(mpc, "engineMode")
+	local p = H.prop(em, "CurrentPopup") or H.call(H.callable(em, "GetCurrentPopup"))
+	p = tostring(p or "")
+	return p ~= "" and p ~= "No Popup"
+end
+
+---------------------------------------------------------------------------------- JSON ---
+local function jstr(s)
+	s = tostring(s or "")
+	s = s:gsub('[%c"\\]', function(c)
+		if c == '"' then
+			return '\\"'
+		elseif c == "\\" then
+			return "\\\\"
+		elseif c == "\n" then
+			return "\\n"
+		end
+		return string.format("\\u%04x", c:byte())
+	end)
+	return '"' .. s .. '"'
+end
+
+------------------------------------------------------------------------------- Q-Links ---
+local function qlinks()
+	return H.safeIndex(H.safeIndex(mpc, "controlSurface"), "qlinks")
+end
+
+local function readQlink(i)
+	local q = H.safeIndex(qlinks(), i)
+	if q == nil then
+		return "", "", nil
+	end
+	local name = H.call(H.callable(q, "GetTargetName"))
+	if type(name) ~= "string" then
+		name = H.prop(q, "TargetName")
+	end
+	local val = H.call(H.callable(q, "GetValueString"))
+	if type(val) ~= "string" then
+		val = H.prop(q, "ValueString")
+	end
+	-- GetPosition lags one change (known); fine for a bar. Range assumed 0..1, clamped.
+	local pos = tonumber(H.call(H.callable(q, "GetPosition")))
+	if pos then
+		pos = math.max(0, math.min(1, pos))
+	end
+	return tostring(name or ""), tostring(val or ""), pos
+end
+
+local function buildState()
+	local parts = {}
+	for i = 0, 15 do
+		local n, v, p = readQlink(i)
+		parts[#parts + 1] = string.format(
+			'{"n":%s,"v":%s,"p":%s}',
+			jstr(n),
+			jstr(v),
+			p and string.format("%.3f", p) or "null"
+		)
+	end
+	local em = H.safeIndex(mpc, "engineMode")
+	local mode = H.prop(em, "CurrentMode") or H.call(H.callable(em, "GetCurrentMode")) or ""
+	local tracks = H.safeIndex(mpc, "tracks")
+	local cur = H.safeIndex(tracks, "currentTrack")
+	local tname = H.prop(cur, "Name") or H.call(H.callable(cur, "GetName")) or ""
+	local tidx = tonumber(H.prop(cur, "Index") or H.call(H.callable(cur, "GetIndex"))) or 0
+	local tcount = tonumber(H.call(H.callable(tracks, "SizeNormalTracks"))) or 0
+	return string.format(
+		'{"mode":%s,"track":{"name":%s,"index":%d,"count":%d},"qlinks":[%s]}',
+		jstr(mode),
+		jstr(tname),
+		math.floor(tidx),
+		math.floor(tcount),
+		table.concat(parts, ",")
+	)
+end
+
+local function writeState(json)
+	local f = io.open(STATE_TMP, "w")
+	if not f then
+		H.logOnce("nodir", "cannot write " .. STATE_TMP .. " (is the sidekick relay running?)")
+		return false
+	end
+	f:write(json)
+	f:close()
+	if os and os.rename then
+		os.rename(STATE_TMP, STATE)
+	else
+		local g = io.open(STATE, "w") -- non-atomic fallback; the relay drops invalid reads
+		if g then
+			g:write(json)
+			g:close()
+		end
+	end
+	return true
+end
+
+------------------------------------------------------------------------------ commands ---
+local function pressButton(name)
+	local btn = H.safeIndex(H.safeIndex(mpc, "controlSurface"), name)
+	if btn == nil then
+		H.logOnce("btn" .. name, "controlSurface." .. name .. " missing")
+		return
+	end
+	H.call(H.callable(btn, "Press"))
+	H.call(H.callable(btn, "Release"))
+end
+
+local ACTIONS = {
+	next = function()
+		pressButton("trackInc")
+	end,
+	prev = function()
+		pressButton("trackDec")
+	end,
+	new = function()
+		if popupOpen() then
+			H.log("new track refused: popup open")
+			return
+		end
+		local fn = H.callable(H.safeIndex(mpc, "tracks"), "CreateTrack")
+		if fn == nil then
+			H.logOnce("create", "mpc.tracks.CreateTrack missing")
+			return
+		end
+		local ok, err = pcall(fn)
+		H.log("CreateTrack() -> " .. tostring(ok) .. " " .. tostring(err))
+	end,
+}
+
+local function readCommands(execute)
+	local f = io.open(CMD, "r")
+	if not f then
+		return
+	end
+	local maxSeq = lastSeq
+	for line in f:lines() do
+		local seq, action = line:match("^(%d+)%s+(%a+)")
+		seq = tonumber(seq)
+		if seq and seq > lastSeq then
+			if execute and ACTIONS[action] then
+				H.log("cmd " .. seq .. " " .. action)
+				local ok, err = pcall(ACTIONS[action])
+				if not ok then
+					H.log("cmd " .. action .. " failed: " .. tostring(err))
+				end
+			end
+			if seq > maxSeq then
+				maxSeq = seq
+			end
+		end
+	end
+	f:close()
+	lastSeq = maxSeq
+end
+
+---------------------------------------------------------------------------- callbacks ---
+function dev.OnLoad()
+	H.log(
+		"loaded; io="
+			.. tostring(io ~= nil and io.open ~= nil)
+			.. " os.rename="
+			.. tostring(os ~= nil and os.rename ~= nil)
+			.. " qlinks="
+			.. tostring(qlinks() ~= nil)
+	)
+	if io == nil or io.open == nil then
+		H.log("Lua io is not available in this sandbox: the file bridge cannot work (see README, plan B)")
+		return
+	end
+	readCommands(false) -- skip anything queued before this load
+	loaded = true
+	H.call(dev.timer and dev.timer.Start, TICK_MS)
+end
+
+function dev.OnUnload()
+	H.call(dev.timer and dev.timer.Stop)
+	loaded = false
+	H.log("unloaded")
+end
+
+function dev.HandleTimer()
+	if not loaded then
+		return
+	end
+	ticks = ticks + 1
+	readCommands(true)
+	if popupOpen() then
+		return -- don't poke project state under a popup
+	end
+	local ok, json = pcall(buildState)
+	if not ok then
+		H.logOnce("build", "buildState failed: " .. tostring(json))
+		return
+	end
+	if json ~= lastJson or ticks % HEARTBEAT_TICKS == 0 then
+		if writeState(json) then
+			lastJson = json
+		end
+	end
+end
+
+-- No MIDI handled: nothing is registered with dev.mappings, so these never fire.
+function dev.HandleMIDICC() end
+function dev.HandleMIDINoteOn() end
+function dev.HandleMIDINoteOff() end
+function dev.HandleMIDISysex() end

@@ -1,0 +1,209 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func newTestServer(t *testing.T) (*Relay, *httptest.Server) {
+	t.Helper()
+	r := NewRelay(t.TempDir())
+	web, err := fs.Sub(webFS, "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(r.Handler(web))
+	t.Cleanup(srv.Close)
+	return r, srv
+}
+
+type stateResp struct {
+	AgeMs *int64          `json:"age_ms"`
+	State json.RawMessage `json:"state"`
+}
+
+func getState(t *testing.T, srv *httptest.Server) stateResp {
+	t.Helper()
+	res, err := http.Get(srv.URL + "/state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var s stateResp
+	if err := json.NewDecoder(res.Body).Decode(&s); err != nil {
+		t.Fatalf("state is not JSON: %v", err)
+	}
+	return s
+}
+
+func postCmd(srv *httptest.Server, action string) (*http.Response, error) {
+	return http.PostForm(srv.URL+"/cmd", url.Values{"a": {action}})
+}
+
+func TestStateMissing(t *testing.T) {
+	_, srv := newTestServer(t)
+	s := getState(t, srv)
+	if s.AgeMs != nil || string(s.State) != "null" {
+		t.Fatalf("want null state, got age=%v state=%s", s.AgeMs, s.State)
+	}
+}
+
+func TestStateServesScriptJSON(t *testing.T) {
+	r, srv := newTestServer(t)
+	want := `{"mode":"Main","qlinks":[]}`
+	os.WriteFile(filepath.Join(r.Dir, "state.json"), []byte(want), 0o644)
+	s := getState(t, srv)
+	if string(s.State) != want || s.AgeMs == nil {
+		t.Fatalf("got state=%s age=%v", s.State, s.AgeMs)
+	}
+}
+
+func TestStateFallsBackToLastGoodOnPartialWrite(t *testing.T) {
+	r, srv := newTestServer(t)
+	p := filepath.Join(r.Dir, "state.json")
+	os.WriteFile(p, []byte(`{"mode":"Good"}`), 0o644)
+	getState(t, srv)
+	os.WriteFile(p, []byte(`{"mode":"Ha`), 0o644) // torn write
+	if s := getState(t, srv); string(s.State) != `{"mode":"Good"}` {
+		t.Fatalf("want last good copy, got %s", s.State)
+	}
+}
+
+func TestCmdWhitelist(t *testing.T) {
+	_, srv := newTestServer(t)
+	for _, a := range []string{"", "rm -rf /", "NEXT", "next; reboot"} {
+		res, err := postCmd(srv, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode != http.StatusBadRequest {
+			t.Errorf("%q: want 400, got %d", a, res.StatusCode)
+		}
+	}
+	res, _ := http.Get(srv.URL + "/cmd?a=next")
+	if res.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("GET /cmd: want 405, got %d", res.StatusCode)
+	}
+}
+
+func TestCmdFileFormatAndOrdering(t *testing.T) {
+	r, srv := newTestServer(t)
+	for _, a := range []string{"next", "prev", "new"} {
+		res, err := postCmd(srv, a)
+		if err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("%s: %v %v", a, err, res.Status)
+		}
+	}
+	b, err := os.ReadFile(filepath.Join(r.Dir, "cmd"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("want 3 lines, got %q", lines)
+	}
+	var prev int64
+	for i, want := range []string{"next", "prev", "new"} {
+		var seq int64
+		var action string
+		if _, err := fmt.Sscan(lines[i], &seq, &action); err != nil || action != want || seq <= prev {
+			t.Fatalf("line %d = %q", i, lines[i])
+		}
+		prev = seq
+	}
+}
+
+func TestCmdQueueIsBounded(t *testing.T) {
+	r, _ := newTestServer(t)
+	for i := 0; i < keepCommands+10; i++ {
+		if _, err := r.Enqueue("next"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, _ := os.ReadFile(filepath.Join(r.Dir, "cmd"))
+	if n := strings.Count(string(b), "\n"); n != keepCommands {
+		t.Fatalf("want %d lines, got %d", keepCommands, n)
+	}
+}
+
+func TestServesPage(t *testing.T) {
+	_, srv := newTestServer(t)
+	res, err := http.Get(srv.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	buf := new(strings.Builder)
+	if _, err := io.Copy(buf, res.Body); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "<title>MPC Sidekick</title>") {
+		t.Fatal("page not served")
+	}
+}
+
+func TestEventsPushesChanges(t *testing.T) {
+	r, srv := newTestServer(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go r.Watch(ctx, 5*time.Millisecond)
+
+	p := filepath.Join(r.Dir, "state.json")
+	os.WriteFile(p, []byte(`{"mode":"One"}`), 0o644)
+
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/events", nil)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if ct := res.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("content-type %q", ct)
+	}
+	events := make(chan string, 8)
+	go func() {
+		sc := bufio.NewScanner(res.Body)
+		for sc.Scan() {
+			if line := sc.Text(); strings.HasPrefix(line, "data: ") {
+				events <- strings.TrimPrefix(line, "data: ")
+			}
+		}
+	}()
+	next := func() stateResp {
+		t.Helper()
+		select {
+		case e := <-events:
+			var s stateResp
+			if err := json.Unmarshal([]byte(e), &s); err != nil {
+				t.Fatalf("bad event %q", e)
+			}
+			return s
+		case <-time.After(500 * time.Millisecond):
+			t.Fatal("no event within 500ms")
+		}
+		return stateResp{}
+	}
+	if s := next(); string(s.State) != `{"mode":"One"}` {
+		t.Fatalf("first event %s", s.State)
+	}
+	start := time.Now()
+	os.WriteFile(p, []byte(`{"mode":"Two"}`), 0o644)
+	if s := next(); string(s.State) != `{"mode":"Two"}` {
+		t.Fatalf("change event %s", s.State)
+	}
+	if d := time.Since(start); d > 100*time.Millisecond {
+		t.Fatalf("push took %v", d)
+	}
+}
