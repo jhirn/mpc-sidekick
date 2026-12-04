@@ -15,7 +15,9 @@ as you go.
 | 8 | Does Prev/Next move tracks? | Buttons; log shows `cmd … next` | |
 | 9 | Does New Track work? | Button; log shows `CreateTrack() -> …` | |
 | 10 | Can two scripts share one device port? | Bind to the same port as another script | |
-| 11 | Update lag after switching screens? | By eye; the tick is 100 ms | |
+| 11 | Update lag after switching screens? | By eye; the tick is 50 ms | |
+| 12 | What does a tick cost? | `mise run mpc:logs` shows `perf: tick avg … max …` every ~10 s. The script slows itself to 100/200 ms if ticks average over half their budget | |
+| 13 | What does the relay cost? | `ssh root@mpc-live-iii top -b -n 1 \| grep sidekick` | |
 
 If #5 is `io=false`, the file bridge can't work. Switch to the MIDI SysEx bridge in
 [architecture.md → Ideas](architecture.md#ideas--next).

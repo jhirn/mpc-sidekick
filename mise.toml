@@ -59,6 +59,7 @@ run = [
   "go vet -C relay ./...",
   "test -z \"$(gofmt -l relay)\" || { gofmt -l relay; echo 'run: mise run fmt'; exit 1; }",
   "luac -p script/*.lua tests/*.lua tools/*.lua",
+  "sh -n tools/mpc-relay.sh",
   "stylua --check script tests tools",
 ]
 
@@ -84,6 +85,21 @@ go run -C relay . -addr ":$SIDEKICK_PORT" -dir "$PWD/tmp/sim"
 
 # -------------------------------------------------------------------- MPC ---
 
+[tasks."mpc:diag"]
+description = "Collect everything useful from the MPC in one paste (ports, kernel MIDI modules, relay, script log)"
+run = '''
+ssh $MPC_HOST "
+echo '== firmware';      cat /etc/os-release 2>/dev/null | head -3
+echo '== seq clients';   cat /proc/asound/seq/clients
+echo '== snd modules';   lsmod 2>/dev/null | grep -i snd
+echo '== virmidi';       find /lib/modules -name 'snd-virmidi*' 2>/dev/null
+echo '== relay';         sh '$MPC_ADDIN_DIR/relay.sh' status 2>/dev/null | head -3
+echo '== relay cpu';     top -b -n 1 2>/dev/null | grep -i '[s]idekick'
+echo '== script log';    journalctl -u acvs -o cat --no-pager 2>/dev/null | grep MpcSidekick | tail -15
+echo '== devices dir';   ls -la '$MPC_DEVICES_DIR' 2>&1 | head -20
+"
+'''
+
 [tasks."mpc:ports"]
 description = "List the MPC's ALSA sequencer ports (pick SIDEKICK_MIDI_PORT from these)"
 run = "ssh $MPC_HOST cat /proc/asound/seq/clients"
@@ -104,9 +120,9 @@ python tools/sign.py verify tmp/shipped/mpkMiniMkIV.lua tmp/shipped/mpkMiniMkIV.
 description = "Follow the script's log lines on the MPC"
 run = "ssh $MPC_HOST \"journalctl -u acvs -o cat -f | grep --line-buffered MpcSidekick\""
 
-[tasks."mpc:relay-logs"]
-description = "Show the relay log on the MPC"
-run = "ssh $MPC_HOST tail -n 50 /tmp/sidekick.log"
+[tasks."mpc:relay"]
+description = "Relay status + recent log on the MPC"
+run = "ssh $MPC_HOST \"sh '$MPC_ADDIN_DIR/relay.sh' status\""
 
 [tasks."mpc:restart"]
 description = "Restart the MPC app so it reloads scripts"
@@ -115,13 +131,13 @@ run = "ssh $MPC_HOST systemctl restart acvs"
 
 [tasks."mpc:stop"]
 description = "Stop the relay on the MPC"
-run = "ssh $MPC_HOST 'pkill -x sidekick && echo stopped || echo not running'"
+run = "ssh $MPC_HOST \"sh '$MPC_ADDIN_DIR/relay.sh' stop\""
 
 [tasks."mpc:uninstall"]
 description = "Remove the relay and the script from the MPC"
 confirm = "Remove mpc-sidekick from the MPC?"
 run = '''
-ssh $MPC_HOST "pkill -x sidekick; rm -rf '$MPC_ADDIN_DIR' '$MPC_DEVICES_DIR/MpcSidekick'"
+ssh $MPC_HOST "sh '$MPC_ADDIN_DIR/relay.sh' stop; rm -rf '$MPC_ADDIN_DIR' '$MPC_DEVICES_DIR/MpcSidekick'"
 echo "Removed. Run 'mise run mpc:restart' to unload the script."
 '''
 
@@ -136,11 +152,14 @@ description = "Copy the relay to the MPC and (re)start it"
 depends = ["build:relay"]
 run = '''
 set -eu
-ssh $MPC_HOST "mkdir -p '$MPC_ADDIN_DIR'; pkill -x sidekick || true"
-ssh $MPC_HOST "cat > '$MPC_ADDIN_DIR/sidekick' && chmod 755 '$MPC_ADDIN_DIR/sidekick'" < dist/sidekick
-ssh $MPC_HOST "nohup '$MPC_ADDIN_DIR/sidekick' -addr :$SIDEKICK_PORT >/tmp/sidekick.log 2>&1 </dev/null &
-  sleep 1; pgrep -x sidekick >/dev/null || { cat /tmp/sidekick.log; exit 1; }"
-echo "relay running: http://${MPC_HOST#*@}:$SIDEKICK_PORT"
+D="$MPC_ADDIN_DIR"
+ssh $MPC_HOST "mkdir -p '$D'"
+ssh $MPC_HOST "cat > '$D/relay.sh'" < tools/mpc-relay.sh
+ssh $MPC_HOST "sh '$D/relay.sh' stop"
+# write beside the old binary, then rename over it: safe even if it is still running
+ssh $MPC_HOST "cat > '$D/sidekick.new' && chmod 755 '$D/sidekick.new' && mv -f '$D/sidekick.new' '$D/sidekick'" < dist/sidekick
+ssh $MPC_HOST "SIDEKICK_PORT=$SIDEKICK_PORT sh '$D/relay.sh' start"
+echo "open http://${MPC_HOST#*@}:$SIDEKICK_PORT"
 '''
 
 [tasks."deploy:script"]

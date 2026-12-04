@@ -21,10 +21,19 @@ local STATE = DIR .. "/state.json"
 local STATE_TMP = DIR .. "/state.json.tmp"
 local CMD = DIR .. "/cmd"
 local TICK_MS = 50 -- same cadence as the Launch Control XL 3 script
-local HEARTBEAT_TICKS = 20 -- rewrite at least once a second so the page can detect staleness
+local HEARTBEAT_MS = 1000 -- rewrite at least this often so the page can detect staleness
 
 local H, lastLog = {}, {}
 local lastJson, lastSeq, ticks, loaded = nil, 0, 0, false
+
+-- Self-timing: the cost of native getters on device is unknown, so measure it.
+-- Every PERF_EVERY ticks, log the average and worst tick time. If a tick averages
+-- more than half its budget, slow the timer down (50 -> 100 -> 200 ms) rather
+-- than compete with the MPC's own work.
+local PERF_EVERY = 200
+local MAX_TICK_MS = 200
+local tickMs = TICK_MS
+local perf = { n = 0, sum = 0, max = 0 }
 
 function H.log(msg)
 	pcall(function()
@@ -262,10 +271,44 @@ function dev.OnUnload()
 	H.log("unloaded")
 end
 
+local function nowMs()
+	local t = tonumber(H.call(dev.timer and dev.timer.Now))
+	if t then
+		return t
+	end
+	return os.clock() * 1000 -- CPU time; fine for relative cost
+end
+
+local function recordPerf(ms)
+	perf.n, perf.sum = perf.n + 1, perf.sum + ms
+	if ms > perf.max then
+		perf.max = ms
+	end
+	if perf.n < PERF_EVERY then
+		return
+	end
+	local avg = perf.sum / perf.n
+	H.log(string.format("perf: tick avg %.2f ms, max %.2f ms over %d ticks (every %d ms)", avg, perf.max, perf.n, tickMs))
+	if avg > tickMs / 2 and tickMs < MAX_TICK_MS then
+		tickMs = tickMs * 2
+		H.call(dev.timer and dev.timer.Stop)
+		H.call(dev.timer and dev.timer.Start, tickMs)
+		H.log("perf: ticks too expensive, slowing timer to " .. tickMs .. " ms")
+	end
+	perf.n, perf.sum, perf.max = 0, 0, 0
+end
+
+local tick -- defined below
 function dev.HandleTimer()
 	if not loaded then
 		return
 	end
+	local t0 = nowMs()
+	tick()
+	recordPerf(nowMs() - t0)
+end
+
+tick = function()
 	ticks = ticks + 1
 	readCommands(true)
 	if popupOpen() then
@@ -276,7 +319,7 @@ function dev.HandleTimer()
 		H.logOnce("build", "buildState failed: " .. tostring(json))
 		return
 	end
-	if json ~= lastJson or ticks % HEARTBEAT_TICKS == 0 then
+	if json ~= lastJson or ticks % math.max(1, HEARTBEAT_MS // tickMs) == 0 then
 		if writeState(json) then
 			lastJson = json
 		end

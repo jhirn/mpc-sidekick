@@ -63,7 +63,7 @@ Then open `http://mpc-live-iii:6740` on the iPad. In Safari, use Share → Add t
 | `dev` | Local relay plus a simulator running the real script |
 | `build` | `dist/sidekick` (linux/arm64) and the signed `dist/script/` |
 | `deploy`, `deploy:relay`, `deploy:script` | Install on the MPC over SSH |
-| `mpc:ports`, `mpc:logs`, `mpc:relay-logs` | Inspect the MPC |
+| `mpc:ports`, `mpc:logs`, `mpc:relay` | Inspect the MPC (ports, script log, relay status) |
 | `mpc:restart`, `mpc:stop`, `mpc:uninstall` | Control it (with confirmation) |
 | `mpc:verify-salt` | Check your salt against Akai's own shipped script |
 
@@ -73,7 +73,7 @@ Then open `http://mpc-live-iii:6740` on the iPad. In Safari, use Share → Add t
 relay/        Go relay (main.go, server.go, tests) + web/index.html
 script/       MpcSidekick.lua + .ini template (signed at build time)
 tests/        mock_mpc.lua (fake MPC API) + run.lua (script tests)
-tools/        sign.py (+ tests), sim.lua (simulator for `mise run dev`)
+tools/        sign.py (+ tests), sim.lua (simulator for `mise run dev`), mpc-relay.sh (runs on the MPC)
 docs/         architecture, signing, hardware checklist
 ```
 

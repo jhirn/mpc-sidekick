@@ -159,6 +159,40 @@ test("missing APIs degrade without errors", function()
 	assert(contains(s, '{"n":"","v":"","p":null}'), "empty Q-Links not written: " .. tostring(s))
 end)
 
+test("logs tick cost every 200 ticks", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	for _ = 1, 200 do
+		MpcSidekick.HandleTimer()
+	end
+	local found = false
+	for _, l in ipairs(f.logs) do
+		found = found or contains(l, "perf: tick avg")
+	end
+	assert(found, "no perf line after 200 ticks")
+	assert(f.world.timerMs == 50, "cheap ticks must not slow the timer")
+end)
+
+test("expensive ticks slow the timer down, up to 200 ms", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	local clock = 0
+	f.device.timer.Now = function()
+		clock = clock + 30 -- each reading 30 ms later: every tick costs 30 ms (> half of 50)
+		return clock
+	end
+	MpcSidekick.OnLoad()
+	for _ = 1, 200 do
+		MpcSidekick.HandleTimer()
+	end
+	assert(f.world.timerMs == 100, "want back-off to 100 ms, got " .. tostring(f.world.timerMs))
+	for _ = 1, 600 do
+		MpcSidekick.HandleTimer()
+	end
+	assert(f.world.timerMs == 100, "30 ms ticks fit a 100 ms budget; must stay at 100")
+end)
+
 -------------------------------------------------------------------------------- run ---
 for _, t in ipairs(tests) do
 	local ok, err = pcall(t.fn)
