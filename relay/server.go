@@ -53,7 +53,11 @@ func (r *Relay) cmdPath() string   { return filepath.Join(r.Dir, "cmd") }
 // Handler wires the page and the API.
 func (r *Relay) Handler(web fs.FS) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("/", http.FileServer(http.FS(web)))
+	files := http.FileServer(http.FS(web))
+	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		files.ServeHTTP(w, req)
+	}))
 	mux.HandleFunc("/state", r.handleState)
 	mux.HandleFunc("/events", r.handleEvents)
 	mux.HandleFunc("/cmd", r.handleCmd)

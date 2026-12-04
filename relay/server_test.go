@@ -145,6 +145,9 @@ func TestServesPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
+	if got := res.Header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want %q", got, "no-store")
+	}
 	buf := new(strings.Builder)
 	if _, err := io.Copy(buf, res.Body); err != nil {
 		t.Fatal(err)
