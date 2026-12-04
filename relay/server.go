@@ -15,7 +15,7 @@ import (
 )
 
 // Commands the page may send. The script owns what each one does.
-var allowedCommands = map[string]bool{"bank-prev": true, "bank-next": true, "new": true}
+var allowedCommands = map[string]bool{"new": true}
 
 const keepCommands = 32
 

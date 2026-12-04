@@ -83,7 +83,7 @@ func TestStateFallsBackToLastGoodOnPartialWrite(t *testing.T) {
 
 func TestCmdWhitelist(t *testing.T) {
 	_, srv := newTestServer(t)
-	for _, a := range []string{"", "rm -rf /", "NEXT", "next; reboot", "prev", "next", "bank1"} {
+	for _, a := range []string{"", "rm -rf /", "NEXT", "next; reboot", "prev", "next", "bank1", "bank-prev", "bank-next"} {
 		res, err := postCmd(srv, a)
 		if err != nil {
 			t.Fatal(err)
@@ -100,7 +100,7 @@ func TestCmdWhitelist(t *testing.T) {
 
 func TestCmdFileFormatAndOrdering(t *testing.T) {
 	r, srv := newTestServer(t)
-	for _, a := range []string{"bank-next", "bank-prev", "new"} {
+	for _, a := range []string{"new"} {
 		res, err := postCmd(srv, a)
 		if err != nil || res.StatusCode != http.StatusOK {
 			t.Fatalf("%s: %v %v", a, err, res.Status)
@@ -111,11 +111,11 @@ func TestCmdFileFormatAndOrdering(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
-	if len(lines) != 3 {
-		t.Fatalf("want 3 lines, got %q", lines)
+	if len(lines) != 1 {
+		t.Fatalf("want 1 line, got %q", lines)
 	}
 	var prev int64
-	for i, want := range []string{"bank-next", "bank-prev", "new"} {
+	for i, want := range []string{"new"} {
 		var seq int64
 		var action string
 		if _, err := fmt.Sscan(lines[i], &seq, &action); err != nil || action != want || seq <= prev {
@@ -128,7 +128,7 @@ func TestCmdFileFormatAndOrdering(t *testing.T) {
 func TestCmdQueueIsBounded(t *testing.T) {
 	r, _ := newTestServer(t)
 	for i := 0; i < keepCommands+10; i++ {
-		if _, err := r.Enqueue("bank-next"); err != nil {
+		if _, err := r.Enqueue("new"); err != nil {
 			t.Fatal(err)
 		}
 	}

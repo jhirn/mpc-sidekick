@@ -1,8 +1,9 @@
 # mpc-sidekick
 
 A second screen for the Akai MPC Live III. It shows the 16 Q-Links (what each one controls
-and its current value) in a 4x4 grid in any browser on your network, plus a few buttons the
-MPC hides behind menus: **Q-Link Bank Prev/Next** and **New Track**.
+and its current value) in a 4x4 grid in any browser on your network, plus browser-only bank
+highlight controls and a **New Track** button. The bank highlight does not currently switch
+the MPC's active Q-Link bank.
 
 It's built for an iPad on a stand next to the MPC, but any browser works.
 
@@ -26,7 +27,8 @@ MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──
   `GET /events` (live push), `GET /state` and `POST /cmd` on port 6740. The page is
   embedded in the binary.
 
-More detail is in [docs/architecture.md](docs/architecture.md).
+More detail is in [docs/architecture.md](docs/architecture.md). MPC API references are
+collected in [docs/references.md](docs/references.md).
 Ideas for future work are collected in [docs/roadmap.md](docs/roadmap.md).
 
 ## Requirements
@@ -79,15 +81,15 @@ relay/        Go relay (main.go, server.go, tests) + web/index.html
 script/       MpcSidekick.lua + .ini template (signed at build time)
 tests/        mock_mpc.lua (fake MPC API) + run.lua (script tests)
 tools/        sign.py (+ tests), sim.lua (simulator for `mise run dev`), mpc-relay.sh (runs on the MPC)
-docs/         architecture, signing, hardware checklist, roadmap
+docs/         architecture, signing, hardware checklist, roadmap, references
 ```
 
 ## Safety
 
 - Everything is reversible: `mise run mpc:uninstall`, then `mise run mpc:restart`. Nothing
   touches the read-only system image.
-- The relay has **no authentication** and listens on your LAN. It only accepts three
-  commands (`bank-prev`, `bank-next`, `new`).
+- The relay has **no authentication** and listens on your LAN. It only accepts the
+  `new` command; bank highlighting is local to the browser.
 - The controller script starts the relay when MPC loads it, including after a reboot.
 - `mise run mpc:stop` stops the relay until the next time the controller script loads.
 - The signing salt is never committed, printed or written to disk. Don't share yours.

@@ -185,8 +185,8 @@
   </section>
   <div class="grid" id="grid"></div>
   <div class="buttons">
-    <button data-cmd="bank-prev">◀ Q-Link Bank</button>
-    <button data-cmd="bank-next">Q-Link Bank ▶</button>
+    <button data-bank-step="prev" title="Changes the bank highlight in this browser only">◀ Highlight Bank</button>
+    <button data-bank-step="next" title="Changes the bank highlight in this browser only">Highlight Bank ▶</button>
     <button data-cmd="new">＋ New Track</button>
   </div>
 </main>
@@ -456,14 +456,16 @@
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) { setStatus("bad", "Command failed", "Couldn't send '" + action + "': " + e.message); }
   }
-  document.querySelectorAll("[data-cmd]").forEach(b => {
+  document.querySelectorAll(".buttons button").forEach(b => {
     b.addEventListener("pointerdown", () => b.classList.add("pressed"));
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => b.classList.remove("pressed")));
     b.addEventListener("click", () => {
-      if (b.dataset.cmd === "bank-next") activeBank = (activeBank + 1) % 4;
-      else if (b.dataset.cmd === "bank-prev") activeBank = (activeBank + 3) % 4;
-      applyBankHighlight();
-      sendCmd(b.dataset.cmd);
+      if (b.dataset.bankStep) {
+        activeBank = (activeBank + (b.dataset.bankStep === "next" ? 1 : 3)) % 4;
+        applyBankHighlight();
+      } else {
+        sendCmd(b.dataset.cmd);
+      }
     });
   });
 

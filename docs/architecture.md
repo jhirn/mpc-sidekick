@@ -77,7 +77,7 @@ read-only system image. Measured on the Live III: 55 µs per write.
 | GET | `/` | The page (embedded) |
 | GET | `/events` | Server-Sent Events: one `data: <same JSON as /state>` per change, plus a 1 s heartbeat |
 | GET | `/state` | `{"age_ms": N, "state": {…}}`; polling fallback. `age_ms` > 3000 means the script is stale |
-| POST | `/cmd` | form field `a` = `bank-prev` \| `bank-next` \| `new` → `{"seq": N}` |
+| POST | `/cmd` | form field `a` = `new` → `{"seq": N}` |
 
 ## Latency
 
@@ -105,8 +105,7 @@ All calls are guarded (`pcall`, plus a log line the first time something is miss
 | Mode | `mpc.engineMode.CurrentMode.value` | yes |
 | Popup guard | `mpc.engineMode.CurrentPopup.value` | yes |
 | Current track | `mpc.tracks.currentTrack.Name/Index`, `SizeNormalTracks()` | yes |
-| Q-Link bank forward | `mpc.controlSurface.qlink` `.Press()/.Release()` | command exercised; visual bank change unverified |
-| Q-Link bank backward | `mpc.controlSurface.shift` + `mpc.controlSurface.qlink` press/release | command exercised; visual bank change unverified |
+| Q-Link bank selection | No supported getter or setter found | Not available; browser controls only change the local highlight |
 | New track | `mpc.tracks.CreateTrack()` | **no**, listed in the API dump only |
 | File bridge | `package.loadlib` | yes (Addin Restore); our library only in its own process |
 

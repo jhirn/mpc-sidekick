@@ -3,7 +3,7 @@
 --
 -- It owns no hardware controls. Every tick it reads each Q-Link's target name and value
 -- string, and writes them as JSON to tmpfs for the sidekick relay to serve. It also reads a
--- command file the relay writes (bank-next / bank-prev / new track).
+-- command file the relay writes (new track).
 --
 -- UNTESTED ON HARDWARE. API calls follow the device-verified contract in
 -- fuzboxz/mpc-launchcontrolxl-mk3 docs/API-CONTRACT.md (MPC 3.10.1.8, Live III), except:
@@ -207,51 +207,7 @@ local function writeState(json)
 end
 
 ------------------------------------------------------------------------------ commands ---
-local function pressButton(name)
-	local btn = H.safeIndex(H.safeIndex(mpc, "controlSurface"), name)
-	if btn == nil then
-		H.logOnce("btn" .. name, "controlSurface." .. name .. " missing")
-		return
-	end
-	H.call(H.callable(btn, "Press"))
-	H.call(H.callable(btn, "Release"))
-end
-
-local function pressShiftedButton(name)
-	local surface = H.safeIndex(mpc, "controlSurface")
-	local shift = H.safeIndex(surface, "shift")
-	local btn = H.safeIndex(surface, name)
-	local shiftPress, shiftRelease = H.callable(shift, "Press"), H.callable(shift, "Release")
-	local btnPress, btnRelease = H.callable(btn, "Press"), H.callable(btn, "Release")
-	if not shiftPress or not shiftRelease or not btnPress or not btnRelease then
-		H.logOnce("shiftbtn" .. name, "controlSurface.shift/" .. name .. " Press/Release missing")
-		return
-	end
-	local ok, err = pcall(shiftPress)
-	if not ok then
-		error(err)
-	end
-	local pressOk, pressErr = pcall(btnPress)
-	local releaseOk, releaseErr = pcall(btnRelease)
-	local shiftReleaseOk, shiftReleaseErr = pcall(shiftRelease)
-	if not pressOk then
-		error(pressErr)
-	end
-	if not releaseOk then
-		error(releaseErr)
-	end
-	if not shiftReleaseOk then
-		error(shiftReleaseErr)
-	end
-end
-
 local ACTIONS = {
-	["bank-next"] = function()
-		pressButton("qlink")
-	end,
-	["bank-prev"] = function()
-		pressShiftedButton("qlink")
-	end,
 	new = function()
 		if popupOpen() then
 			H.log("new track refused: popup open")
@@ -268,7 +224,7 @@ local ACTIONS = {
 }
 
 -- Order must match names[] in bridge/bridge.c (bridge.poll returns an index into this).
-local POLL = { "bank-next", "bank-prev", "new" }
+local POLL = { "new" }
 
 local function runCommands()
 	for _ = 1, 32 do -- the relay keeps at most 32
