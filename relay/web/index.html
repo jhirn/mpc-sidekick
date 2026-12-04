@@ -84,12 +84,6 @@
 
 <dialog id="settings">
   <strong>Settings</strong>
-  <label>Q-Link order
-    <select id="order">
-      <option value="col">Column-major (Live III)</option>
-      <option value="row">Row-major</option>
-    </select>
-  </label>
   <label>Demo mode <input type="checkbox" id="demoToggle"></label>
   <label>Server <input type="text" id="server" placeholder="same as this page"></label>
   <div class="row"><button id="closeSettings">Done</button></div>
@@ -104,7 +98,6 @@
     set(k, v) { try { localStorage.setItem("mpc-sidekick." + k, v); } catch {} }
   };
   const params = new URLSearchParams(location.search);
-  let order = store.get("order", "col");
   let server = params.get("server") || store.get("server", "");
   // Demo by default when not served by the MPC relay (e.g. a hosted preview).
   let demo = params.has("demo") ? params.get("demo") !== "0" : store.get("demo", "auto") === "1";
@@ -122,22 +115,29 @@
     cells.push({ el, idx: el.querySelector(".idx"), name: el.querySelector(".name"),
                  value: el.querySelector(".value"), bar: el.querySelector(".bar i"), last: "" });
   }
-  // slot (row-major on screen) -> Q-Link index
-  const qIndexForSlot = (s) => order === "col" ? (s % 4) * 4 + Math.floor(s / 4) : s;
+  // Q-Link layout. TODO: per-device layouts — only the MPC Live III is handled now.
+  // The Live III has 4 knobs x 4 banks; here each BANK is a COLUMN (bank c = column c =
+  // Q-Link indices {c, 4+c, 8+c, 12+c}, with the 4 knobs down the rows). Slot order on
+  // screen is row-major, which for the Live III is the identity index map.
+  const qIndexForSlot = (s) => s;
 
-  // A Q-Link bank is 4 of the 16 (index % 4). We can't read which bank the MPC
-  // has active, so we track the one we last switched to from here.
-  let activeBank = null; // 0-3
-  const bankForSlot = (s) => qIndexForSlot(s) % 4;
+  // A Q-Link bank is 4 of the 16 (index % 4) — a column here. We can't read which bank
+  // the MPC has active, so we track the one we last switched to from this page.
+  let activeBank = null; // 0-3 (column)
+  const bankForSlot = (s) => s % 4;
   function applyBankHighlight() {
     for (let s = 0; s < 16; s++) {
       cells[s].el.classList.toggle("bank-active", activeBank !== null && bankForSlot(s) === activeBank);
     }
   }
+  // TODO: controlSurface.bank1-4 turned out to be the PAD-bank buttons, not Q-Link
+  // banks (pressing them changed the pad bank, not the knobs). Until the real Q-Link
+  // bank control is found, tapping a tile only highlights its bank here.
+  const HW_BANK_SWITCH = false;
   function switchBank(s) {
     activeBank = bankForSlot(s);
     applyBankHighlight();
-    sendCmd("bank" + (activeBank + 1));
+    if (HW_BANK_SWITCH) sendCmd("bank" + (activeBank + 1));
   }
 
   function render(state) {
@@ -281,13 +281,12 @@
 
   // ---------- settings dialog ----------
   const dlg = document.getElementById("settings");
-  const orderSel = document.getElementById("order"), demoBox = document.getElementById("demoToggle"), serverIn = document.getElementById("server");
+  const demoBox = document.getElementById("demoToggle"), serverIn = document.getElementById("server");
   document.getElementById("settingsBtn").onclick = () => {
-    orderSel.value = order; demoBox.checked = demo; serverIn.value = server;
+    demoBox.checked = demo; serverIn.value = server;
     dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
   };
   document.getElementById("closeSettings").onclick = () => {
-    order = orderSel.value; store.set("order", order); applyBankHighlight();
     const newServer = serverIn.value.trim();
     const serverChanged = newServer !== server;
     server = newServer; store.set("server", server);
