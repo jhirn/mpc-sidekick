@@ -113,7 +113,8 @@ static unsigned long last; // highest command seq seen
 
 // Next command after `last`: 1 prev, 2 next, 3 new, 0 none. Lines are "<seq> <action>".
 static int next_command(const void *L, int nargs) {
-	static const char *const names[] = {"prev", "next", "new"};
+	// Order must match POLL in MpcSidekick.lua.
+	static const char *const names[] = {"prev", "next", "new", "bank1", "bank2", "bank3", "bank4"};
 	char p[256], buf[4096];
 	if (!path(L, nargs, "/cmd", p)) return 0;
 	int fd = open(p, 0);
@@ -130,7 +131,7 @@ static int next_command(const void *L, int nargs) {
 		while (*c && *c != '\n') c++;
 		if (seq > last) {
 			last = seq;
-			for (int k = 0; k < 3; k++) {
+			for (int k = 0; k < (int)(sizeof names / sizeof names[0]); k++) {
 				const char *a = word, *b = names[k];
 				while (*b && *a == *b) a++, b++;
 				if (!*b && a == c) return k + 1;

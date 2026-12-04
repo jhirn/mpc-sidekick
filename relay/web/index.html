@@ -41,6 +41,9 @@
   .cell .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .12s; }
   .cell.empty .name, .cell.empty .value { color: var(--faint); }
   .cell.empty .bar i { width: 0 !important; }
+  .grid .cell { cursor: pointer; }
+  .cell.bank-active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .cell.bank-active .name { color: var(--accent); }
   .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
   .buttons button { background: var(--cell); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
                     padding: 18px 10px; font: inherit; font-size: 17px; font-weight: 600; touch-action: manipulation; }
@@ -115,11 +118,27 @@
     el.className = "cell empty";
     el.innerHTML = '<span class="idx"></span><div class="name">—</div><div class="value">—</div><div class="bar"><i></i></div>';
     grid.appendChild(el);
+    el.addEventListener("click", () => switchBank(s));
     cells.push({ el, idx: el.querySelector(".idx"), name: el.querySelector(".name"),
                  value: el.querySelector(".value"), bar: el.querySelector(".bar i"), last: "" });
   }
   // slot (row-major on screen) -> Q-Link index
   const qIndexForSlot = (s) => order === "col" ? (s % 4) * 4 + Math.floor(s / 4) : s;
+
+  // A Q-Link bank is 4 of the 16 (index % 4). We can't read which bank the MPC
+  // has active, so we track the one we last switched to from here.
+  let activeBank = null; // 0-3
+  const bankForSlot = (s) => qIndexForSlot(s) % 4;
+  function applyBankHighlight() {
+    for (let s = 0; s < 16; s++) {
+      cells[s].el.classList.toggle("bank-active", activeBank !== null && bankForSlot(s) === activeBank);
+    }
+  }
+  function switchBank(s) {
+    activeBank = bankForSlot(s);
+    applyBankHighlight();
+    sendCmd("bank" + (activeBank + 1));
+  }
 
   function render(state) {
     document.getElementById("mode").textContent = state.mode || "—";
@@ -147,6 +166,7 @@
       const p = typeof d.p === "number" ? Math.max(0, Math.min(1, d.p)) : null;
       c.bar.style.width = p === null ? "0" : (p * 100).toFixed(1) + "%";
     }
+    applyBankHighlight();
   }
 
   // ---------- status ----------
@@ -235,6 +255,7 @@
   }
   function demoNewPage() { demoVals = Array.from({ length: 16 }, () => Math.random()); demoBuild(); }
   function demoCmd(a) {
+    if (a !== "next" && a !== "prev" && a !== "new") return;
     const t = demoState.track;
     if (a === "next") t.index = Math.min(t.count - 1, t.index + 1);
     if (a === "prev") t.index = Math.max(0, t.index - 1);
@@ -266,7 +287,7 @@
     dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
   };
   document.getElementById("closeSettings").onclick = () => {
-    order = orderSel.value; store.set("order", order);
+    order = orderSel.value; store.set("order", order); applyBankHighlight();
     const newServer = serverIn.value.trim();
     const serverChanged = newServer !== server;
     server = newServer; store.set("server", server);

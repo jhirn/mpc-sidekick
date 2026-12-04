@@ -81,6 +81,10 @@ function M.new(opts)
 			trackDec = button("trackDec", function()
 				world.current = math.max(1, world.current - 1)
 			end),
+			bank1 = button("bank1"),
+			bank2 = button("bank2"),
+			bank3 = button("bank3"),
+			bank4 = button("bank4"),
 		},
 		engineMode = setmetatable({}, {
 			__index = function(_, k)

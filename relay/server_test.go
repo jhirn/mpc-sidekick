@@ -100,7 +100,7 @@ func TestCmdWhitelist(t *testing.T) {
 
 func TestCmdFileFormatAndOrdering(t *testing.T) {
 	r, srv := newTestServer(t)
-	for _, a := range []string{"next", "prev", "new"} {
+	for _, a := range []string{"next", "prev", "new", "bank2"} {
 		res, err := postCmd(srv, a)
 		if err != nil || res.StatusCode != http.StatusOK {
 			t.Fatalf("%s: %v %v", a, err, res.Status)
@@ -111,11 +111,11 @@ func TestCmdFileFormatAndOrdering(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
-	if len(lines) != 3 {
-		t.Fatalf("want 3 lines, got %q", lines)
+	if len(lines) != 4 {
+		t.Fatalf("want 4 lines, got %q", lines)
 	}
 	var prev int64
-	for i, want := range []string{"next", "prev", "new"} {
+	for i, want := range []string{"next", "prev", "new", "bank2"} {
 		var seq int64
 		var action string
 		if _, err := fmt.Sscan(lines[i], &seq, &action); err != nil || action != want || seq <= prev {

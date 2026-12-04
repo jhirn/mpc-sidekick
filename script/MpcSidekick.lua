@@ -226,7 +226,15 @@ local ACTIONS = {
 	end,
 }
 
-local POLL = { "prev", "next", "new" }
+-- Q-Link bank buttons: tapping a tile on the page selects its bank (1-4).
+for b = 1, 4 do
+	ACTIONS["bank" .. b] = function()
+		pressButton("bank" .. b)
+	end
+end
+
+-- Order must match names[] in bridge/bridge.c (bridge.poll returns an index into this).
+local POLL = { "prev", "next", "new", "bank1", "bank2", "bank3", "bank4" }
 
 local function runCommands()
 	for _ = 1, 32 do -- the relay keeps at most 32
