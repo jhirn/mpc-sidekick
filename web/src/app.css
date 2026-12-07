@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+/* Screen shapes the layout reacts to (portrait: and landscape: are built in). */
+@custom-variant phone (@media (max-width: 430px));
+@custom-variant short (@media (max-height: 500px) and (orientation: landscape));
+@custom-variant compact {
+  @media (max-width: 600px) {
+    @slot;
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    @slot;
+  }
+}
+@custom-variant narrow (@media (max-width: 700px));
+
+/* Themes: components use the semantic colors below (bg-panel, text-dim, border-line, ...). */
+:root {
+  color-scheme: dark;
+  --sk-bg: #0b0c0e;
+  --sk-panel: #15171a;
+  --sk-cell: #1c1f23;
+  --sk-cell-hi: #262a30;
+  --sk-line: #2a2e34;
+  --sk-fg: #ececec;
+  --sk-dim: #8b929b;
+  --sk-faint: #4a4f57;
+  --sk-accent: #ed1c24;
+  --sk-ok: #3ccf7a;
+  --sk-warn: #e6b422;
+  --sk-bad: #ff4d4d;
+  --sk-banner-bg: #2a2207;
+  --sk-banner-line: #4a3c0c;
+  --sk-banner-fg: var(--sk-warn);
+  --sk-mode-active: #5c5c61;
+}
+:root[data-theme="retro"] {
+  color-scheme: light;
+  --sk-bg: #d7d0bd;
+  --sk-panel: #bdb5a1;
+  --sk-cell: #eee8d8;
+  --sk-cell-hi: #fff7e2;
+  --sk-line: #8c836f;
+  --sk-fg: #24221d;
+  --sk-dim: #625c4e;
+  --sk-faint: #8a806d;
+  --sk-accent: #c8102e;
+  --sk-ok: #26734b;
+  --sk-warn: #956b12;
+  --sk-bad: #b52e2e;
+  --sk-banner-bg: #f3e7c2;
+  --sk-banner-line: #c4a95c;
+  --sk-banner-fg: #765516;
+  --sk-mode-active: #a69d87;
+}
+
+@theme inline {
+  --color-bg: var(--sk-bg);
+  --color-panel: var(--sk-panel);
+  --color-cell: var(--sk-cell);
+  --color-cell-hi: var(--sk-cell-hi);
+  --color-line: var(--sk-line);
+  --color-fg: var(--sk-fg);
+  --color-dim: var(--sk-dim);
+  --color-faint: var(--sk-faint);
+  --color-accent: var(--sk-accent);
+  --color-ok: var(--sk-ok);
+  --color-warn: var(--sk-warn);
+  --color-bad: var(--sk-bad);
+  --color-banner-bg: var(--sk-banner-bg);
+  --color-banner-line: var(--sk-banner-line);
+  --color-banner-fg: var(--sk-banner-fg);
+  --color-mode-active: var(--sk-mode-active);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+}
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+  html,
+  body,
+  #app {
+    height: 100%;
+    min-width: 320px;
+  }
+  body {
+    @apply m-0 bg-bg font-sans text-[15px] leading-[1.35] text-fg select-none;
+    overscroll-behavior: none;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  button {
+    touch-action: manipulation;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+}
+
+@utility tile-btn {
+  @apply rounded-xl border border-line bg-cell px-2 py-2.5 text-sm font-semibold text-fg narrow:px-1.5 narrow:py-[9px] narrow:text-[13px];
+  &:active,
+  &.pressed {
+    @apply border-accent bg-accent text-black;
+  }
+  &:disabled {
+    @apply opacity-40;
+  }
+}
+@utility lane-label {
+  @apply text-center text-[9px] font-bold tracking-[.12em] text-accent uppercase;
+}
+/* A Q-Link tile's value text; every tile kind uses it. */
+@utility qlink-value {
+  min-width: 0;
+  font-size: clamp(13px, 2.2vw, 22px);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  @variant phone {
+    font-size: clamp(11px, 3.5vw, 14px);
+  }
+  @variant short {
+    font-size: clamp(10px, 2vw, 14px);
+  }
+}
+@utility qlink-name {
+  font-size: clamp(9px, 1.2vw, 12px);
+  @variant phone {
+    font-size: clamp(7px, 2.4vw, 9px);
+  }
+  @variant short {
+    font-size: clamp(7px, 1.3vw, 9px);
+  }
+}
+/* A bank lane: its label, then four Q-Links, down (banks as columns) or across (as rows). */
+@utility lane-cols {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto repeat(4, minmax(0, 1fr));
+  @variant phone {
+    grid-template-rows: auto repeat(4, minmax(80px, 1fr));
+  }
+  @variant short {
+    grid-template-rows: auto repeat(4, minmax(52px, 1fr));
+  }
+}
+@utility lane-rows {
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  @variant phone {
+    grid-template-columns: auto repeat(4, minmax(64px, 1fr));
+  }
+  @variant short {
+    grid-template-columns: auto repeat(4, minmax(64px, 1fr));
+    grid-template-rows: minmax(56px, 1fr);
+  }
+}

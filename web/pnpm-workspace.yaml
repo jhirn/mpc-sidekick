@@ -1,0 +1,4 @@
+# Plugins import `vite` directly; point them at the Vite that Vite+ ships (vp toolchain).
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vitest@*: 5.1.2

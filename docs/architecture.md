@@ -6,7 +6,7 @@
 |---|---|---|
 | `script/MpcSidekick.lua` | MPC app (Lua 5.4, controller-script loader) | Reads MPC state, runs commands |
 | `relay/` (`sidekick`) | MPC Linux, as root | HTTP server: page, state, commands |
-| `relay/web/index.html` | Browser (iPad Safari) | 4x4 grid + buttons, live via `/events` |
+| `web/` → `relay/web/index.html` | Browser (iPad Safari) | Svelte page, built into one file the relay embeds. Tabs: Q-Links (grid, banks, modes) and Controls; live via `/events` |
 | `addin/panel.c` (`panel.so`, optional) | Inside the MPC app (LD_PRELOAD) | Active Q-Link bank and mode; switches them by injecting Q-Link presses and touchscreen taps |
 
 Why a relay at all: iPad Safari has no Web MIDI, and a controller script can only talk
@@ -40,10 +40,12 @@ it after release. The MPC API doesn't expose the selected Q-Link bank; the panel
 it, tapping a grid cell selects its bank in the browser only. The page defaults to displaying each Q-Link bank as a column; the Settings dialog can
 instead display banks as rows. Banks always group sequential Q-Link indices (1–4, 5–8, 9–12,
 13–16). In column mode, Bank A is leftmost; in row mode, Bank A is at the bottom. The selected
-orientation and color theme are saved in the browser's local storage. The grid and the bank
-buttons sit in their own Q-Link container; beside it (landscape) or below it (portrait) is
-the Q-Link mode panel, shown while the panel add-in reports a mode or can switch it, with
-the active mode highlighted. The available themes are
+orientation and color theme are saved in the browser's local storage. The page has two tabs, Q-Links and
+Controls (extra buttons, meant to grow into the MPC XL's buttons for smaller MPCs). On the
+Q-Links tab the grid and the bank buttons sit in their own container; beside it (landscape)
+or below it (portrait) is the Q-Link mode panel, styled after the MPC's own mode overlay
+(colored icons, the active mode highlighted). It shows while the panel add-in reports a mode
+or can switch it; on phone landscape it shows icons only. The available themes are
 Retro and Black; both use Akai-red highlights, with Black as the default. Each bank is a
 labeled lane containing its four Q-Link cells. Settings apply immediately; boolean Q-Link
 values such as On/Off use an indicator light instead of a position meter. At phone widths

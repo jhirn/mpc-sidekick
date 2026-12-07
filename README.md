@@ -53,6 +53,27 @@ mise run dev                               # real script + fake MPC + relay on :
 `mise run dev` runs the actual Lua script against a simulated MPC, so you can work on the
 page from the iPad at `http://<your-mac>.local:6740` without the MPC.
 
+### The page
+
+The page lives in `web/`: Svelte 5, Tailwind v4, built with Vite+ (`vp`) into one inlined
+`relay/web/index.html` (~35 KB gzipped) that the relay embeds. That file is committed, so the
+relay builds without Node; `mise run ci` fails if it's out of date.
+
+```sh
+mise run dev:web        # hot reload at :5173, against the relay on the MPC
+mise run dev:sim-web    # the same against `mise run dev` (the simulator)
+mise run build:web      # rebuild relay/web/index.html (commit it)
+```
+
+- Live data and commands: `web/src/lib/live.svelte.ts`. Settings: `settings.svelte.ts`.
+- Q-Link tiles: `viewQLink()` in `web/src/lib/qlink.ts` decides each tile's `kind`, and
+  `web/src/components/tiles/registry.ts` maps kinds to components. A new tile type is a
+  kind, a component and one registry line.
+- Controls tab buttons: `web/src/lib/controls.ts` (each sends a relay command).
+- Theme colors are CSS variables in `web/src/app.css`, exposed to Tailwind as `bg-panel`,
+  `text-dim`, `border-line`, …; screen-size variants are `phone:`, `short:`, `compact:`,
+  `narrow:` plus Tailwind's `portrait:`/`landscape:`.
+
 ## Install on the MPC
 
 ```sh
@@ -83,7 +104,8 @@ Then open `http://mpc-live-iii:6740` on the iPad. In Safari, use Share → Add t
 ```
 bridge/       bridge.c, the script's file access (runs inside the MPC app)
 addin/        panel.c: the LD_PRELOAD panel add-in + its addin.manifest
-relay/        Go relay (main.go, server.go, tests) + web/index.html
+web/          the page: Svelte + Tailwind, built with Vite+ into relay/web/index.html
+relay/        Go relay (main.go, server.go, tests) + web/index.html (built, embedded)
 script/       MpcSidekick.lua + .ini template (signed at build time)
 tests/        mock_mpc.lua (fake MPC API) + run.lua (script tests)
 tools/        sign.py (+ tests), sim.lua (simulator for `mise run dev`), mpc-relay.sh (runs on the MPC)

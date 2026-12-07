@@ -23,8 +23,16 @@ MPC_ADDIN_DIR = "/data/mpc-sidekick"
 description = "Build the relay and the signed script into dist/"
 depends = ["build:relay", "build:bridge", "build:addin", "build:script"]
 
+[tasks."build:web"]
+description = "Build the page (web/: Vite+, Svelte, Tailwind) into relay/web/index.html, which the relay embeds"
+dir = "web"
+sources = ["web/src/**", "web/index.html", "web/vite.config.ts", "web/package.json", "web/pnpm-lock.yaml"]
+outputs = ["relay/web/index.html"]
+run = ["pnpm install --frozen-lockfile --silent", "pnpm build"]
+
 [tasks."build:relay"]
 description = "Cross-compile the relay for the MPC (linux/arm64, static)"
+depends = ["build:web"]
 sources = ["relay/**/*.go", "relay/web/**", "relay/go.mod"]
 outputs = ["dist/sidekick"]
 run = '''
@@ -86,7 +94,12 @@ run = "python tools/sign.py build dist/script"
 
 [tasks.test]
 description = "Run all tests (no hardware needed)"
-depends = ["test:relay", "test:script", "test:sign"]
+depends = ["test:relay", "test:script", "test:sign", "test:web"]
+
+[tasks."test:web"]
+description = "Unit tests for the page"
+dir = "web"
+run = ["pnpm install --frozen-lockfile --silent", "pnpm test"]
 
 [tasks."test:relay"]
 description = "Go tests for the relay"
@@ -111,18 +124,33 @@ run = [
   "stylua --check script tests tools",
 ]
 
+[tasks."lint:web"]
+description = "Page: format, lint and type checks, and that relay/web/index.html matches web/"
+dir = "web"
+run = [
+  "pnpm install --frozen-lockfile --silent",
+  "pnpm check",
+  "pnpm build >/dev/null",
+  "git diff --quiet -- ../relay/web || { echo 'relay/web/index.html is out of date: run mise run build:web and commit it'; exit 1; }",
+]
+
 [tasks.fmt]
-description = "Format Go and Lua"
-run = ["gofmt -w relay", "stylua script tests tools"]
+description = "Format Go, Lua and the page"
+run = ["gofmt -w relay", "stylua script tests tools", "cd web && pnpm exec vp fmt"]
 
 [tasks.ci]
 description = "What CI runs"
-depends = ["lint", "test"]
+depends = ["lint", "lint:web", "test"]
 
 # -------------------------------------------------------------------- dev ---
 
+[tasks."dev:web"]
+description = "Page dev server with hot reload, against the relay on the MPC. Open http://localhost:5173"
+dir = "web"
+run = ["pnpm install --frozen-lockfile --silent", "pnpm dev"]
+
 [tasks.dev]
-description = "Real script + fake MPC + local relay. Open http://localhost:6740 (or your Mac's IP on the iPad)"
+description = "Real script + fake MPC + local relay on :6740; with `mise run dev:sim-web` alongside for hot reload"
 depends = ["build:bridge-host"]
 run = '''
 mkdir -p tmp/sim
@@ -131,6 +159,12 @@ SIM=$!
 trap 'kill $SIM 2>/dev/null' EXIT INT TERM
 go run -C relay . -addr ":$SIDEKICK_PORT" -dir "$PWD/tmp/sim"
 '''
+
+[tasks."dev:sim-web"]
+description = "Page dev server with hot reload, against the local simulator relay (run `mise run dev` too)"
+dir = "web"
+env = { SIDEKICK_RELAY = "http://localhost:6740" }
+run = ["pnpm install --frozen-lockfile --silent", "pnpm dev"]
 
 # -------------------------------------------------------------------- MPC ---
 

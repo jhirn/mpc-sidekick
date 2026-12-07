@@ -1,0 +1,28 @@
+// What the relay serves (relay/server.go): GET /state and each /events message.
+export interface QLink {
+  n?: string; // target name
+  v?: string; // value as the MPC shows it
+  p?: number | null; // normalized position 0-1
+}
+export interface MpcState {
+  mode?: string;
+  track?: { name?: string; index?: number; count?: number };
+  touched_qlink?: number | null;
+  last_touched_qlink?: number | null;
+  qlinks?: QLink[];
+}
+// The panel add-in (addin/panel.c), when it runs.
+export interface Panel {
+  version: string;
+  firmware: string;
+  tested: boolean;
+  bank: number | null; // 1-4
+  can_select_bank: boolean;
+  mode: number | null; // 1-15, see MODES
+  can_select_mode: boolean;
+}
+export interface Payload {
+  age_ms: number | null;
+  state: MpcState | null;
+  panel?: Panel | null;
+}
