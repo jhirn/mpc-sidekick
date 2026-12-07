@@ -185,6 +185,11 @@ test("an open popup is named once on the last state, then cleared", function()
 	local s = readFile(TMP .. "/state.json")
 	assert(contains(s, '{"popup":"QLinks",'), "popup not named: " .. s)
 	assert(not contains(s, "changed under the popup"), "project state read under a popup")
+	os.remove(TMP .. "/state.json")
+	for _ = 1, 25 do -- a heartbeat's worth of ticks
+		MpcSidekick.HandleTimer()
+	end
+	assert(contains(readFile(TMP .. "/state.json") or "", '{"popup":"QLinks",'), "no heartbeat under a popup")
 	f.world.popup = "No Popup"
 	MpcSidekick.HandleTimer()
 	s = readFile(TMP .. "/state.json")

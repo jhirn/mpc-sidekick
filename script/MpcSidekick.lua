@@ -305,9 +305,11 @@ tick = function()
 	runCommands()
 	local popup = currentPopup()
 	if popup then
-		-- Don't poke project state under a popup. Say which one is open, once, on the last
-		-- state: the panel add-in waits for the Q-Link overlay before it taps the screen.
-		if popup ~= shownPopup and lastJson then
+		-- Don't poke project state under a popup. Say which one is open on the last state:
+		-- the panel add-in waits for the Q-Link overlay before it taps the screen. Keep the
+		-- heartbeat going, or a long popup (holding Q-Link) reads as a dead script.
+		local beat = ticks % math.max(1, HEARTBEAT_MS // 2 // tickMs) == 0 -- the timer slows under some popups
+		if (popup ~= shownPopup or beat) and lastJson then
 			local marked = lastJson:gsub("^{", '{"popup":' .. jstr(popup) .. ",", 1)
 			if writeState(marked) then
 				shownPopup = popup

@@ -46,7 +46,19 @@ stop() {
 	echo "relay stopped"
 }
 
+# A relay still running a binary an upgrade replaced shows "(deleted)" on its exe link.
+stale() {
+	for p in $(pids); do
+		case "$(readlink "/proc/$p/exe" 2>/dev/null)" in *" (deleted)") return 0 ;; esac
+	done
+	return 1
+}
+
 start() {
+	if stale; then
+		echo "relay binary was replaced: restarting it"
+		stop
+	fi
 	if [ -n "$(pids)" ]; then
 		echo "relay already running (pid $(echo $(pids)))"
 		return 0
