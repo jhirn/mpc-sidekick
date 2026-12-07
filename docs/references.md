@@ -81,3 +81,21 @@ the hardware-level bank control the Lua sandbox can't reach.
   back to the brittle route.
 - **Next experiment:** sniff `hw:0,1` input while pressing the Q-Link button and cycling
   banks to capture the button note (and whether injected notes switch the bank).
+
+## Panel MIDI sniff result (device, 2026-12-07)
+
+Sniffed the panel ports with `amidi` (correct form `hw:0,0,N`):
+
+- `hw:0,0,0` (Public), `hw:0,0,1` (Private), `hw:0,0,2` (DIN-A) input substreams all return
+  **"Device or resource busy"** — MPC holds the panel rawmidi **exclusively** and reads it
+  directly, not via the shareable ALSA *seq* ports. So **no external process can sniff or
+  inject** the panel, and seq injection won't reach MPC's panel handler. The external-MIDI
+  add-in idea is out.
+- The user confirmed a **bank can be selected by tapping a row on the touchscreen**, so the
+  bank selector is on-screen and `mpc.tui.MouseDown/MouseUp` can switch banks with no add-in
+  (coordinates TBD by reading `/dev/input/event2` while tapping each row). Detection would be
+  optimistic (track the selection we made).
+- The viable **add-in** route is **symbol interposition** (LD_PRELOAD wrapping MPC's
+  `read`/`write`/`snd_rawmidi_*` on the panel fd), not Twister-style offset hooking: it can
+  read button notes, inject a Q-Link press to switch, and watch LED writes to detect the
+  active bank — stable across firmware.
