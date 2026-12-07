@@ -7,7 +7,7 @@
 | `script/MpcSidekick.lua` | MPC app (Lua 5.4, controller-script loader) | Reads MPC state, runs commands |
 | `relay/` (`sidekick`) | MPC Linux, as root | HTTP server: page, state, commands |
 | `relay/web/index.html` | Browser (iPad Safari) | 4x4 grid + buttons, live via `/events` |
-| `addin/panel.c` (`panel.so`, optional) | Inside the MPC app (LD_PRELOAD) | Active Q-Link bank from the panel LEDs; switches banks by injecting Q-Link presses |
+| `addin/panel.c` (`panel.so`, optional) | Inside the MPC app (LD_PRELOAD) | Active Q-Link bank and mode; switches them by injecting Q-Link presses and touchscreen taps |
 
 Why a relay at all: iPad Safari has no Web MIDI, and a controller script can only talk
 MIDI or, through a native library, files. The relay turns that into plain HTTP.
@@ -40,7 +40,10 @@ it after release. The MPC API doesn't expose the selected Q-Link bank; the panel
 it, tapping a grid cell selects its bank in the browser only. The page defaults to displaying each Q-Link bank as a column; the Settings dialog can
 instead display banks as rows. Banks always group sequential Q-Link indices (1–4, 5–8, 9–12,
 13–16). In column mode, Bank A is leftmost; in row mode, Bank A is at the bottom. The selected
-orientation and color theme are saved in the browser's local storage. The available themes are
+orientation and color theme are saved in the browser's local storage. The grid and the bank
+buttons sit in their own Q-Link container; beside it (landscape) or below it (portrait) is
+the Q-Link mode panel, shown while the panel add-in reports a mode or can switch it, with
+the active mode highlighted. The available themes are
 Retro and Black; both use Akai-red highlights, with Black as the default. Each bank is a
 labeled lane containing its four Q-Link cells. Settings apply immediately; boolean Q-Link
 values such as On/Off use an indicator light instead of a position meter. At phone widths
@@ -80,9 +83,20 @@ get read. It never patches or calls into the MPC binary.
 
 Panel map (Live III, firmware build `20261106132031`): the Q-Link button is note `0x00` on
 channel 1 (Shift + Q-Link cycles backwards; Shift is note `0x31`), and the bank 1–4 LEDs are
-CC `0x5a`–`0x5d` going out, non-zero for the active bank. Picking a Q-Link *mode* happens on
-the touchscreen while the button is held, so the add-in can't do it (`can_select_mode` is
-always false for now).
+CC `0x5a`–`0x5d` going out, non-zero for the active bank. Q-Link *modes* are picked on the touchscreen while the button is held: an overlay with 15
+tiles, 8 on the top row and 7 below. In raw touch units the tiles are every 207 from x=303,
+at y=1782 and y=1332 (Live III). The add-in finds the touchscreen fd (the evdev device with
+`ABS_MT_POSITION_X`) and reads its events, so the first touch while the button is held tells
+it the mode; it remembers it in `/data/mpc-sidekick/panel-mode` across restarts. To pick a
+mode it injects the button press, waits 700 ms, taps the tile, and releases. The app reads
+touches through libinput's own epoll set, so `epoll_ctl` is wrapped too: when libinput adds
+the touchscreen, the add-in adds an eventfd to the same set with the same registration data.
+When that fires, libinput reads the touch fd and gets the queued events from `read()`.
+
+Tile numbers, as the page names them: 1 Volume, 2 Send 1, 3 Send 3, 4 Project 1, 5 Track,
+6 Pad Scene, 7 MIDI, 8 Step Seq, 9 Pan, 10 Send 2, 11 Send 4, 12 Project 2, 13 Track FX,
+14 Pad Param, 15 Screen. The mode is unknown (`null`) until one is picked, unless a value
+was remembered. A mode changed some other way than the overlay isn't seen.
 
 Gating, so a firmware update can't make it press the wrong button:
 
@@ -91,14 +105,16 @@ Gating, so a firmware update can't make it press the wrong button:
   `/data/mpc-sidekick/panel-force` exists), `/data/mpc-sidekick/panel-off` doesn't exist, the
   panel input was found, and a bank LED write has been seen. Each press waits for the LED to
   move before the next one.
+- **Mode selection** additionally needs libinput's touchscreen registration, and is refused
+  while the Q-Link button is physically held.
 
 **`panel.json`** (add-in → relay, rewritten every second and on each bank change):
-`{"version","firmware","tested","bank": 1-4|null,"can_select_bank","can_select_mode", …counters}`.
-The relay serves the first six fields as `"panel"` in `/state` and `/events`, or `null` when the
+`{"version","firmware","tested","bank": 1-4|null,"can_select_bank","mode": 1-15|null,"can_select_mode", …counters}`.
+The relay serves those fields as `"panel"` in `/state` and `/events`, or `null` when the
 file is over 3 s old (add-in not running).
 
 **`panel-cmd`** (relay → add-in), same format as `cmd`: `qlink next`, `qlink prev`,
-`qlink bank <1-4>`; for development also `raw <hex>` and `trace 1|0`
+`qlink bank <1-4>`, `qlink mode <1-15>`; for development also `raw <hex>` and `trace 1|0`
 (`mise run mpc:panel-cmd …`). `trace` logs panel traffic to `panel.trace`;
 `/data/mpc-sidekick/panel-trace` turns it on from startup.
 
@@ -114,7 +130,7 @@ drop-in is in `/run`, so Addin Restore re-applies it after a reboot.
 | GET | `/` | The page (embedded) |
 | GET | `/events` | Server-Sent Events: one `data: <same JSON as /state>` per change, plus a 1 s heartbeat |
 | GET | `/state` | `{"age_ms": N, "state": {…}}`; polling fallback. `age_ms` > 3000 means the script is stale |
-| POST | `/cmd` | form field `a` = `new` (script), or `bank-next`, `bank-prev`, `bank-1`…`bank-4` (panel add-in) → `{"seq": N}` |
+| POST | `/cmd` | form field `a` = `new` (script), or `bank-next`, `bank-prev`, `bank-1`…`bank-4`, `mode-1`…`mode-15` (panel add-in) → `{"seq": N}` |
 
 ## Latency
 

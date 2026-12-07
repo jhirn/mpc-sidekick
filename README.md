@@ -3,7 +3,7 @@
 A second screen for the Akai MPC Live III. It shows the 16 Q-Links (what each one controls
 and its current value) in a 4x4 grid in any browser on your network, plus Q-Link bank
 controls and a **New Track** button. With the optional panel add-in installed, the page shows
-the MPC's real active bank and can switch it; without it, bank controls only move the
+the MPC's real active bank and Q-Link mode and can switch both; without it, bank controls only move the
 highlight in the browser.
 
 It's built for an iPad on a stand next to the MPC, but any browser works.
@@ -24,8 +24,8 @@ MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──
 - **`bridge/`** is a small C library the script loads to read and write those files, because
   the MPC's Lua has no `io`.
 - **`addin/`** is an optional LD_PRELOAD add-in (`panel.so`) that runs inside the MPC app. It
-  watches the front-panel MIDI to report the active Q-Link bank, and injects Q-Link button
-  presses to switch it. It only wraps libc calls (no hooks into the MPC binary), and bank
+  watches the front-panel MIDI and the touchscreen to report the active Q-Link bank and mode,
+  and injects Q-Link button presses (and, for modes, a tap on the mode overlay) to switch them. It only wraps libc calls (no hooks into the MPC binary), and bank
   switching turns itself off on firmware it wasn't tested on while bank display keeps working.
   Installed with the community addin installer, alongside other addins.
 - **`relay/`** is a small static Go binary that runs on the MPC. It serves the page plus
@@ -97,7 +97,8 @@ docs/         architecture, signing, hardware checklist, roadmap, references
 - The panel add-in can be switched off without uninstalling: `touch /data/mpc-sidekick/panel-off`
   on the MPC, then restart the app. It then never injects (bank display still works).
 - The relay has **no authentication** and listens on your LAN. It only accepts the
-  `new` command and the six bank commands (`bank-next`, `bank-prev`, `bank-1`…`bank-4`).
+  `new` command, the bank commands (`bank-next`, `bank-prev`, `bank-1`…`bank-4`) and the
+  mode commands (`mode-1`…`mode-15`).
 - The controller script starts the relay when MPC loads it, including after a reboot.
 - `mise run mpc:stop` stops the relay until the next time the controller script loads.
 - The signing salt is never committed, printed or written to disk. Don't share yours.

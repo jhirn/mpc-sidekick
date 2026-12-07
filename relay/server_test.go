@@ -83,7 +83,7 @@ func TestStateFallsBackToLastGoodOnPartialWrite(t *testing.T) {
 
 func TestCmdWhitelist(t *testing.T) {
 	_, srv := newTestServer(t)
-	for _, a := range []string{"", "rm -rf /", "NEXT", "next; reboot", "prev", "next", "bank1", "bank-0", "bank-5", "qlink next", "raw 90 00 7f"} {
+	for _, a := range []string{"", "rm -rf /", "NEXT", "next; reboot", "prev", "next", "bank1", "bank-0", "bank-5", "mode-0", "mode-16", "qlink next", "raw 90 00 7f"} {
 		res, err := postCmd(srv, a)
 		if err != nil {
 			t.Fatal(err)
@@ -213,7 +213,7 @@ func TestEventsPushesChanges(t *testing.T) {
 
 func TestPanelCommandsGoToPanelFile(t *testing.T) {
 	r, srv := newTestServer(t)
-	for _, a := range []string{"bank-next", "bank-3", "new"} {
+	for _, a := range []string{"bank-next", "bank-3", "new", "mode-15"} {
 		res, err := postCmd(srv, a)
 		if err != nil || res.StatusCode != http.StatusOK {
 			t.Fatalf("%s: %v %v", a, err, res.Status)
@@ -222,7 +222,8 @@ func TestPanelCommandsGoToPanelFile(t *testing.T) {
 	}
 	panel, _ := os.ReadFile(filepath.Join(r.Dir, "panel-cmd"))
 	lines := strings.Split(strings.TrimSpace(string(panel)), "\n")
-	if len(lines) != 2 || !strings.HasSuffix(lines[0], " qlink next") || !strings.HasSuffix(lines[1], " qlink bank 3") {
+	if len(lines) != 3 || !strings.HasSuffix(lines[0], " qlink next") || !strings.HasSuffix(lines[1], " qlink bank 3") ||
+		!strings.HasSuffix(lines[2], " qlink mode 15") {
 		t.Fatalf("panel-cmd = %q", panel)
 	}
 	script, _ := os.ReadFile(filepath.Join(r.Dir, "cmd"))
@@ -234,7 +235,7 @@ func TestPanelCommandsGoToPanelFile(t *testing.T) {
 func TestStateIncludesPanel(t *testing.T) {
 	r, srv := newTestServer(t)
 	p := filepath.Join(r.Dir, "panel.json")
-	os.WriteFile(p, []byte(`{"version":"0.2.0","bank":3,"can_select_bank":true,"reads":5}`), 0o644)
+	os.WriteFile(p, []byte(`{"version":"0.3.0","bank":3,"can_select_bank":true,"mode":14,"can_select_mode":true,"reads":5}`), 0o644)
 	var s struct {
 		Panel *panelStatus `json:"panel"`
 	}
@@ -244,7 +245,8 @@ func TestStateIncludesPanel(t *testing.T) {
 	}
 	json.NewDecoder(res.Body).Decode(&s)
 	res.Body.Close()
-	if s.Panel == nil || s.Panel.Bank == nil || *s.Panel.Bank != 3 || !s.Panel.CanSelectBank {
+	if s.Panel == nil || s.Panel.Bank == nil || *s.Panel.Bank != 3 || !s.Panel.CanSelectBank ||
+		s.Panel.Mode == nil || *s.Panel.Mode != 14 || !s.Panel.CanSelectMode {
 		t.Fatalf("panel = %+v", s.Panel)
 	}
 

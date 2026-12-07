@@ -116,3 +116,18 @@ Built the interposition add-in (`addin/panel.c`). Confirmed on the Live III, fir
 - Q-Link mode can't be picked from the panel: holding the button opens an on-screen overlay,
   and the choice is a touchscreen tap (evdev `event2`, not panel MIDI).
 - The two panel output fds swap order between app starts; the add-in watches every output fd.
+
+## Q-Link modes (device, 2026-12-07)
+
+- Holding the Q-Link button opens an overlay of 15 mode tiles; the choice is a touchscreen
+  tap. No panel LED or MIDI message reports the mode.
+- The MPC reads the ILI210x touchscreen (`/dev/input/event2`) through libinput, which waits
+  on its own epoll set. A tap is `ABS_MT_TRACKING_ID`, `ABS_MT_POSITION_X/Y`, `BTN_TOUCH 1`,
+  `ABS_X/Y`, `SYN_REPORT`; the release is `TRACKING_ID -1`, `BTN_TOUCH 0`, `SYN_REPORT`.
+- Injected taps (an eventfd registered in libinput's epoll set under the touchscreen's data)
+  switch modes reliably; the Q-Link names the script reads change to match.
+- Some modes (e.g. Project 1/2, Track FX) reset the bank to A when picked.
+- In Track FX the Q-Links are laid out in columns rather than rows; a per-mode layout in the
+  page is a possible follow-up.
+- The framebuffer (`/dev/fb0`) is blank; the MPC draws through DRM, so screen capture isn't
+  a cheap way to read the overlay.

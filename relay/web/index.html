@@ -35,7 +35,7 @@
   body.disconnected header { justify-content: flex-end; }
   body.disconnected .header-info, body.disconnected .spacer, body.disconnected .status { display: none; }
   body.disconnected main { justify-content: center; align-items: center; padding: 24px; }
-  body.disconnected .grid, body.disconnected .buttons { display: none; }
+  body.disconnected .workspace, body.disconnected .buttons { display: none; }
   .disconnected-message { display: none; width: min(440px, 100%); padding: 24px; background: var(--panel);
                           border: 1px solid var(--line); border-radius: 14px; text-align: center; }
   body.disconnected .disconnected-message { display: grid; justify-items: center; gap: 8px; }
@@ -51,7 +51,30 @@
   .header-info { min-width: 0; }
   .icon-btn { background: none; border: 1px solid var(--line); color: var(--dim); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; }
   main { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 8px 14px 12px; min-height: 0; }
+  /* Q-Link container (grid + bank buttons) beside the mode panel; stacked in portrait. */
+  .workspace { flex: 1; display: flex; gap: 8px; min-height: 0; }
+  .qlink-panel { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
   .grid { flex: 1; display: grid; gap: 6px; min-height: 0; }
+  .bank-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mode-panel { flex: none; width: clamp(170px, 19vw, 240px); display: flex; flex-direction: column; gap: 6px; padding: 6px;
+                background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 0; }
+  .mode-panel[hidden] { display: none; }
+  .mode-title { color: var(--accent); font-size: 9px; font-weight: 700; letter-spacing: .12em; text-align: center; text-transform: uppercase; }
+  /* Landscape: two columns, like the MPC's overlay turned on its side (Volume beside Pan, ...). */
+  .modes { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(8, minmax(0, 1fr)); grid-auto-flow: column; gap: 4px; min-height: 0; }
+  .modes button { min-width: 0; min-height: 0; padding: 4px; background: var(--cell); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+                  font: inherit; font-size: 12px; font-weight: 600; line-height: 1.15; touch-action: manipulation; overflow: hidden; text-overflow: ellipsis; }
+  .modes button.active { background: var(--accent); border-color: var(--accent); color: #000; }
+  .modes button:disabled { cursor: default; }
+  .modes button:disabled:not(.active) { opacity: .45; }
+  .modes button:not(:disabled):active { background: var(--cell-hi); }
+  @media (orientation: portrait) {
+    .workspace { flex-direction: column; }
+    .mode-panel { width: auto; }
+    /* Portrait: two rows of eight, as on the MPC. */
+    .modes { flex: none; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(2, 44px); grid-auto-flow: row; }
+    .modes button { font-size: 11px; }
+  }
   .grid.columns { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
   .grid.rows { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(0, 1fr)); }
   .bank-lane { display: grid; gap: 4px; padding: 3px; min-width: 0; min-height: 0;
@@ -85,10 +108,10 @@
   .meter-range { position: absolute; left: 7.5%; right: 7.5%; bottom: 0; display: flex; justify-content: space-between; color: var(--dim); font-size: 8px; line-height: 1; }
   .cell.empty .name, .cell.empty .value { color: var(--faint); }
   .grid .cell { cursor: pointer; }
-  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .buttons button { background: var(--cell); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  .buttons { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .buttons button, .bank-buttons button { background: var(--cell); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
                     padding: 10px 8px; font: inherit; font-size: 14px; font-weight: 600; touch-action: manipulation; }
-  .buttons button:active, .buttons button.pressed { background: var(--accent); border-color: var(--accent); color: #000; }
+  .buttons button:active, .buttons button.pressed, .bank-buttons button:active, .bank-buttons button.pressed { background: var(--accent); border-color: var(--accent); color: #000; }
   .buttons button:disabled { opacity: .4; }
   .banner { display: none; position: fixed; z-index: 20; top: calc(env(safe-area-inset-top) + 48px); left: 50%; transform: translateX(-50%);
             width: min(600px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; pointer-events: none;
@@ -110,7 +133,7 @@
     .banner { max-height: calc(100dvh - 24px); }
     dialog { max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px); }
   }
-  @media (max-width: 700px) { main { padding: 8px; gap: 6px; } .buttons button { padding: 9px 6px; font-size: 13px; } }
+  @media (max-width: 700px) { main { padding: 8px; gap: 6px; } .buttons button, .bank-buttons button { padding: 9px 6px; font-size: 13px; } }
   @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
     .cell .name-full { display: none; }
     .cell .name-short { display: inline; }
@@ -129,7 +152,10 @@
     .cell .value { font-size: clamp(11px, 3.5vw, 14px); }
     .meter-bar { left: 5%; right: 5%; bottom: 15%; height: 4px; }
     .meter-range { left: 5%; right: 5%; font-size: 7px; }
-    .buttons { display: none; }
+    .buttons, .bank-buttons { display: none; }
+    .workspace { gap: 4px; }
+    .modes { grid-template-rows: repeat(2, 38px); gap: 3px; }
+    .modes button { font-size: 9px; padding: 2px; border-radius: 6px; }
   }
   @media (max-height: 500px) and (orientation: landscape) {
     header { justify-content: flex-end; padding: 2px 6px; background: var(--bg); border-bottom: 0; }
@@ -145,7 +171,11 @@
     .cell .value { font-size: clamp(10px, 2vw, 14px); }
     .meter-bar { left: 5%; right: 5%; bottom: 17%; height: 3px; }
     .meter-range { left: 5%; right: 5%; font-size: 7px; }
-    .buttons { display: none; }
+    .buttons, .bank-buttons { display: none; }
+    .workspace { gap: 3px; }
+    .mode-panel { width: 150px; padding: 3px; gap: 3px; }
+    .modes { gap: 2px; }
+    .modes button { font-size: 9px; padding: 2px; border-radius: 6px; }
   }
   @media (max-width: 430px) {
     dialog { width: calc(100vw - 16px); padding: 14px; }
@@ -183,10 +213,20 @@
     <h1 id="disconnectedTitle">Connecting…</h1>
     <p id="disconnectedDetail">Waiting for the MPC relay.</p>
   </section>
-  <div class="grid" id="grid"></div>
+  <div class="workspace">
+    <section class="qlink-panel" aria-label="Q-Links">
+      <div class="grid" id="grid"></div>
+      <div class="bank-buttons">
+        <button data-bank-step="prev">◀ Highlight Bank</button>
+        <button data-bank-step="next">Highlight Bank ▶</button>
+      </div>
+    </section>
+    <aside class="mode-panel" id="modePanel" aria-label="Q-Link mode" hidden>
+      <div class="mode-title">Q-Link Mode</div>
+      <div class="modes" id="modes"></div>
+    </aside>
+  </div>
   <div class="buttons">
-    <button data-bank-step="prev">◀ Highlight Bank</button>
-    <button data-bank-step="next">Highlight Bank ▶</button>
     <button data-cmd="new">＋ New Track</button>
   </div>
 </main>
@@ -244,6 +284,43 @@
   let panel = null;
   const hwBank = () => (!demo && panel && Number.isInteger(panel.bank) ? panel.bank - 1 : null);
   const bankControl = () => !demo && !!(panel && panel.can_select_bank);
+
+  // Q-Link modes, numbered as the panel add-in numbers the MPC's mode overlay (Live III):
+  // 1-8 its top row, 9-15 the row below. In landscape they show as two columns, so each
+  // top-row mode sits beside the one under it on the MPC (Volume | Pan, ...).
+  const MODES = [null, "Volume", "Send 1", "Send 3", "Project 1", "Track", "Pad Scene", "MIDI", "Step Seq",
+                 "Pan", "Send 2", "Send 4", "Project 2", "Track FX", "Pad Param", "Screen"];
+  const modePanel = document.getElementById("modePanel"), modesEl = document.getElementById("modes");
+  const modeButtons = [];
+  for (let m = 1; m < MODES.length; m++) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = MODES[m];
+    b.addEventListener("click", () => {
+      if (!(panel && panel.can_select_mode) || (pendingMode ? pendingMode.m : panel.mode) === m) return;
+      pendingMode = { m, until: Date.now() + 3000 }; // shown until the MPC confirms it
+      renderModes();
+      sendCmd("mode-" + m);
+    });
+    modeButtons[m] = b;
+    modesEl.appendChild(b);
+  }
+  modesEl.appendChild(document.createElement("span")); // the empty slot under Step Seq
+  let pendingMode = null;
+  function renderModes() {
+    const p = !demo && panel;
+    if (pendingMode && (!p || p.mode === pendingMode.m || Date.now() > pendingMode.until)) pendingMode = null;
+    const shown = pendingMode ? pendingMode.m : p && p.mode;
+    modePanel.hidden = !p || (!p.can_select_mode && !Number.isInteger(p.mode));
+    const can = !!(p && p.can_select_mode);
+    for (let m = 1; m < MODES.length; m++) {
+      const b = modeButtons[m], active = shown === m;
+      b.classList.toggle("active", active);
+      b.disabled = !can;
+      b.setAttribute("aria-pressed", active);
+      b.title = can ? "Switch the MPC's Q-Link mode to " + MODES[m] : "Mode switching needs the panel add-in";
+    }
+  }
   const bankForQlink = (i) => Math.floor(i / 4);
   const validQlinkIndex = (i) => Number.isInteger(i) && i >= 0 && i < 16;
   const meterRanges = {
@@ -440,6 +517,7 @@
     failures = 0; everConnected = true; lastMsg = Date.now();
     panel = j.panel || null;
     updateBankButtons();
+    renderModes();
     if (j.state) render(j.state);
     if (!j.state) setStatus("warn", "Relay up", "Relay is running but the MPC script hasn't written any state yet. Check the script loaded (mise run mpc:logs).");
     else if (j.age_ms > 3000) setStatus("warn", "Stale " + Math.round(j.age_ms / 1000) + "s", "No fresh data from the MPC script. Is a project open and the script loaded?");
@@ -484,7 +562,7 @@
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) { setStatus("bad", "Command failed", "Couldn't send '" + action + "': " + e.message); }
   }
-  document.querySelectorAll(".buttons button").forEach(b => {
+  document.querySelectorAll(".buttons button, .bank-buttons button").forEach(b => {
     b.addEventListener("pointerdown", () => b.classList.add("pressed"));
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => b.classList.remove("pressed")));
     b.addEventListener("click", () => {
@@ -527,7 +605,7 @@
     demoNewPage();
   }
   function startDemo(auto) {
-    demo = true; stopLive(); updateBankButtons();
+    demo = true; stopLive(); updateBankButtons(); renderModes();
     demoState = { mode: "", track: { name: demoTracks[0], index: 0, count: demoTracks.length }, qlinks: [] };
     demoTick = 0; demoPage = 0; demoNewPage();
     setStatus("warn", "Demo", auto ? "No MPC relay found, so this is demo data. Run the relay on the MPC and open this page from it." : "Demo mode — data is simulated.", true);

@@ -25,6 +25,21 @@ var panelCommands = map[string]string{
 	"bank-2":    "qlink bank 2",
 	"bank-3":    "qlink bank 3",
 	"bank-4":    "qlink bank 4",
+	"mode-1":    "qlink mode 1",
+	"mode-2":    "qlink mode 2",
+	"mode-3":    "qlink mode 3",
+	"mode-4":    "qlink mode 4",
+	"mode-5":    "qlink mode 5",
+	"mode-6":    "qlink mode 6",
+	"mode-7":    "qlink mode 7",
+	"mode-8":    "qlink mode 8",
+	"mode-9":    "qlink mode 9",
+	"mode-10":   "qlink mode 10",
+	"mode-11":   "qlink mode 11",
+	"mode-12":   "qlink mode 12",
+	"mode-13":   "qlink mode 13",
+	"mode-14":   "qlink mode 14",
+	"mode-15":   "qlink mode 15",
 }
 
 // The add-in rewrites panel.json every second; older than this, it isn't running.
@@ -38,6 +53,7 @@ type panelStatus struct {
 	Tested        bool   `json:"tested"`
 	Bank          *int   `json:"bank"`
 	CanSelectBank bool   `json:"can_select_bank"`
+	Mode          *int   `json:"mode"`
 	CanSelectMode bool   `json:"can_select_mode"`
 }
 
