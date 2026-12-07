@@ -90,7 +90,15 @@ tiles, 8 on the top row and 7 below. In raw touch units the tiles are every 207 
 at y=1782 and y=1332 (Live III). The add-in finds the touchscreen fd (the evdev device with
 `ABS_MT_POSITION_X`) and reads its events, so the first touch while the button is held tells
 it the mode; it remembers it in `/data/mpc-sidekick/panel-mode` across restarts. To pick a
-mode it injects the button press, waits 700 ms, taps the tile, and releases. The app reads
+mode it injects the button press, waits until the Q-Link overlay is really open, taps the
+tile, and releases. "Really open" comes from the controller script: while a popup is open
+it writes the last state once more, marked `{"popup":"<name>",…}`, and the overlay is the
+popup `Q-Links` (it opens 0.5–0.8 s into the hold). If it doesn't open within 1.5 s (some
+screens, e.g. Browser, behave differently) the add-in releases without tapping: a tap there
+would land on the screen underneath, and a long hold doesn't count as a bank press. It also
+refuses while any other popup is open. Switches start at least 2 s after the previous
+release: closer than that, the tap after a mode change was often lost. Mode commands that
+queue up meanwhile collapse to the newest. The app reads
 touches through libinput's own epoll set, so `epoll_ctl` is wrapped too: when libinput adds
 the touchscreen, the add-in adds an eventfd to the same set with the same registration data.
 When that fires, libinput reads the touch fd and gets the queued events from `read()`.

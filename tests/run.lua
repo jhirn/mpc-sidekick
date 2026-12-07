@@ -174,6 +174,24 @@ test("state is not touched while a popup is open", function()
 	assert(readFile(TMP .. "/state.json") == nil, "state written under a popup")
 end)
 
+test("an open popup is named once on the last state, then cleared", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	MpcSidekick.HandleTimer()
+	f.world.popup = "QLinks"
+	f.world.qlinks[0].value = "changed under the popup"
+	MpcSidekick.HandleTimer()
+	local s = readFile(TMP .. "/state.json")
+	assert(contains(s, '{"popup":"QLinks",'), "popup not named: " .. s)
+	assert(not contains(s, "changed under the popup"), "project state read under a popup")
+	f.world.popup = "No Popup"
+	MpcSidekick.HandleTimer()
+	s = readFile(TMP .. "/state.json")
+	assert(not contains(s, '"popup"'), "popup not cleared: " .. s)
+	assert(contains(s, "changed under the popup"), "state not refreshed after the popup")
+end)
+
 test("missing APIs degrade without errors", function()
 	reset()
 	local f = mock.loadScript(TMP)

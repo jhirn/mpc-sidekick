@@ -131,3 +131,17 @@ Built the interposition add-in (`addin/panel.c`). Confirmed on the Live III, fir
   page is a possible follow-up.
 - The framebuffer (`/dev/fb0`) is blank; the MPC draws through DRM, so screen capture isn't
   a cheap way to read the overlay.
+
+## Mode switching pitfalls (device, 2026-12-07)
+
+- `engineMode.CurrentPopup` reads `Q-Links` while the mode overlay is open; it opens 0.5–0.8 s
+  into a held press. A fixed 300 ms wait tapped too early under load.
+- Holds under ~200 ms also count as a Q-Link tap (bank +1). A 2 s hold released without a tap
+  changes nothing.
+- On the Browser screen a tap at a tile position hit the browser UI (it switched the MPC to
+  Pad Mixer), so tapping without confirming the overlay is unsafe.
+- Within ~2 s after a mode change, the next switch's tap was often lost (Pan → Screen
+  failed 2 of 3 with a 1.2 s gap, 0 of 3 with 2 s).
+- The add-in sees its own injected taps, so its mode is what it sent, not proof the app took it.
+  The Q-Link target names in state.json are the ground truth (Screen: `TRACK LEVEL`,
+  Volume: `<track>`, Pan: `<track> (Pan)`, Send n: `<track> (Send n)`).

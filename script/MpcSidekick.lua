@@ -92,11 +92,17 @@ function H.prop(obj, name) -- mpc state properties are sol2 userdata with .value
 end
 
 -- popups own the UI; project-scoped native calls can abort the app while one is open
-local function popupOpen()
+local function currentPopup()
 	local em = H.safeIndex(mpc, "engineMode")
 	local p = H.prop(em, "CurrentPopup") or H.call(H.callable(em, "GetCurrentPopup"))
 	p = tostring(p or "")
-	return p ~= "" and p ~= "No Popup"
+	if p == "" or p == "No Popup" then
+		return nil
+	end
+	return p
+end
+local function popupOpen()
+	return currentPopup() ~= nil
 end
 
 ---------------------------------------------------------------------------------- JSON ---
@@ -293,11 +299,25 @@ function dev.HandleTimer()
 	recordPerf(count(bridge.cpu(tostring(tickMs))) == 1)
 end
 
+local shownPopup = nil
 tick = function()
 	ticks = ticks + 1
 	runCommands()
-	if popupOpen() then
-		return -- don't poke project state under a popup
+	local popup = currentPopup()
+	if popup then
+		-- Don't poke project state under a popup. Say which one is open, once, on the last
+		-- state: the panel add-in waits for the Q-Link overlay before it taps the screen.
+		if popup ~= shownPopup and lastJson then
+			local marked = lastJson:gsub("^{", '{"popup":' .. jstr(popup) .. ",", 1)
+			if writeState(marked) then
+				shownPopup = popup
+			end
+		end
+		return
+	end
+	if shownPopup then
+		shownPopup = nil
+		lastJson = nil -- rewrite without the popup
 	end
 	local ok, json = pcall(buildState)
 	if not ok then

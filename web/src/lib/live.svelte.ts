@@ -86,10 +86,12 @@ class Live {
   }
   selectMode(m: number) {
     if (!this.canSelectMode || this.mode === m) return;
-    this.pendingMode = m; // shown until the MPC confirms it, or 3 s
+    // Shown until the MPC confirms it. Switches are spaced ~2 s apart on the MPC, so one
+    // queued behind another can take a few seconds.
+    this.pendingMode = m;
     setTimeout(() => {
       if (this.pendingMode === m) this.pendingMode = null;
-    }, 3000);
+    }, 6000);
     this.send("mode-" + m);
   }
 

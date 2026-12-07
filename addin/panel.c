@@ -103,6 +103,7 @@ struct epoll_event { // aarch64: not packed, data at offset 8
 #define CMD_FILE DIR "/panel-cmd"
 #define DEV_CMD_FILE DIR "/panel-dev-cmd" // mise run mpc:panel-cmd; its own seqs
 #define STATUS_FILE DIR "/panel.json"
+#define STATE_FILE DIR "/state.json" // the controller script's; names an open popup
 #define TRACE_FILE DIR "/panel.trace"
 #define FLAG_DIR "/data/mpc-sidekick"
 #define FORCE_FLAG FLAG_DIR "/panel-force"   // inject even on an untested firmware
@@ -114,7 +115,7 @@ struct epoll_event { // aarch64: not packed, data at offset 8
 // Firmware builds (/etc/version) the panel note map was checked on.
 static const char *const TESTED[] = {"20261106132031"};
 
-#define VERSION "0.3.0"
+#define VERSION "0.3.5"
 
 // ------------------------------------------------------------- real calls ---
 
@@ -288,6 +289,7 @@ static int tile_at(int x, int y) {
 }
 
 static int qlink_held, tapped_in_hold;
+static long qlink_released_at; // ms, last time the button went up (real or injected)
 
 // Q-Link button state from what the app reads from the panel (real and injected).
 static void watch_panel_in(const u8 *b, ssize n) {
@@ -296,6 +298,7 @@ static void watch_panel_in(const u8 *b, ssize n) {
 		if (b[i + 1] != 0x00) continue; // NOTE_QLINK
 		int on = (b[i] & 0xf0) == 0x90 && b[i + 2];
 		if (on && !qlink_held) tapped_in_hold = 0;
+		if (!on && qlink_held) qlink_released_at = now_ms();
 		qlink_held = on;
 		i += 2;
 	}
@@ -709,7 +712,21 @@ static int press(u8 note, int shifted) {
 // Hold the Q-Link button, tap the mode's tile once the overlay is up, release.
 // Shorter than ~200 ms and the app also takes the press as a tap, nudging the bank
 // (measured on the Live III); 250 ms and up are clean.
+//
+// A new hold must also start well after the last release. Within ~2 s of a mode change the
+// overlay still opens, but the tap is often lost (seen as Pan -> Screen not switching);
+// 2 s apart was reliable on the Live III. Mode commands that queue up in the meantime
+// collapse to the newest, so tapping through several modes ends on the last one.
 static int hold_ms = 300; // "hold <ms>" changes it (development)
+static int gap_ms = 2000; // "gap <ms>" changes it (development)
+// The controller script marks state.json with the open popup ({"popup":"Q-Links",...}).
+// Returns 1 if the Q-Link overlay is open, 0 if not, -1 if another popup is.
+static int overlay(void) {
+	static char b[64];
+	if (read_file(STATE_FILE, b, sizeof b) < 0 || !prefix(b, "{\"popup\":")) return 0;
+	return prefix(b, "{\"popup\":\"Q-Links\"") ? 1 : -1;
+}
+
 static void select_mode(int mode) {
 	char m[96];
 	if (!can_select_mode()) {
@@ -720,18 +737,46 @@ static void select_mode(int mode) {
 		say("qlink mode: the Q-Link button is held on the MPC; not touching it");
 		return;
 	}
+	if (overlay() < 0) {
+		say("qlink mode: another popup is open on the MPC; not touching it");
+		return;
+	}
+	long wait = qlink_released_at + gap_ms - now_ms();
+	if (wait > 0) sleep_ms((int)wait);
+	// The last switch's overlay must have closed, or its marker would read as this one's.
+	for (long t = now_ms(); overlay() != 0 && now_ms() - t < 1500;) sleep_ms(15);
+	if (overlay() != 0) {
+		say("qlink mode: a popup is still open on the MPC; not touching it");
+		return;
+	}
 	int x, y;
 	tile_center(mode, &x, &y);
 	u8 on[] = {0x90, NOTE_QLINK, 0x7f}, off[] = {0x80, NOTE_QLINK, 0x00};
 	if (!inject(on, 3)) return;
-	sleep_ms(hold_ms); // until the overlay is up
-	int ok = tap(x, y, 1);
-	sleep_ms(80);
-	ok = tap(x, y, 0) && ok;
-	sleep_ms(100);
-	inject(off, 3);
+	// Tap only once the overlay is really up: on some screens it opens late or not at all,
+	// and a tap there would land on whatever is underneath.
+	long t0 = now_ms();
+	int open = 0;
+	while (!(open = overlay() > 0) && now_ms() - t0 < 1500) sleep_ms(15);
+	long open_after = now_ms() - t0;
+	long left = hold_ms - (now_ms() - t0);
+	if (left > 0) sleep_ms((int)left);
+	int ok = 0;
+	if (open) {
+		ok = tap(x, y, 1);
+		sleep_ms(80);
+		ok = tap(x, y, 0) && ok;
+		sleep_ms(100);
+	}
+	inject(off, 3); // after 1.5 s held, the release doesn't count as a bank press
+	if (!open) {
+		snprintf(m, sizeof m, "qlink mode %d: the Q-Link overlay didn't open; nothing tapped", mode);
+		say(m);
+		return;
+	}
 	for (int t = 0; t < 30 && st.mode != mode; t++) sleep_ms(10);
-	snprintf(m, sizeof m, "qlink mode %d: %s", mode, ok && st.mode == mode ? "done" : "not confirmed");
+	snprintf(m, sizeof m, "qlink mode %d: %s; overlay open after %ld ms", mode, ok ? "tapped" : "tap not queued",
+	         open_after);
 	say(m);
 }
 
@@ -792,6 +837,10 @@ static void run(const char *c) {
 		int v = 0;
 		for (const char *p = c + 5; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
 		if (v >= 50 && v <= 3000) hold_ms = v;
+	} else if (prefix(c, "gap ")) {
+		int v = 0;
+		for (const char *p = c + 4; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
+		if (v <= 3000) gap_ms = v;
 	} else if (prefix(c, "trace ")) {
 		trace_set(c[6] == '1');
 	}
@@ -799,6 +848,12 @@ static void run(const char *c) {
 
 // Each command file has one writer and its own seq numbers.
 static long last_seq[2] = {-1, -1};
+
+// New commands from one read of both files. Mode commands collapse to the newest: tapping
+// through several modes quickly should end on the last one, not replay them all.
+#define MAXBATCH 32
+static char batch[MAXBATCH][96];
+static int nbatch;
 
 static void read_cmd_file(int which, int skip) {
 	static char buf[4096];
@@ -813,7 +868,11 @@ static void read_cmd_file(int which, int skip) {
 		while (*p >= '0' && *p <= '9') seq = seq * 10 + (*p++ - '0');
 		if (p > line && *p == ' ' && seq > last_seq[which]) {
 			last_seq[which] = seq;
-			if (!skip) run(p + 1);
+			if (!skip && nbatch < MAXBATCH) {
+				int k = 0;
+				for (const char *c = p + 1; *c && k < 95; c++) batch[nbatch][k++] = *c;
+				batch[nbatch++][k] = 0;
+			}
 		}
 		*end = save;
 		line = *end ? end + 1 : end;
@@ -821,8 +880,17 @@ static void read_cmd_file(int which, int skip) {
 }
 
 static void read_cmds(int skip) {
+	nbatch = 0;
 	read_cmd_file(0, skip);
 	read_cmd_file(1, skip);
+	for (int i = 0; i < nbatch; i++) {
+		if (prefix(batch[i], "qlink mode ")) {
+			int later = 0;
+			for (int j = i + 1; j < nbatch; j++) later |= prefix(batch[j], "qlink mode ");
+			if (later) continue;
+		}
+		run(batch[i]);
+	}
 }
 
 static void *control(void *arg) {
