@@ -1,6 +1,8 @@
 #!/bin/sh
 # Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status
-# Installed next to the binary by `mise run deploy:relay`.
+# Installed next to the binary as relay.sh in the addin folder (/data/mpc-addins/sidekick).
+# The controller script starts it when MPC loads the script. Address and port come from
+# sidekick.conf in the same folder (bind=, port=).
 #
 # The MPC's shell has no pkill/pgrep (and pidof isn't guaranteed), so processes
 # are found by their /proc/<pid>/exe link. That matches only the real binary
@@ -8,9 +10,15 @@
 # was replaced while running ("... (deleted)").
 set -u
 
+unset LD_PRELOAD # started from inside MPC: don't load MPC's addins into the relay's shell
 DIR=$(cd "$(dirname "$0")" && pwd)
 BIN="$DIR/sidekick"
-PORT=${SIDEKICK_PORT:-6740}
+CONF="$DIR/sidekick.conf"
+setting() { sed -n "s/^[[:space:]]*$1=\([^[:space:]#]*\).*/\1/p" "$CONF" 2>/dev/null | tail -n 1; }
+BIND=$(setting bind)
+PORT=$(setting port)
+BIND=${BIND:-127.0.0.1}
+PORT=${SIDEKICK_PORT:-${PORT:-6740}}
 LOG=/tmp/sidekick.log
 
 pids() {
@@ -43,10 +51,10 @@ start() {
 		echo "relay already running (pid $(echo $(pids)))"
 		return 0
 	fi
-	nohup "$BIN" -addr ":$PORT" >"$LOG" 2>&1 </dev/null &
+	nohup "$BIN" -addr "$BIND:$PORT" >"$LOG" 2>&1 </dev/null &
 	sleep 1
 	if [ -n "$(pids)" ]; then
-		echo "relay running on :$PORT (pid $(echo $(pids)))"
+		echo "relay running on $BIND:$PORT (pid $(echo $(pids)))"
 	else
 		echo "relay failed to start:"
 		cat "$LOG"

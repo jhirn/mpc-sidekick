@@ -15,31 +15,32 @@ pnpm = "10"
 MPC_HOST = "root@mpc-live-iii"
 SIDEKICK_PORT = "6740"
 MPC_DEVICES_DIR = "/nvme/MPC Documents/Devices"
-MPC_ADDIN_DIR = "/data/mpc-sidekick"
+MPC_ADDIN_DIR = "/data/mpc-addins/sidekick" # where the addin installer puts it
+SIDEKICK_REPO = "jhirn/mpc-addin-sidekick"   # the public repo releases are published from
 
 # ------------------------------------------------------------------ build ---
 
 [tasks.build]
-description = "Build the relay and the signed script into dist/"
+description = "Build every piece into dist/ (see `dist` for the addin folder)"
 depends = ["build:relay", "build:bridge", "build:addin", "build:script"]
 
 [tasks."build:web"]
 description = "Build the page (web/: Vite+, Svelte, Tailwind) into relay/web/index.html, which the relay embeds"
 dir = "web"
-sources = ["web/src/**", "web/index.html", "web/vite.config.ts", "web/package.json", "web/pnpm-lock.yaml"]
-outputs = ["relay/web/index.html"]
+sources = ["src/**", "index.html", "vite.config.ts", "package.json", "pnpm-lock.yaml"] # relative to dir
+outputs = ["../relay/web/index.html"]
 run = ["pnpm install --frozen-lockfile --silent", "pnpm build"]
 
 [tasks."build:relay"]
 description = "Cross-compile the relay for the MPC (linux/arm64, static)"
 depends = ["build:web"]
 sources = ["relay/**/*.go", "relay/web/**", "relay/go.mod"]
-outputs = ["dist/sidekick"]
+outputs = ["dist/relay/sidekick"]
 run = '''
 VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -C relay -trimpath \
-  -ldflags "-s -w -X main.version=$VERSION" -o "$PWD/dist/sidekick" .
-echo "built dist/sidekick ($VERSION)"
+  -ldflags "-s -w -X main.version=$VERSION" -o "$PWD/dist/relay/sidekick" .
+echo "built dist/relay/sidekick ($VERSION)"
 '''
 
 [tasks."build:bridge"]
@@ -232,15 +233,24 @@ confirm = "Restart the MPC app now? Unsaved project changes will be lost."
 run = "ssh $MPC_HOST systemctl restart acvs"
 
 [tasks."mpc:stop"]
-description = "Stop the relay on the MPC"
+description = "Stop the relay on the MPC (it starts again with the MPC app)"
 run = "ssh $MPC_HOST \"sh '$MPC_ADDIN_DIR/relay.sh' stop\""
 
 [tasks."mpc:uninstall"]
-description = "Remove the relay, the script and the panel add-in from the MPC"
-confirm = "Remove mpc-sidekick from the MPC?"
+description = "Remove sidekick from the MPC (the addin's own uninstaller, then the copied controller script)"
+confirm = "Remove MPC Sidekick from the MPC? This restarts the MPC app."
 run = '''
-ssh $MPC_HOST "u=/data/mpc-addins/sidekick-panel/uninstall.sh; [ ! -f \$u ] || sh \$u -y -n; sh '$MPC_ADDIN_DIR/relay.sh' stop; rm -rf '$MPC_ADDIN_DIR' '$MPC_DEVICES_DIR/MpcSidekick'"
-echo "Removed. Run 'mise run mpc:restart' to unload the script."
+ssh $MPC_HOST "sh '$MPC_ADDIN_DIR/relay.sh' stop; sh '$MPC_ADDIN_DIR/uninstall.sh' -y && rm -rf '$MPC_DEVICES_DIR/MpcSidekick'"
+'''
+
+[tasks."mpc:migrate"]
+description = "One-time: remove the pre-addin install (/data/mpc-sidekick, the sidekick-panel addin) before the first `deploy`"
+run = '''
+ssh $MPC_HOST "set -e
+  [ -x /data/mpc-sidekick/sidekick ] && sh /data/mpc-sidekick/relay.sh stop || true
+  [ -f /data/mpc-addins/sidekick-panel/uninstall.sh ] && sh /data/mpc-addins/sidekick-panel/uninstall.sh -y -n || true
+  rm -rf /data/mpc-sidekick /data/mpc-sidekick-panel-pkg
+  echo 'old install removed (the script in Devices/MpcSidekick is replaced by the next deploy)'"
 '''
 
 [tasks."mpc:panel"]
@@ -255,58 +265,48 @@ CMD=$(printf '%s' "${usage_cmd}" | tr -d "'\"")  # mise quotes the joined words
 ssh $MPC_HOST "f=/dev/shm/mpc-sidekick/panel-dev-cmd; echo \"$(python -c 'import time;print(int(time.time()*1000))') $CMD\" > \$f.tmp && mv \$f.tmp \$f"
 '''
 
-# ----------------------------------------------------------------- deploy ---
+# ---------------------------------------------------------------- release ---
+
+[tasks.dist]
+description = "Assemble dist/addin/: the addin folder, everything prebuilt (what the release zip holds)"
+depends = ["build:relay", "build:bridge", "build:addin", "build:script"]
+run = '''
+set -eu
+D=dist/addin
+rm -rf "$D" && mkdir -p "$D"
+cp dist/panel.so dist/bridge.so dist/relay/sidekick "$D/"
+cp tools/mpc-relay.sh "$D/relay.sh" && chmod 755 "$D/relay.sh" "$D/sidekick"
+cp dist/script/MpcSidekick.lua dist/script/MpcSidekick.ini "$D/"
+cp addin/addin.manifest addin/sidekick.conf "$D/"
+ls -l "$D"
+'''
+
+[tasks.release]
+description = "Package dist/addin/ as the Open MPC addin zip in dist/ and check it (catalog_check --catalog)"
+depends = ["dist"]
+run = '''
+set -eu
+O=$(tools/openmpc.sh)
+VERSION=$(sed -n 's/^#define VERSION "\(.*\)"/\1/p' addin/panel.c)
+rm -f dist/*.zip
+python "$O/tools/release_addin.py" --dir dist/addin --version "$VERSION" --repo "$SIDEKICK_REPO" --license MIT \
+  --about "A second screen for the MPC: the 16 Q-Links in a browser, with Q-Link bank and mode switching." \
+  --requires "MPC Live III, MPC OS 3.10.1. Bank and mode switching is tested on firmware build 20261106132031 only. Addin Restore, so it comes back after a reboot." \
+  -o dist
+ZIP=$(ls dist/*-mpc-aarch64.zip)
+python "$O/tools/catalog_check.py" "$ZIP" --catalog --expect-id sidekick --expect-repo "$SIDEKICK_REPO"
+echo "$ZIP"
+'''
 
 [tasks.deploy]
-description = "Build, install and restart the MPC app"
-confirm = "Deploy to the MPC and restart its app? Save your project first; unsaved changes may be lost."
-run = [{ task = "deploy:relay" }, { task = "deploy:script" }, { task = "deploy:addin" }, "ssh $MPC_HOST systemctl restart acvs"]
-
-[tasks."deploy:relay"]
-description = "Copy the relay to the MPC and (re)start it"
-depends = ["build:relay"]
+description = "Build the release zip and install it on the MPC with its own installer (restarts the MPC app)"
+confirm = "Install on the MPC and restart its app? Save your project first; unsaved changes may be lost."
+depends = ["release"]
 run = '''
 set -eu
-D="$MPC_ADDIN_DIR"
-ssh $MPC_HOST "mkdir -p '$D'"
-ssh $MPC_HOST "cat > '$D/relay.sh'" < tools/mpc-relay.sh
-ssh $MPC_HOST "sh '$D/relay.sh' stop"
-# write beside the old binary, then rename over it: safe even if it is still running
-ssh $MPC_HOST "cat > '$D/sidekick.new' && chmod 755 '$D/sidekick.new' && mv -f '$D/sidekick.new' '$D/sidekick'" < dist/sidekick
-ssh $MPC_HOST "SIDEKICK_PORT=$SIDEKICK_PORT sh '$D/relay.sh' start"
-echo "open http://${MPC_HOST#*@}:$SIDEKICK_PORT"
-'''
-
-[tasks."deploy:script"]
-description = "Copy the signed script and its file bridge to the MPC"
-depends = ["build:script", "build:bridge"]
-run = '''
-set -eu
-# rename into place: the MPC app may have the old library mapped
-B="$MPC_ADDIN_DIR/bridge.so"
-ssh $MPC_HOST "mkdir -p '$MPC_ADDIN_DIR' && cat > '$B.new' && mv -f '$B.new' '$B'" < dist/bridge.so
-D="$MPC_DEVICES_DIR/MpcSidekick"
-ssh $MPC_HOST "mkdir -p '$D'"
-for f in MpcSidekick.ini MpcSidekick.lua; do
-  ssh $MPC_HOST "cat > '$D/$f'" < "dist/script/$f"
-done
-echo "script installed in $D. Restart the MPC app to load the updated script."
-'''
-
-[tasks."deploy:addin"]
-description = "Install the panel add-in with the community addin installer (it takes effect when the MPC app restarts)"
-depends = ["build:addin"]
-run = '''
-set -eu
-P="$MPC_ADDIN_DIR/panel-pkg"
-ssh $MPC_HOST "rm -rf '$P' && mkdir -p '$P'"
-for f in addin/addin.manifest addin/mpc-plugin.json dist/panel.so; do
-  ssh $MPC_HOST "cat > '$P/$(basename $f)'" < "$f"
-done
-# The installer (addin-lib.sh, install.sh, uninstall.sh) is the same in every addin release: borrow it
-# from an addin that is already installed, so the shared LD_PRELOAD drop-in is edited the way they all do.
-ssh $MPC_HOST "set -e; src=\$(ls -d /data/mpc-addins/*/ 2>/dev/null | while read d; do [ -f \"\$d/addin-lib.sh\" ] && [ \"\$d\" != /data/mpc-addins/sidekick-panel/ ] && echo \$d; done | head -n 1)
-  [ -n \"\$src\" ] || { echo 'no installed addin to borrow the installer from (install Addin Restore or any addin first)' >&2; exit 1; }
-  for f in addin-lib.sh install.sh uninstall.sh; do cp \"\$src/\$f\" '$P/'; done
-  sh '$P/install.sh' -y -n"
+ZIP=$(ls dist/*-mpc-aarch64.zip)
+T=/data/sidekick-install
+ssh $MPC_HOST "rm -rf $T && mkdir -p $T"
+scp -q "$ZIP" "$MPC_HOST:$T/addin.zip"
+ssh $MPC_HOST "set -e; cd $T && unzip -q addin.zip && cd */ && sh install.sh -y && cd / && rm -rf $T"
 '''

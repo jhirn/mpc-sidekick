@@ -12,11 +12,13 @@
 // can't make it jump into the wrong code. What an update CAN change is the panel's note
 // map, so injecting is gated:
 //
-//   * the firmware build (/etc/version) must be one we tested, or the force flag file exists;
+//   * the firmware build (/etc/version) and the device (product code) must be ones we tested,
+//     or sidekick.conf says untested_firmware=1;
 //   * the panel input fd must have been found;
-//   * the disable flag file must not exist.
+//   * sidekick.conf must not say control=0.
 //
-// When the gate is closed the add-in only observes. Everything it learns goes to
+// When the gate is closed the add-in only observes. It also copies the signed controller
+// script from its folder into MPC's Devices folder when MPC starts (install_script). Everything it learns goes to
 // /dev/shm/mpc-sidekick/panel.json, which the relay reads; the controller script and its
 // Q-Link rendering don't depend on this library at all.
 //
@@ -105,17 +107,17 @@ struct epoll_event { // aarch64: not packed, data at offset 8
 #define STATUS_FILE DIR "/panel.json"
 #define STATE_FILE DIR "/state.json" // the controller script's; names an open popup
 #define TRACE_FILE DIR "/panel.trace"
-#define FLAG_DIR "/data/mpc-sidekick"
-#define FORCE_FLAG FLAG_DIR "/panel-force"   // inject even on an untested firmware
-#define OFF_FLAG FLAG_DIR "/panel-off"       // never inject
-#define TRACE_FLAG FLAG_DIR "/panel-trace"   // trace from startup
-#define MODE_FILE FLAG_DIR "/panel-mode"     // last Q-Link mode seen, kept across restarts
+#define MODE_FILE DIR "/panel-mode" // last Q-Link mode seen, kept across MPC app restarts
+#define CONF_NAME "sidekick.conf"     // next to this library: the addin's settings
+#define SCRIPT_NAME "MpcSidekick"     // the controller script, also next to this library
 #define TRACE_MAX (4 << 20)
 
-// Firmware builds (/etc/version) the panel note map was checked on.
+// Firmware builds (/etc/version) and devices (device tree inmusic,product-code) the panel
+// note map and the mode tiles were checked on. ACVG is the MPC Live III.
 static const char *const TESTED[] = {"20261106132031"};
+static const char *const TESTED_DEVICES[] = {"ACVG"};
 
-#define VERSION "0.3.5"
+#define VERSION "0.4.0"
 
 // ------------------------------------------------------------- real calls ---
 
@@ -155,6 +157,11 @@ static void resolve(void) {
 
 // ------------------------------------------------------------------ utils ---
 
+static usize slen(const char *s) {
+	usize n = 0;
+	while (s[n]) n++;
+	return n;
+}
 static int prefix(const char *s, const char *p) {
 	while (*p)
 		if (*s++ != *p++) return 0;
@@ -188,7 +195,10 @@ static int role_of(int fd) { return fd >= 0 && fd < MAXFD ? role[fd] : ROLE_NONE
 
 static struct {
 	long reads, writes, injected, delivered, polls_hooked;
-	int tested, forced, off, inject_ok;
+	int tested, inject_ok;
+	int control;           // settings: control=1 (default) lets the page switch banks and modes
+	int untested_firmware; // settings: untested_firmware=1 switches on untested builds/devices too
+	char device[16];
 	int bank; // 1-4 from the bank LEDs, 0 until one is seen
 	int mode; // 1-15 from touches while the Q-Link button is held, 0 if unknown
 	char fw[32];
@@ -671,12 +681,12 @@ static void write_status(void) {
 	if (st.bank) snprintf(bankstr, sizeof bankstr, "%d", st.bank);
 	if (st.mode) snprintf(modestr, sizeof modestr, "%d", st.mode);
 	int n = snprintf(b, sizeof b,
-	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"tested\":%s,\"forced\":%s,\"off\":%s,"
+	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"device\":\"%s\",\"tested\":%s,\"control\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
 	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"can_select_mode\":%s,\"t\":%ld}\n",
-	                 VERSION, st.fw, st.tested ? "true" : "false", st.forced ? "true" : "false",
-	                 st.off ? "true" : "false", panel_in >= 0 ? "true" : "false",
+	                 VERSION, st.fw, st.device, st.tested ? "true" : "false", st.control ? "true" : "false",
+	                 panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
 	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr,
 	                 can_select() ? "true" : "false", modestr, can_select_mode() ? "true" : "false", now_ms());
@@ -928,32 +938,153 @@ static void *control(void *arg) {
 	return 0;
 }
 
+// ---------------------------------------------------------------- settings ---
+
+static char addin_dir[256]; // this library's folder: /data/mpc-addins/sidekick
+
+// "key=value" from sidekick.conf, or def. Comments (#) and blanks are skipped.
+static int conf_int(const char *conf, const char *key, int def) {
+	for (const char *l = conf; *l;) {
+		while (*l == ' ' || *l == '\t') l++;
+		if (prefix(l, key) && l[slen(key)] == '=') {
+			const char *v = l + slen(key) + 1;
+			if (*v >= '0' && *v <= '9') {
+				int n = 0;
+				while (*v >= '0' && *v <= '9') n = n * 10 + (*v++ - '0');
+				return n;
+			}
+		}
+		while (*l && *l != '\n') l++;
+		if (*l) l++;
+	}
+	return def;
+}
+
+static void first_line(const char *path, char *out, int cap) {
+	char b[64];
+	out[0] = 0;
+	if (read_file(path, b, sizeof b) <= 0) return;
+	int i = 0;
+	while (b[i] && b[i] != '\n' && i < cap - 1) out[i] = b[i], i++;
+	out[i] = 0;
+}
+
 static int started;
 
 static void start(void) {
 	if (__atomic_exchange_n(&started, 1, __ATOMIC_ACQ_REL)) return;
 	char b[64];
-	if (read_file("/etc/version", b, sizeof b) > 0) {
-		int i = 0;
-		while (b[i] && b[i] != '\n' && i < (int)sizeof st.fw - 1) st.fw[i] = b[i], i++;
-		st.fw[i] = 0;
-	}
-	for (usize i = 0; i < sizeof TESTED / sizeof *TESTED; i++)
-		if (same(st.fw, TESTED[i])) st.tested = 1;
-	st.forced = access(FORCE_FLAG, 0) == 0;
+	first_line("/etc/version", st.fw, sizeof st.fw);
+	first_line("/proc/device-tree/inmusic,product-code", st.device, sizeof st.device);
+	int fw_ok = 0, dev_ok = 0;
+	for (usize i = 0; i < sizeof TESTED / sizeof *TESTED; i++) fw_ok |= same(st.fw, TESTED[i]);
+	for (usize i = 0; i < sizeof TESTED_DEVICES / sizeof *TESTED_DEVICES; i++) dev_ok |= same(st.device, TESTED_DEVICES[i]);
+	st.tested = fw_ok && dev_ok;
+	static char conf[2048];
+	char path[300];
+	snprintf(path, sizeof path, "%s/" CONF_NAME, addin_dir);
+	if (read_file(path, conf, sizeof conf) < 0) conf[0] = 0;
+	st.control = conf_int(conf, "control", 1);
+	st.untested_firmware = conf_int(conf, "untested_firmware", 0);
 	if (read_file(MODE_FILE, b, sizeof b) > 0 && b[0] >= '1' && b[0] <= '9') {
 		int v = b[0] - '0';
 		if (b[1] >= '0' && b[1] <= '9') v = v * 10 + b[1] - '0';
 		if (v <= NMODES) st.mode = v;
 	}
-	st.off = access(OFF_FLAG, 0) == 0;
 	wake_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
-	st.inject_ok = !st.off && (st.tested || st.forced) && wake_fd >= 0;
-	trace_set(access(TRACE_FLAG, 0) == 0);
-	char m[160];
-	snprintf(m, sizeof m, "v%s firmware %s %s; inject %s%s", VERSION, st.fw, st.tested ? "(tested)" : "(untested)",
-	         st.inject_ok ? "on" : "off", trace_on ? "; tracing" : "");
+	st.inject_ok = st.control && (st.tested || st.untested_firmware) && wake_fd >= 0;
+	trace_set(conf_int(conf, "trace", 0) == 1);
+	char m[200];
+	snprintf(m, sizeof m, "v%s firmware %s, device %s %s; control %s%s", VERSION, st.fw, st.device,
+	         st.tested ? "(tested)" : "(untested)", st.inject_ok ? "on" : "off", trace_on ? "; tracing" : "");
 	say(m);
 	unsigned long th;
 	if (pthread_create(&th, 0, control, 0) == 0) pthread_detach(th);
+}
+
+// ------------------------------------------------- installing the controller script ---
+
+typedef struct {
+	const char *fname;
+	void *fbase;
+	const char *sname;
+	void *saddr;
+} dl_info;
+extern int dladdr(const void *, dl_info *);
+extern ssize readlink(const char *, char *, usize);
+
+// MPC looks for controller scripts in "<user root>/MPC Documents/Devices"; the user root is the
+// first of these the device has (mpc-controllers FINDINGS 1; /nvme on the Live III).
+static const char *const USER_ROOTS[] = {"/nvme", "/storage", "/data/UserData", "/sdcard"};
+
+static int same_file(const char *a, const char *b) {
+	static char x[65536], y[65536];
+	int n = read_file(a, x, sizeof x), m = read_file(b, y, sizeof y);
+	if (n < 0 || n != m) return 0;
+	for (int i = 0; i < n; i++)
+		if (x[i] != y[i]) return 0;
+	return 1;
+}
+
+static int copy_file(const char *from, const char *to) {
+	static char buf[65536];
+	int n = read_file(from, buf, sizeof buf);
+	if (n < 0) return 0;
+	char tmp[400];
+	snprintf(tmp, sizeof tmp, "%s.new", to);
+	int fd = r_open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	if (fd < 0) return 0;
+	int ok = r_write(fd, buf, (usize)n) == n;
+	r_close(fd);
+	return ok && rename(tmp, to) == 0;
+}
+
+// The addin folder holds the signed script; MPC only loads it from its Devices folder, which is
+// on exFAT (no symlinks). So it is copied there, before MPC scans for scripts. After an
+// uninstall the copy stays but does nothing: the bridge it loads is gone with the addin.
+static void install_script(void) {
+	const char *root = 0;
+	char docs[200];
+	for (usize i = 0; i < sizeof USER_ROOTS / sizeof *USER_ROOTS && !root; i++) {
+		snprintf(docs, sizeof docs, "%s/MPC Documents", USER_ROOTS[i]);
+		if (access(docs, 0) == 0) root = USER_ROOTS[i];
+	}
+	if (!root) return say("no MPC Documents folder found; the controller script isn't installed");
+	char dev[300], from[400], to[400];
+	snprintf(dev, sizeof dev, "%s/Devices", docs);
+	mkdir(dev, 0755);
+	snprintf(dev, sizeof dev, "%s/Devices/" SCRIPT_NAME, docs);
+	mkdir(dev, 0755);
+	int changed = 0;
+	const char *ext[] = {".lua", ".ini"}; // the .lua first: a new .ini signs the new .lua
+	for (int i = 0; i < 2; i++) {
+		snprintf(from, sizeof from, "%s/" SCRIPT_NAME "%s", addin_dir, ext[i]);
+		snprintf(to, sizeof to, "%s/" SCRIPT_NAME "%s", dev, ext[i]);
+		if (access(from, 0) != 0 || same_file(from, to)) continue;
+		if (!copy_file(from, to)) return say("couldn't copy the controller script to the Devices folder");
+		changed = 1;
+	}
+	if (changed) {
+		char m[360];
+		snprintf(m, sizeof m, "controller script installed in %s", dev);
+		say(m);
+	}
+}
+
+__attribute__((constructor)) static void on_load(void) {
+	resolve();
+	char exe[256];
+	ssize n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+	if (n <= 0) return;
+	exe[n] = 0;
+	if (n < 4 || !same(exe + n - 4, "/MPC")) return; // a helper MPC started (a shell), not the app
+	dl_info info;
+	if (!dladdr((void *)on_load, &info) || !info.fname) return;
+	int i = 0, last = -1;
+	for (; info.fname[i] && i < (int)sizeof addin_dir - 1; i++) {
+		addin_dir[i] = info.fname[i];
+		if (info.fname[i] == '/') last = i;
+	}
+	addin_dir[last > 0 ? last : 0] = 0;
+	install_script();
 }

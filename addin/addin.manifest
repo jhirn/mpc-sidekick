@@ -1,7 +1,9 @@
-ADDIN_ID=sidekick-panel
-ADDIN_NAME="Sidekick Panel"
+ADDIN_ID=sidekick
+ADDIN_NAME="MPC Sidekick"
 ADDIN_SO=panel.so
-ADDIN_CONF=""
-ADDIN_FILES=""
-ADDIN_DONE="Sidekick's Q-Link bank/mode control. Status: /dev/shm/mpc-sidekick/panel.json; log: journalctl -u acvs | grep MpcSidekick-panel"
-ADDIN_VERSION=0.3.5
+ADDIN_CONF=sidekick.conf
+ADDIN_FILES="sidekick relay.sh bridge.so MpcSidekick.lua MpcSidekick.ini"
+ADDIN_DONE="Open http://<device>:6740 (bind=0.0.0.0 in sidekick.conf) or tunnel to 127.0.0.1:6740. Restart the MPC app once more if the page says the script hasn't loaded."
+ADDIN_NETWORK=1
+ADDIN_WEB_PORT=6740
+ADDIN_WEB_PORT_SETTING=port
