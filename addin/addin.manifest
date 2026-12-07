@@ -4,4 +4,4 @@ ADDIN_SO=panel.so
 ADDIN_CONF=""
 ADDIN_FILES=""
 ADDIN_DONE="Sidekick's Q-Link bank/mode control. Status: /dev/shm/mpc-sidekick/panel.json; log: journalctl -u acvs | grep MpcSidekick-panel"
-ADDIN_VERSION=0.2.0
+ADDIN_VERSION=0.3.0

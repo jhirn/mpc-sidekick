@@ -27,9 +27,17 @@
 // Bank selection also needs a runtime check: it stays off until a bank LED write has been
 // seen, so a firmware that moved the LEDs (and likely the button) never gets injected into.
 //
+// Q-Link modes are picked on the touchscreen while the Q-Link button is held: a grid of
+// tiles, 8 on the top row and 7 below (MODES[]). The add-in sees touches by wrapping read()
+// on the touchscreen's evdev fd (found by its ABS_MT axes), so a touch while the button is
+// held tells it the mode. To pick one it injects a held button, a tap on the tile and the
+// release. The app reads touches through libinput's own epoll set, so the add-in adds a
+// second eventfd to that set under the touchscreen's registration (epoll_ctl wrapper):
+// when it fires, libinput reads the touch fd and gets the queued events from read().
+//
 // Commands: /dev/shm/mpc-sidekick/panel-cmd, "<seq> <command>" per line, newest last,
 // replaced by rename. Lines with a seq at or below the last one run are skipped.
-//   qlink next | qlink prev | qlink bank <1-4>
+//   qlink next | qlink prev | qlink bank <1-4> | qlink mode <1-15>
 //   raw <hex bytes>    inject into the panel input (development)
 //   trace 1|0          log panel traffic to /dev/shm/mpc-sidekick/panel.trace
 //
@@ -81,6 +89,15 @@ extern int clock_gettime(int, struct timespec *);
 extern int snprintf(char *, usize, const char *, ...);
 extern int pthread_create(void *, const void *, void *(*)(void *), void *);
 extern int pthread_detach(unsigned long);
+extern int ioctl(int, unsigned long, ...);
+
+struct epoll_event { // aarch64: not packed, data at offset 8
+	unsigned events;
+	unsigned long data;
+};
+#define EPOLLIN 0x1
+#define EPOLL_CTL_ADD 1
+#define EPOLL_CTL_DEL 2
 
 #define DIR "/dev/shm/mpc-sidekick"
 #define CMD_FILE DIR "/panel-cmd"
@@ -90,12 +107,13 @@ extern int pthread_detach(unsigned long);
 #define FORCE_FLAG FLAG_DIR "/panel-force"   // inject even on an untested firmware
 #define OFF_FLAG FLAG_DIR "/panel-off"       // never inject
 #define TRACE_FLAG FLAG_DIR "/panel-trace"   // trace from startup
+#define MODE_FILE FLAG_DIR "/panel-mode"     // last Q-Link mode seen, kept across restarts
 #define TRACE_MAX (4 << 20)
 
 // Firmware builds (/etc/version) the panel note map was checked on.
 static const char *const TESTED[] = {"20261106132031"};
 
-#define VERSION "0.2.0"
+#define VERSION "0.3.0"
 
 // ------------------------------------------------------------- real calls ---
 
@@ -106,6 +124,7 @@ typedef ssize (*rw_fn)(int, void *, usize);
 typedef ssize (*w_fn)(int, const void *, usize);
 typedef int (*ppoll_fn)(struct pollfd *, nfds_t, const struct timespec *, const void *);
 typedef int (*poll_fn)(struct pollfd *, nfds_t, int);
+typedef int (*epctl_fn)(int, int, int, struct epoll_event *);
 
 static open_fn r_open, r_open64;
 static openat_fn r_openat, r_openat64;
@@ -114,6 +133,7 @@ static rw_fn r_read;
 static w_fn r_write;
 static ppoll_fn r_ppoll;
 static poll_fn r_poll;
+static epctl_fn r_epoll_ctl;
 
 static void resolve(void) {
 	if (__atomic_load_n(&r_read, __ATOMIC_ACQUIRE)) return;
@@ -125,6 +145,7 @@ static void resolve(void) {
 	r_write = (w_fn)dlsym(RTLD_NEXT, "write");
 	r_ppoll = (ppoll_fn)dlsym(RTLD_NEXT, "ppoll");
 	r_poll = (poll_fn)dlsym(RTLD_NEXT, "poll");
+	r_epoll_ctl = (epctl_fn)dlsym(RTLD_NEXT, "epoll_ctl");
 	if (!r_open64) r_open64 = r_open;
 	if (!r_openat64) r_openat64 = r_openat;
 	__atomic_store_n(&r_read, (rw_fn)dlsym(RTLD_NEXT, "read"), __ATOMIC_RELEASE);
@@ -155,7 +176,7 @@ static void say(const char *msg) { // to the acvs journal
 // --------------------------------------------------------------- fd roles ---
 
 #define MAXFD 4096
-enum { ROLE_NONE, ROLE_IN, ROLE_OUT, ROLE_INOUT };
+enum { ROLE_NONE, ROLE_IN, ROLE_OUT, ROLE_INOUT, ROLE_TOUCH };
 static u8 role[MAXFD];
 static int panel_in = -1; // the fd the app reads the panel from
 
@@ -167,6 +188,7 @@ static struct {
 	long reads, writes, injected, delivered, polls_hooked;
 	int tested, forced, off, inject_ok;
 	int bank; // 1-4 from the bank LEDs, 0 until one is seen
+	int mode; // 1-15 from touches while the Q-Link button is held, 0 if unknown
 	char fw[32];
 } st;
 
@@ -179,6 +201,21 @@ static void trace(char dir, int fd, const u8 *b, ssize n) {
 	char line[1024];
 	int o = snprintf(line, sizeof line, "%ld %c%d", now_ms(), dir, fd);
 	for (ssize i = 0; i < n && o < (int)sizeof line - 4; i++) o += snprintf(line + o, sizeof line - o, " %02x", b[i]);
+	line[o++] = '\n';
+	trace_size += o;
+	r_write(trace_fd, line, (usize)o);
+}
+
+// struct input_event on aarch64: 16-byte timeval, u16 type, u16 code, s32 value.
+static void trace_input(int fd, const u8 *b, ssize n) {
+	if (!trace_on || trace_fd < 0 || trace_size > TRACE_MAX) return;
+	char line[1024];
+	int o = snprintf(line, sizeof line, "%ld T%d", now_ms(), fd);
+	for (ssize i = 0; i + 24 <= n && o < (int)sizeof line - 24; i += 24) {
+		unsigned short type = b[i + 16] | b[i + 17] << 8, code = b[i + 18] | b[i + 19] << 8;
+		int value = (int)(b[i + 20] | b[i + 21] << 8 | b[i + 22] << 16 | (unsigned)b[i + 23] << 24);
+		if (type) o += snprintf(line + o, sizeof line - o, " %x:%x:%d", type, code, value);
+	}
 	line[o++] = '\n';
 	trace_size += o;
 	r_write(trace_fd, line, (usize)o);
@@ -224,6 +261,63 @@ static void watch_leds(const u8 *b, ssize n) {
 		if (status == 0xb0 && b[i] >= CC_BANK1 && b[i] < CC_BANK1 + 4 && b[i + 1])
 			__atomic_store_n(&st.bank, b[i] - CC_BANK1 + 1, __ATOMIC_RELEASE);
 		i += len;
+	}
+}
+
+// ------------------------------------------------------------- mode tiles ---
+
+// Tile centers in raw touchscreen units (Live III): columns every 207 from x=303,
+// rows at y=1782 (tiles 1-8) and y=1332 (tiles 9-15).
+#define TILE_X0 303
+#define TILE_DX 207
+static const int TILE_ROW_Y[2] = {1782, 1332};
+#define NMODES 15
+static void tile_center(int mode, int *x, int *y) {
+	int i = mode - 1, row = i / 8, col = i % 8;
+	*x = TILE_X0 + col * TILE_DX;
+	*y = TILE_ROW_Y[row];
+}
+static int tile_at(int x, int y) {
+	int row = y > (TILE_ROW_Y[0] + TILE_ROW_Y[1]) / 2 ? 0 : 1;
+	int dy = y - TILE_ROW_Y[row];
+	if (dy < -230 || dy > 230) return 0;
+	int col = (x - TILE_X0 + TILE_DX / 2) / TILE_DX;
+	if (x < TILE_X0 - TILE_DX / 2 || col > 7 || (row == 1 && col > 6)) return 0;
+	return row * 8 + col + 1;
+}
+
+static int qlink_held, tapped_in_hold;
+
+// Q-Link button state from what the app reads from the panel (real and injected).
+static void watch_panel_in(const u8 *b, ssize n) {
+	for (ssize i = 0; i + 2 < n; i++) {
+		if ((b[i] & 0xf0) != 0x80 && (b[i] & 0xf0) != 0x90) continue;
+		if (b[i + 1] != 0x00) continue; // NOTE_QLINK
+		int on = (b[i] & 0xf0) == 0x90 && b[i + 2];
+		if (on && !qlink_held) tapped_in_hold = 0;
+		qlink_held = on;
+		i += 2;
+	}
+}
+
+// Touches the app reads (real and injected): the first touch while the button is held
+// picks the mode.
+static int touch_x, touch_y, touch_down;
+static void watch_touch(const u8 *b, ssize n) {
+	for (ssize i = 0; i + 24 <= n; i += 24) {
+		unsigned short type = b[i + 16] | b[i + 17] << 8, code = b[i + 18] | b[i + 19] << 8;
+		int v = (int)(b[i + 20] | b[i + 21] << 8 | b[i + 22] << 16 | (unsigned)b[i + 23] << 24);
+		if (type == 3 && (code == 0x35 || code == 0)) touch_x = v;
+		else if (type == 3 && (code == 0x36 || code == 1)) touch_y = v;
+		else if (type == 1 && code == 0x14a) touch_down = v;
+		else if (type == 0 && touch_down == 1) {
+			touch_down = 2; // handled
+			if (qlink_held && !tapped_in_hold) {
+				tapped_in_hold = 1;
+				int m = tile_at(touch_x, touch_y);
+				if (m) __atomic_store_n(&st.mode, m, __ATOMIC_RELEASE);
+			}
+		}
 	}
 }
 
@@ -276,11 +370,112 @@ static ssize q_read(u8 *buf, usize cap) {
 	return (ssize)n;
 }
 
+// The touch queue: whole input_events, read by libinput from the touch fd.
+static u8 tq[24 * 32];
+static unsigned tqh, tqt;
+static int touch_fd = -1, touch_wake = -1, touch_ep = -1;
+static unsigned long touch_data;
+static int tq_has(void) { return __atomic_load_n(&tqh, __ATOMIC_ACQUIRE) != __atomic_load_n(&tqt, __ATOMIC_ACQUIRE); }
+
+static void put_event(u8 *e, unsigned short type, unsigned short code, int value) {
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	long sec = t.sec, usec = t.nsec / 1000;
+	for (int i = 0; i < 8; i++) e[i] = (u8)(sec >> (8 * i)), e[8 + i] = (u8)(usec >> (8 * i));
+	e[16] = (u8)type, e[17] = (u8)(type >> 8), e[18] = (u8)code, e[19] = (u8)(code >> 8);
+	for (int i = 0; i < 4; i++) e[20 + i] = (u8)((unsigned)value >> (8 * i));
+}
+
+static int inject_touch(const int (*ev)[3], int count) {
+	if (!st.inject_ok || touch_ep < 0 || touch_wake < 0) return 0;
+	lock();
+	unsigned used = (tqt - tqh) % sizeof tq;
+	if (used + count * 24 >= sizeof tq) {
+		unlock();
+		return 0;
+	}
+	for (int k = 0; k < count; k++) {
+		u8 e[24];
+		put_event(e, (unsigned short)ev[k][0], (unsigned short)ev[k][1], ev[k][2]);
+		for (int i = 0; i < 24; i++) tq[(tqt + k * 24 + i) % sizeof tq] = e[i];
+	}
+	__atomic_store_n(&tqt, (tqt + count * 24) % sizeof tq, __ATOMIC_RELEASE);
+	unsigned long one = 1;
+	r_write(touch_wake, &one, 8);
+	unlock();
+	return 1;
+}
+
+static ssize tq_read(u8 *buf, usize cap) {
+	lock();
+	usize n = 0;
+	while (tqh != tqt && n + 24 <= cap) {
+		for (int i = 0; i < 24; i++) buf[n + i] = tq[(tqh + i) % sizeof tq];
+		tqh = (tqh + 24) % sizeof tq;
+		n += 24;
+	}
+	if (tqh == tqt) {
+		unsigned long v;
+		r_read(touch_wake, &v, 8);
+	}
+	unlock();
+	return (ssize)n;
+}
+
+// Tap the touchscreen at (x, y), as the panel's ILI210x reports it.
+static int tap_seq;
+static int tap(int x, int y, int down) {
+	if (down) {
+		int ev[][3] = {{3, 0x39, 5000 + (tap_seq++ & 0xfff)}, {3, 0x35, x}, {3, 0x36, y}, {1, 0x14a, 1},
+		               {3, 0, x},   {3, 1, y},  {0, 0, 0}};
+		return inject_touch(ev, 7);
+	}
+	int ev[][3] = {{3, 0x39, -1}, {1, 0x14a, 0}, {0, 0, 0}};
+	return inject_touch(ev, 3);
+}
+
 // ------------------------------------------------------------ the wrappers ---
 
 static void start(void);
 
+// EVIOCGBIT(EV_ABS, 8): which absolute axes the device has.
+#define EVIOCGBIT_ABS8 ((2ul << 30) | (8ul << 16) | ('E' << 8) | (0x20 + 3))
+
+static void untouch(void) { // the touchscreen went away: take our eventfd out of libinput's set
+	if (touch_ep >= 0 && touch_wake >= 0) r_epoll_ctl(touch_ep, EPOLL_CTL_DEL, touch_wake, 0);
+	touch_ep = -1;
+	touch_fd = -1;
+}
+
+int epoll_ctl(int ep, int op, int fd, struct epoll_event *ev) {
+	resolve();
+	int r = r_epoll_ctl(ep, op, fd, ev);
+	if (r || fd < 0 || fd != touch_fd) return r;
+	if (op == EPOLL_CTL_DEL) {
+		int keep = touch_fd;
+		untouch();
+		touch_fd = keep;
+	} else if (op == EPOLL_CTL_ADD && ev && touch_wake >= 0) {
+		struct epoll_event ours = {EPOLLIN, ev->data};
+		if (r_epoll_ctl(ep, EPOLL_CTL_ADD, touch_wake, &ours) == 0) {
+			touch_ep = ep;
+			touch_data = ev->data;
+			say("touchscreen registered");
+		}
+	}
+	return r;
+}
+
 static void note_open(int fd, const char *path, int flags) {
+	if (fd >= 0 && fd < MAXFD && path && prefix(path, "/dev/input/event")) {
+		role[fd] = ROLE_TOUCH; // traced; the touchscreen is the one with multitouch X
+		unsigned long abs = 0;
+		if (ioctl(fd, EVIOCGBIT_ABS8, &abs) >= 0 && (abs >> 0x35 & 1)) {
+			if (touch_wake < 0) touch_wake = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+			touch_fd = fd;
+		}
+		return;
+	}
 	if (fd < 0 || fd >= MAXFD || !path || !prefix(path, "/dev/snd/midiC")) return;
 	int acc = flags & 3;
 	role[fd] = acc == O_WRONLY ? ROLE_OUT : acc == O_RDWR ? ROLE_INOUT : ROLE_IN;
@@ -343,17 +538,32 @@ int close(int fd) {
 	if (fd >= 0 && fd < MAXFD && role[fd]) {
 		role[fd] = ROLE_NONE;
 		if (fd == panel_in) panel_in = -1;
+		if (fd == touch_fd) untouch();
 	}
 	return r_close(fd);
 }
 
 ssize read(int fd, void *buf, usize n) {
 	resolve();
-	if (fd != panel_in || fd < 0) return r_read(fd, buf, n);
-	if (q_has()) return q_read(buf, n);
+	if (fd < 0 || (fd != panel_in && fd != touch_fd)) {
+		ssize r = r_read(fd, buf, n);
+		if (r > 0 && role_of(fd) == ROLE_TOUCH) trace_input(fd, buf, r);
+		return r;
+	}
+	if (fd == touch_fd) {
+		ssize r = tq_has() ? tq_read(buf, n) : r_read(fd, buf, n);
+		if (r > 0) watch_touch(buf, r), trace_input(fd, buf, r);
+		return r;
+	}
+	if (q_has()) {
+		ssize r = q_read(buf, n);
+		watch_panel_in(buf, r);
+		return r;
+	}
 	ssize r = r_read(fd, buf, n);
 	if (r > 0) {
 		st.reads++;
+		watch_panel_in(buf, r);
 		trace('<', fd, buf, r);
 	}
 	return r;
@@ -362,7 +572,7 @@ ssize read(int fd, void *buf, usize n) {
 ssize write(int fd, const void *buf, usize n) {
 	resolve();
 	ssize r = r_write(fd, buf, n);
-	if (r > 0 && role_of(fd) != ROLE_NONE && role_of(fd) != ROLE_IN) {
+	if (r > 0 && (role_of(fd) == ROLE_OUT || role_of(fd) == ROLE_INOUT)) {
 		st.writes++;
 		watch_leds(buf, r);
 		trace('>', fd, buf, r);
@@ -450,20 +660,22 @@ static int read_file(const char *path, char *buf, int cap) {
 }
 
 static int can_select(void) { return st.inject_ok && panel_in >= 0 && st.bank; }
+static int can_select_mode(void) { return can_select() && touch_ep >= 0; }
 
 static void write_status(void) {
-	char b[640], bankstr[8] = "null";
+	char b[700], bankstr[8] = "null", modestr[8] = "null";
 	if (st.bank) snprintf(bankstr, sizeof bankstr, "%d", st.bank);
+	if (st.mode) snprintf(modestr, sizeof modestr, "%d", st.mode);
 	int n = snprintf(b, sizeof b,
 	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"tested\":%s,\"forced\":%s,\"off\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
-	                 "\"bank\":%s,\"can_select_bank\":%s,\"can_select_mode\":false,\"t\":%ld}\n",
+	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"can_select_mode\":%s,\"t\":%ld}\n",
 	                 VERSION, st.fw, st.tested ? "true" : "false", st.forced ? "true" : "false",
 	                 st.off ? "true" : "false", panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
 	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr,
-	                 can_select() ? "true" : "false", now_ms());
+	                 can_select() ? "true" : "false", modestr, can_select_mode() ? "true" : "false", now_ms());
 	int fd = r_open(STATUS_FILE ".tmp", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (fd < 0) return;
 	r_write(fd, b, (usize)n);
@@ -493,8 +705,41 @@ static int press(u8 note, int shifted) {
 	return ok && st.bank != before;
 }
 
+// Hold the Q-Link button, tap the mode's tile once the overlay is up, release.
+static void select_mode(int mode) {
+	char m[96];
+	if (!can_select_mode()) {
+		say("qlink mode: mode selection is off (gate closed, or no touchscreen registered)");
+		return;
+	}
+	if (qlink_held) {
+		say("qlink mode: the Q-Link button is held on the MPC; not touching it");
+		return;
+	}
+	int x, y;
+	tile_center(mode, &x, &y);
+	u8 on[] = {0x90, NOTE_QLINK, 0x7f}, off[] = {0x80, NOTE_QLINK, 0x00};
+	if (!inject(on, 3)) return;
+	sleep_ms(700); // the overlay is up well within this
+	int ok = tap(x, y, 1);
+	sleep_ms(80);
+	ok = tap(x, y, 0) && ok;
+	sleep_ms(250);
+	inject(off, 3);
+	for (int t = 0; t < 30 && st.mode != mode; t++) sleep_ms(10);
+	snprintf(m, sizeof m, "qlink mode %d: %s", mode, ok && st.mode == mode ? "done" : "not confirmed");
+	say(m);
+}
+
 static void qlink(const char *arg) {
 	char m[96];
+	if (prefix(arg, "mode ")) {
+		int v = 0;
+		for (const char *p = arg + 5; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
+		if (v >= 1 && v <= NMODES) select_mode(v);
+		else say("qlink mode: expects 1-15");
+		return;
+	}
 	if (!can_select()) {
 		say("qlink: bank selection is off (gate closed, or no bank LED seen yet)");
 		return;
@@ -573,7 +818,7 @@ static void *control(void *arg) {
 	if (in >= 0) inotify_add_watch(in, DIR, IN_CLOSE_WRITE | IN_MOVED_TO);
 	read_cmds(1); // skip anything queued before this start
 	long next_status = 0;
-	int shown_bank = -1;
+	int shown_bank = -1, saved_mode = st.mode;
 	for (;;) {
 		struct pollfd p = {in, POLLIN, 0};
 		r_poll(&p, in >= 0 ? 1 : 0, 40);
@@ -584,6 +829,14 @@ static void *control(void *arg) {
 			read_cmds(0);
 		}
 		if (in < 0) read_cmds(0);
+		if (st.mode != saved_mode) {
+			saved_mode = st.mode;
+			char b[8];
+			int n = snprintf(b, sizeof b, "%d\n", saved_mode);
+			int fd = r_open(MODE_FILE, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+			if (fd >= 0) r_write(fd, b, (usize)n), r_close(fd);
+			next_status = 0;
+		}
 		if (now_ms() >= next_status || st.bank != shown_bank) {
 			shown_bank = st.bank;
 			write_status();
@@ -606,6 +859,11 @@ static void start(void) {
 	for (usize i = 0; i < sizeof TESTED / sizeof *TESTED; i++)
 		if (same(st.fw, TESTED[i])) st.tested = 1;
 	st.forced = access(FORCE_FLAG, 0) == 0;
+	if (read_file(MODE_FILE, b, sizeof b) > 0 && b[0] >= '1' && b[0] <= '9') {
+		int v = b[0] - '0';
+		if (b[1] >= '0' && b[1] <= '9') v = v * 10 + b[1] - '0';
+		if (v <= NMODES) st.mode = v;
+	}
 	st.off = access(OFF_FLAG, 0) == 0;
 	wake_fd = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
 	st.inject_ok = !st.off && (st.tested || st.forced) && wake_fd >= 0;
