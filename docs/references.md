@@ -59,3 +59,25 @@ remaining script-side routes are speculative:
   on-screen Q-Link controls — coordinate-dependent and layout-fragile, unverified.
 - **Detect**: read the bank variable from MPC's C++ memory via the native bridge
   (`process_vm_readv`) — needs reverse-engineering its address per firmware build.
+
+## Hybrid LD_PRELOAD add-in route (device findings, 2026-12-07)
+
+Idea: keep the controller script for efficient Q-Link data, add an LD_PRELOAD add-in for
+the hardware-level bank control the Lua sandbox can't reach.
+
+- **Front-panel buttons/knobs are NOT evdev.** `/proc/bus/input/devices` shows only the
+  power key, `gpio-keys`, and the `ILI210x` touchscreen (`event2`). So the clean
+  evdev-injection trick (how `mpc-addin-remote` injects touch) does not apply to the
+  Q-Link button.
+- **The panel is internal MIDI** on card0 `Private` (`amidi` port `hw:0,1`): buttons send
+  notes in, MPC sends LED/OLED updates out on the same port (MPC owns the tx substream).
+- **Twister's approach is inline function hooks at hard-coded binary offsets** (e.g.
+  `image + 0x7b74b70`), which break on every firmware build — high effort, brittle.
+- **Open question that decides the clean route:** does MPC read the panel via ALSA *seq*
+  (client 16:1, injectable by an external seq client) or via *rawmidi* `hw:0,1` directly
+  (a userspace process cannot feed a rawmidi input)? If seq, the add-in can inject the
+  Q-Link button note to switch banks and sniff the LED stream to detect the active bank —
+  all offset-free. If rawmidi-direct, injection/sniffing must happen inside MPC (hooking),
+  back to the brittle route.
+- **Next experiment:** sniff `hw:0,1` input while pressing the Q-Link button and cycling
+  banks to capture the button note (and whether injected notes switch the bank).
