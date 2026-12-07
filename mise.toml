@@ -8,6 +8,8 @@ go = "1.24"
 python = "3.12"
 lua = "5.4"
 stylua = "2"
+node = "24"
+pnpm = "10"
 
 [env]
 MPC_HOST = "root@mpc-live-iii"
@@ -212,11 +214,11 @@ description = "Panel add-in status, and its last log lines"
 run = "ssh $MPC_HOST \"cat /dev/shm/mpc-sidekick/panel.json; journalctl -u acvs -o cat --no-pager | grep MpcSidekick-panel | tail -n 8\""
 
 [tasks."mpc:panel-cmd"]
-description = "Send the panel add-in a command, e.g. 'trace 1' or 'raw 90 3c 7f'"
+description = "Send the panel add-in a command, e.g. 'qlink mode 15', 'trace 1', 'hold 300' or 'raw 90 00 7f'"
 usage = 'arg "<cmd>..." var=#true'
 run = '''
 CMD=$(printf '%s' "${usage_cmd}" | tr -d "'\"")  # mise quotes the joined words
-ssh $MPC_HOST "f=/dev/shm/mpc-sidekick/panel-cmd; echo \"$(python -c 'import time;print(int(time.time()*1000))') $CMD\" > \$f.tmp && mv \$f.tmp \$f"
+ssh $MPC_HOST "f=/dev/shm/mpc-sidekick/panel-dev-cmd; echo \"$(python -c 'import time;print(int(time.time()*1000))') $CMD\" > \$f.tmp && mv \$f.tmp \$f"
 '''
 
 # ----------------------------------------------------------------- deploy ---

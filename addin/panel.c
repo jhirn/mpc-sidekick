@@ -35,8 +35,8 @@
 // second eventfd to that set under the touchscreen's registration (epoll_ctl wrapper):
 // when it fires, libinput reads the touch fd and gets the queued events from read().
 //
-// Commands: /dev/shm/mpc-sidekick/panel-cmd, "<seq> <command>" per line, newest last,
-// replaced by rename. Lines with a seq at or below the last one run are skipped.
+// Commands: /dev/shm/mpc-sidekick/panel-cmd (from the relay) and panel-dev-cmd (from
+// mise run mpc:panel-cmd), "<seq> <command>" per line, newest last, replaced by rename. Lines with a seq at or below the last one run are skipped.
 //   qlink next | qlink prev | qlink bank <1-4> | qlink mode <1-15>
 //   raw <hex bytes>    inject into the panel input (development)
 //   trace 1|0          log panel traffic to /dev/shm/mpc-sidekick/panel.trace
@@ -101,6 +101,7 @@ struct epoll_event { // aarch64: not packed, data at offset 8
 
 #define DIR "/dev/shm/mpc-sidekick"
 #define CMD_FILE DIR "/panel-cmd"
+#define DEV_CMD_FILE DIR "/panel-dev-cmd" // mise run mpc:panel-cmd; its own seqs
 #define STATUS_FILE DIR "/panel.json"
 #define TRACE_FILE DIR "/panel.trace"
 #define FLAG_DIR "/data/mpc-sidekick"
@@ -706,6 +707,9 @@ static int press(u8 note, int shifted) {
 }
 
 // Hold the Q-Link button, tap the mode's tile once the overlay is up, release.
+// Shorter than ~200 ms and the app also takes the press as a tap, nudging the bank
+// (measured on the Live III); 250 ms and up are clean.
+static int hold_ms = 300; // "hold <ms>" changes it (development)
 static void select_mode(int mode) {
 	char m[96];
 	if (!can_select_mode()) {
@@ -720,11 +724,11 @@ static void select_mode(int mode) {
 	tile_center(mode, &x, &y);
 	u8 on[] = {0x90, NOTE_QLINK, 0x7f}, off[] = {0x80, NOTE_QLINK, 0x00};
 	if (!inject(on, 3)) return;
-	sleep_ms(700); // the overlay is up well within this
+	sleep_ms(hold_ms); // until the overlay is up
 	int ok = tap(x, y, 1);
 	sleep_ms(80);
 	ok = tap(x, y, 0) && ok;
-	sleep_ms(250);
+	sleep_ms(100);
 	inject(off, 3);
 	for (int t = 0; t < 30 && st.mode != mode; t++) sleep_ms(10);
 	snprintf(m, sizeof m, "qlink mode %d: %s", mode, ok && st.mode == mode ? "done" : "not confirmed");
@@ -784,16 +788,21 @@ static void run(const char *c) {
 		}
 		snprintf(m, sizeof m, "inject %d bytes: %s", n, inject(b, n) ? "queued" : "refused (gate closed or full)");
 		say(m);
+	} else if (prefix(c, "hold ")) {
+		int v = 0;
+		for (const char *p = c + 5; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
+		if (v >= 50 && v <= 3000) hold_ms = v;
 	} else if (prefix(c, "trace ")) {
 		trace_set(c[6] == '1');
 	}
 }
 
-static long last_seq = -1;
+// Each command file has one writer and its own seq numbers.
+static long last_seq[2] = {-1, -1};
 
-static void read_cmds(int skip) {
+static void read_cmd_file(int which, int skip) {
 	static char buf[4096];
-	if (read_file(CMD_FILE, buf, sizeof buf) < 0) return;
+	if (read_file(which ? DEV_CMD_FILE : CMD_FILE, buf, sizeof buf) < 0) return;
 	for (char *line = buf; *line;) {
 		char *end = line;
 		while (*end && *end != '\n') end++;
@@ -802,13 +811,18 @@ static void read_cmds(int skip) {
 		long seq = 0;
 		char *p = line;
 		while (*p >= '0' && *p <= '9') seq = seq * 10 + (*p++ - '0');
-		if (p > line && *p == ' ' && seq > last_seq) {
-			last_seq = seq;
+		if (p > line && *p == ' ' && seq > last_seq[which]) {
+			last_seq[which] = seq;
 			if (!skip) run(p + 1);
 		}
 		*end = save;
 		line = *end ? end + 1 : end;
 	}
+}
+
+static void read_cmds(int skip) {
+	read_cmd_file(0, skip);
+	read_cmd_file(1, skip);
 }
 
 static void *control(void *arg) {
