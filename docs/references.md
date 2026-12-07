@@ -99,3 +99,20 @@ Sniffed the panel ports with `amidi` (correct form `hw:0,0,N`):
   `read`/`write`/`snd_rawmidi_*` on the panel fd), not Twister-style offset hooking: it can
   read button notes, inject a Q-Link press to switch, and watch LED writes to detect the
   active bank — stable across firmware.
+
+## Panel add-in result (device, 2026-12-07)
+
+Built the interposition add-in (`addin/panel.c`). Confirmed on the Live III, firmware build
+`20261106132031`:
+
+- The MPC's `MIDI` thread waits in `poll()` with a timeout on the panel input fd plus a wake
+  fd, then reads through libasound's `snd_rawmidi_read` → libc `read`. Wrapping `poll`/`ppoll`
+  and `read` is enough to inject.
+- Panel in: Q-Link button = note `0x00` ch1 (`90 00 7f` / `80 00 00`), Shift = note `0x31`.
+  Panel out: bank LEDs = CC `0x5a`–`0x5d`, value `03` lit / `00` off. CC `0x00` is the Q-Link
+  button's own LED. The panel sends a sysex heartbeat every 4 s.
+- Injected presses switch banks forward, and with an injected Shift, backward. The LEDs also
+  follow banks picked on the touchscreen, so detection covers every way the bank changes.
+- Q-Link mode can't be picked from the panel: holding the button opens an on-screen overlay,
+  and the choice is a touchscreen tap (evdev `event2`, not panel MIDI).
+- The two panel output fds swap order between app starts; the add-in watches every output fd.

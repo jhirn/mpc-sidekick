@@ -19,7 +19,7 @@ MPC_ADDIN_DIR = "/data/mpc-sidekick"
 
 [tasks.build]
 description = "Build the relay and the signed script into dist/"
-depends = ["build:relay", "build:bridge", "build:script"]
+depends = ["build:relay", "build:bridge", "build:addin", "build:script"]
 
 [tasks."build:relay"]
 description = "Cross-compile the relay for the MPC (linux/arm64, static)"
@@ -49,6 +49,25 @@ else
 fi
 $LLD -shared -soname bridge.so -z now -o dist/bridge.so tmp/bridge.o
 echo "built dist/bridge.so"
+'''
+
+[tasks."build:addin"]
+description = "Cross-compile the panel add-in (LD_PRELOAD) for the MPC"
+sources = ["addin/panel.c"]
+outputs = ["dist/panel.so"]
+run = '''
+set -eu
+mkdir -p dist tmp
+clang --target=aarch64-linux-gnu -ffreestanding -fPIC -fno-stack-protector -O2 -Wall -Wextra -Werror \
+  -c addin/panel.c -o tmp/panel.o
+if command -v ld.lld >/dev/null; then LLD=ld.lld
+else
+  SYSROOT=$(rustc --print sysroot)
+  export DYLD_LIBRARY_PATH="$SYSROOT/lib"
+  LLD="$(find "$SYSROOT/lib/rustlib" -name rust-lld | head -n 1) -flavor gnu"
+fi
+$LLD -shared -soname panel.so -z now -o dist/panel.so tmp/panel.o
+echo "built dist/panel.so"
 '''
 
 [tasks."build:bridge-host"]
@@ -181,11 +200,23 @@ description = "Stop the relay on the MPC"
 run = "ssh $MPC_HOST \"sh '$MPC_ADDIN_DIR/relay.sh' stop\""
 
 [tasks."mpc:uninstall"]
-description = "Remove the relay and the script from the MPC"
+description = "Remove the relay, the script and the panel add-in from the MPC"
 confirm = "Remove mpc-sidekick from the MPC?"
 run = '''
-ssh $MPC_HOST "sh '$MPC_ADDIN_DIR/relay.sh' stop; rm -rf '$MPC_ADDIN_DIR' '$MPC_DEVICES_DIR/MpcSidekick'"
+ssh $MPC_HOST "u=/data/mpc-addins/sidekick-panel/uninstall.sh; [ ! -f \$u ] || sh \$u -y -n; sh '$MPC_ADDIN_DIR/relay.sh' stop; rm -rf '$MPC_ADDIN_DIR' '$MPC_DEVICES_DIR/MpcSidekick'"
 echo "Removed. Run 'mise run mpc:restart' to unload the script."
+'''
+
+[tasks."mpc:panel"]
+description = "Panel add-in status, and its last log lines"
+run = "ssh $MPC_HOST \"cat /dev/shm/mpc-sidekick/panel.json; journalctl -u acvs -o cat --no-pager | grep MpcSidekick-panel | tail -n 8\""
+
+[tasks."mpc:panel-cmd"]
+description = "Send the panel add-in a command, e.g. 'trace 1' or 'raw 90 3c 7f'"
+usage = 'arg "<cmd>..." var=#true'
+run = '''
+CMD=$(printf '%s' "${usage_cmd}" | tr -d "'\"")  # mise quotes the joined words
+ssh $MPC_HOST "f=/dev/shm/mpc-sidekick/panel-cmd; echo \"$(python -c 'import time;print(int(time.time()*1000))') $CMD\" > \$f.tmp && mv \$f.tmp \$f"
 '''
 
 # ----------------------------------------------------------------- deploy ---
@@ -193,7 +224,7 @@ echo "Removed. Run 'mise run mpc:restart' to unload the script."
 [tasks.deploy]
 description = "Build, install and restart the MPC app"
 confirm = "Deploy to the MPC and restart its app? Save your project first; unsaved changes may be lost."
-run = [{ task = "deploy:relay" }, { task = "deploy:script" }, "ssh $MPC_HOST systemctl restart acvs"]
+run = [{ task = "deploy:relay" }, { task = "deploy:script" }, { task = "deploy:addin" }, "ssh $MPC_HOST systemctl restart acvs"]
 
 [tasks."deploy:relay"]
 description = "Copy the relay to the MPC and (re)start it"
@@ -224,4 +255,22 @@ for f in MpcSidekick.ini MpcSidekick.lua; do
   ssh $MPC_HOST "cat > '$D/$f'" < "dist/script/$f"
 done
 echo "script installed in $D. Restart the MPC app to load the updated script."
+'''
+
+[tasks."deploy:addin"]
+description = "Install the panel add-in with the community addin installer (it takes effect when the MPC app restarts)"
+depends = ["build:addin"]
+run = '''
+set -eu
+P="$MPC_ADDIN_DIR/panel-pkg"
+ssh $MPC_HOST "rm -rf '$P' && mkdir -p '$P'"
+for f in addin/addin.manifest addin/mpc-plugin.json dist/panel.so; do
+  ssh $MPC_HOST "cat > '$P/$(basename $f)'" < "$f"
+done
+# The installer (addin-lib.sh, install.sh, uninstall.sh) is the same in every addin release: borrow it
+# from an addin that is already installed, so the shared LD_PRELOAD drop-in is edited the way they all do.
+ssh $MPC_HOST "set -e; src=\$(ls -d /data/mpc-addins/*/ 2>/dev/null | while read d; do [ -f \"\$d/addin-lib.sh\" ] && [ \"\$d\" != /data/mpc-addins/sidekick-panel/ ] && echo \$d; done | head -n 1)
+  [ -n \"\$src\" ] || { echo 'no installed addin to borrow the installer from (install Addin Restore or any addin first)' >&2; exit 1; }
+  for f in addin-lib.sh install.sh uninstall.sh; do cp \"\$src/\$f\" '$P/'; done
+  sh '$P/install.sh' -y -n"
 '''

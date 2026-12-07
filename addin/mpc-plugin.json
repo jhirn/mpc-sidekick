@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "sidekick-panel",
+  "name": "Sidekick Panel",
+  "version": "0.2.0",
+  "kind": "addin",
+  "layout": "addin",
+  "so": "panel.so",
+  "conf": null,
+  "files": [],
+  "user_data": [],
+  "arch": "aarch64",
+  "about": "Front-panel access for mpc-sidekick: Q-Link bank and mode control from the browser.",
+  "license": "MIT"
+}
