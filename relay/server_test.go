@@ -83,7 +83,7 @@ func TestStateFallsBackToLastGoodOnPartialWrite(t *testing.T) {
 
 func TestCmdWhitelist(t *testing.T) {
 	_, srv := newTestServer(t)
-	for _, a := range []string{"", "rm -rf /", "NEXT", "next; reboot", "prev", "next", "bank1", "bank-prev", "bank-next"} {
+	for _, a := range []string{"", "rm -rf /", "NEXT", "next; reboot", "prev", "next", "bank1", "bank-0", "bank-5", "qlink next", "raw 90 00 7f"} {
 		res, err := postCmd(srv, a)
 		if err != nil {
 			t.Fatal(err)
@@ -208,5 +208,52 @@ func TestEventsPushesChanges(t *testing.T) {
 	}
 	if d := time.Since(start); d > 100*time.Millisecond {
 		t.Fatalf("push took %v", d)
+	}
+}
+
+func TestPanelCommandsGoToPanelFile(t *testing.T) {
+	r, srv := newTestServer(t)
+	for _, a := range []string{"bank-next", "bank-3", "new"} {
+		res, err := postCmd(srv, a)
+		if err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("%s: %v %v", a, err, res.Status)
+		}
+		res.Body.Close()
+	}
+	panel, _ := os.ReadFile(filepath.Join(r.Dir, "panel-cmd"))
+	lines := strings.Split(strings.TrimSpace(string(panel)), "\n")
+	if len(lines) != 2 || !strings.HasSuffix(lines[0], " qlink next") || !strings.HasSuffix(lines[1], " qlink bank 3") {
+		t.Fatalf("panel-cmd = %q", panel)
+	}
+	script, _ := os.ReadFile(filepath.Join(r.Dir, "cmd"))
+	if !strings.HasSuffix(strings.TrimSpace(string(script)), " new") || strings.Contains(string(script), "qlink") {
+		t.Fatalf("cmd = %q", script)
+	}
+}
+
+func TestStateIncludesPanel(t *testing.T) {
+	r, srv := newTestServer(t)
+	p := filepath.Join(r.Dir, "panel.json")
+	os.WriteFile(p, []byte(`{"version":"0.2.0","bank":3,"can_select_bank":true,"reads":5}`), 0o644)
+	var s struct {
+		Panel *panelStatus `json:"panel"`
+	}
+	res, err := http.Get(srv.URL + "/state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	json.NewDecoder(res.Body).Decode(&s)
+	res.Body.Close()
+	if s.Panel == nil || s.Panel.Bank == nil || *s.Panel.Bank != 3 || !s.Panel.CanSelectBank {
+		t.Fatalf("panel = %+v", s.Panel)
+	}
+
+	old := time.Now().Add(-2 * panelStaleAfter) // the add-in stopped writing
+	os.Chtimes(p, old, old)
+	res, _ = http.Get(srv.URL + "/state")
+	b, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(b), `"panel":null`) {
+		t.Fatalf("stale panel still served: %s", b)
 	}
 }

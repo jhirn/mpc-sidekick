@@ -17,6 +17,30 @@ import (
 // Commands the page may send. The script owns what each one does.
 var allowedCommands = map[string]bool{"new": true}
 
+// Commands for the panel add-in (addin/panel.c): page action -> panel-cmd line.
+var panelCommands = map[string]string{
+	"bank-next": "qlink next",
+	"bank-prev": "qlink prev",
+	"bank-1":    "qlink bank 1",
+	"bank-2":    "qlink bank 2",
+	"bank-3":    "qlink bank 3",
+	"bank-4":    "qlink bank 4",
+}
+
+// The add-in rewrites panel.json every second; older than this, it isn't running.
+const panelStaleAfter = 3 * time.Second
+
+// What the page gets from panel.json. The add-in's counters are left out, so they
+// don't push an update every second.
+type panelStatus struct {
+	Version       string `json:"version"`
+	Firmware      string `json:"firmware"`
+	Tested        bool   `json:"tested"`
+	Bank          *int   `json:"bank"`
+	CanSelectBank bool   `json:"can_select_bank"`
+	CanSelectMode bool   `json:"can_select_mode"`
+}
+
 const keepCommands = 32
 
 // Relay shares a tmpfs folder with MpcSidekick.lua:
@@ -27,27 +51,41 @@ const keepCommands = 32
 //	cmd         written here: one "<seq> <action>" per line, newest last, last 32 kept.
 //	            The script remembers the highest seq it ran, so the file is never
 //	            truncated by two writers and nothing is replayed after a reload.
+//
+// and with the panel add-in, which runs inside the MPC app:
+//
+//	panel.json  its status (bank, what it can do), rewritten every second.
+//	panel-cmd   written here, in the same format as cmd.
 type Relay struct {
 	Dir string
 
-	mu      sync.Mutex
-	seq     int64
-	queue   []string
-	latest  []byte        // last valid state.json
-	modTime time.Time     // its mtime
-	seenMod time.Time     // mtime of the last read attempt
-	seenLen int64         // size of the last read attempt
-	changed chan struct{} // closed (and replaced) whenever latest changes
+	mu        sync.Mutex
+	cmds      cmdFile
+	panelCmds cmdFile
+	panel     []byte    // filtered panel.json, or nil
+	panelMod  time.Time // its mtime
+	panelSeen time.Time
+	latest    []byte        // last valid state.json
+	modTime   time.Time     // its mtime
+	seenMod   time.Time     // mtime of the last read attempt
+	seenLen   int64         // size of the last read attempt
+	changed   chan struct{} // closed (and replaced) whenever latest changes
 }
 
 // NewRelay starts seq from wall-clock ms so a relay restart never reuses a
 // number the script has already executed.
 func NewRelay(dir string) *Relay {
-	return &Relay{Dir: dir, seq: time.Now().UnixMilli(), changed: make(chan struct{})}
+	now := time.Now().UnixMilli()
+	return &Relay{
+		Dir:       dir,
+		cmds:      cmdFile{path: filepath.Join(dir, "cmd"), seq: now},
+		panelCmds: cmdFile{path: filepath.Join(dir, "panel-cmd"), seq: now},
+		changed:   make(chan struct{}),
+	}
 }
 
 func (r *Relay) statePath() string { return filepath.Join(r.Dir, "state.json") }
-func (r *Relay) cmdPath() string   { return filepath.Join(r.Dir, "cmd") }
+func (r *Relay) panelPath() string { return filepath.Join(r.Dir, "panel.json") }
 
 // Handler wires the page and the API.
 func (r *Relay) Handler(web fs.FS) http.Handler {
@@ -63,9 +101,47 @@ func (r *Relay) Handler(web fs.FS) http.Handler {
 	return mux
 }
 
-// Refresh re-reads state.json if its mtime or size moved. A torn or invalid read
-// keeps the previous good copy. Returns true when the served state changed.
+// Refresh re-reads state.json and panel.json if they moved. Returns true when what
+// is served changed.
 func (r *Relay) Refresh() bool {
+	a := r.refreshState()
+	b := r.refreshPanel()
+	if a || b {
+		r.mu.Lock()
+		close(r.changed)
+		r.changed = make(chan struct{})
+		r.mu.Unlock()
+	}
+	return a || b
+}
+
+func (r *Relay) refreshPanel() bool {
+	fi, err := os.Stat(r.panelPath())
+	if err != nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if fi.ModTime().Equal(r.panelSeen) {
+		return false
+	}
+	b, err := os.ReadFile(r.panelPath())
+	var p panelStatus
+	if err != nil || json.Unmarshal(b, &p) != nil {
+		return false
+	}
+	r.panelSeen, r.panelMod = fi.ModTime(), fi.ModTime()
+	out, _ := json.Marshal(p)
+	if string(out) == string(r.panel) {
+		return false
+	}
+	r.panel = out
+	return true
+}
+
+// refreshState re-reads state.json if its mtime or size moved. A torn or invalid
+// read keeps the previous good copy.
+func (r *Relay) refreshState() bool {
 	fi, err := os.Stat(r.statePath())
 	if err != nil {
 		return false
@@ -85,8 +161,6 @@ func (r *Relay) Refresh() bool {
 		return false // heartbeat rewrite, nothing new to push
 	}
 	r.latest = b
-	close(r.changed)
-	r.changed = make(chan struct{})
 	return true
 }
 
@@ -108,14 +182,18 @@ func (r *Relay) Watch(ctx context.Context, every time.Duration) {
 func (r *Relay) snapshot() (payload []byte, changed <-chan struct{}) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	panel := []byte("null")
+	if r.panel != nil && time.Since(r.panelMod) < panelStaleAfter {
+		panel = r.panel
+	}
 	if r.latest == nil {
-		return []byte(`{"age_ms":null,"state":null}`), r.changed
+		return fmt.Appendf(nil, `{"age_ms":null,"state":null,"panel":%s}`, panel), r.changed
 	}
 	age := time.Since(r.modTime).Milliseconds()
-	return fmt.Appendf(nil, `{"age_ms":%d,"state":%s}`, age, r.latest), r.changed
+	return fmt.Appendf(nil, `{"age_ms":%d,"state":%s,"panel":%s}`, age, r.latest, panel), r.changed
 }
 
-// GET /state -> {"age_ms":N,"state":{...}} or {"age_ms":null,"state":null}
+// GET /state -> {"age_ms":N,"state":{...},"panel":{...}}; state and panel can be null.
 func (r *Relay) handleState(w http.ResponseWriter, _ *http.Request) {
 	r.Refresh()
 	b, _ := r.snapshot()
@@ -178,11 +256,16 @@ func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
 	}
 
 	action := strings.TrimSpace(req.FormValue("a"))
-	if !allowedCommands[action] {
+	var seq int64
+	var err error
+	if panelCmd, ok := panelCommands[action]; ok {
+		seq, err = r.EnqueuePanel(panelCmd)
+	} else if allowedCommands[action] {
+		seq, err = r.Enqueue(action)
+	} else {
 		http.Error(w, "unknown command", http.StatusBadRequest)
 		return
 	}
-	seq, err := r.Enqueue(action)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -192,21 +275,35 @@ func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
 	fmt.Fprintf(w, `{"seq":%d}`, seq)
 }
 
-// Enqueue appends an action and atomically rewrites the command file.
-func (r *Relay) Enqueue(action string) (int64, error) {
+// cmdFile is one command file: "<seq> <command>" per line, newest last, with the
+// last keepCommands kept. Only the relay writes it, always by rename.
+type cmdFile struct {
+	path  string
+	seq   int64
+	queue []string
+}
+
+// Enqueue appends an action for the script.
+func (r *Relay) Enqueue(action string) (int64, error) { return r.enqueue(&r.cmds, action) }
+
+// EnqueuePanel appends a command for the panel add-in.
+func (r *Relay) EnqueuePanel(cmd string) (int64, error) { return r.enqueue(&r.panelCmds, cmd) }
+
+func (r *Relay) enqueue(f *cmdFile, line string) (int64, error) {
 	r.mu.Lock()
-	r.seq++
-	seq := r.seq
-	r.queue = append(r.queue, fmt.Sprintf("%d %s", seq, action))
-	if len(r.queue) > keepCommands {
-		r.queue = r.queue[len(r.queue)-keepCommands:]
+	f.seq++
+	seq := f.seq
+	f.queue = append(f.queue, fmt.Sprintf("%d %s", seq, line))
+	if len(f.queue) > keepCommands {
+		f.queue = f.queue[len(f.queue)-keepCommands:]
 	}
-	data := strings.Join(r.queue, "\n") + "\n"
+	data := strings.Join(f.queue, "\n") + "\n"
+	path := f.path
 	r.mu.Unlock()
 
-	tmp := r.cmdPath() + ".tmp"
+	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(data), 0o644); err != nil {
 		return 0, err
 	}
-	return seq, os.Rename(tmp, r.cmdPath())
+	return seq, os.Rename(tmp, path)
 }

@@ -185,8 +185,8 @@
   </section>
   <div class="grid" id="grid"></div>
   <div class="buttons">
-    <button data-bank-step="prev" title="Changes the bank highlight in this browser only">◀ Highlight Bank</button>
-    <button data-bank-step="next" title="Changes the bank highlight in this browser only">Highlight Bank ▶</button>
+    <button data-bank-step="prev">◀ Highlight Bank</button>
+    <button data-bank-step="next">Highlight Bank ▶</button>
     <button data-cmd="new">＋ New Track</button>
   </div>
 </main>
@@ -239,6 +239,11 @@
   const laneLabels = [];
   let lastState = null, initialBankLoaded = false, activeTouchedQlink = null;
   let activeBank = null; // 0-3
+  // The panel add-in (relay "panel"), when it runs: the MPC's real bank, and whether
+  // it may switch it. Without it, the highlight is a guess from touched Q-Links.
+  let panel = null;
+  const hwBank = () => (!demo && panel && Number.isInteger(panel.bank) ? panel.bank - 1 : null);
+  const bankControl = () => !demo && !!(panel && panel.can_select_bank);
   const bankForQlink = (i) => Math.floor(i / 4);
   const validQlinkIndex = (i) => Number.isInteger(i) && i >= 0 && i < 16;
   const meterRanges = {
@@ -287,7 +292,8 @@
   }
   // Q-Link layout. The selected orientation controls whether banks are columns or rows.
   // Banks group sequential Q-Link indices: 1-4, 5-8, 9-12, and 13-16.
-  // The MPC has no selected-bank getter; keep the last bank selected here or touched on hardware.
+  // The bank comes from the panel add-in when it runs; otherwise from the last bank selected
+  // here or touched on hardware.
   function arrangeLanes() {
     grid.classList.remove("columns", "rows");
     grid.classList.add(layout);
@@ -306,7 +312,26 @@
   function switchBank(i) {
     activeBank = bankForQlink(i);
     applyBankHighlight();
+    if (bankControl()) sendCmd("bank-" + (activeBank + 1));
   }
+  function stepBank(dir) {
+    if (bankControl()) return sendCmd(dir === "next" ? "bank-next" : "bank-prev");
+    activeBank = ((activeBank ?? 0) + (dir === "next" ? 1 : 3)) % 4;
+    applyBankHighlight();
+  }
+  const bankButtons = document.querySelectorAll("[data-bank-step]");
+  let bankButtonsLive = null;
+  function updateBankButtons() {
+    const live = bankControl();
+    if (live === bankButtonsLive) return;
+    bankButtonsLive = live;
+    bankButtons.forEach(b => {
+      const next = b.dataset.bankStep === "next";
+      b.textContent = live ? (next ? "Bank ▶" : "◀ Bank") : (next ? "Highlight Bank ▶" : "◀ Highlight Bank");
+      b.title = live ? "Switches the MPC's Q-Link bank" : "Changes the bank highlight in this browser only";
+    });
+  }
+  updateBankButtons();
 
   function render(state) {
     lastState = state;
@@ -380,6 +405,7 @@
       c.meterFill.style.left = (meterStart * 100).toFixed(1) + "%";
       c.meterFill.style.width = (meterWidth * 100).toFixed(1) + "%";
     }
+    if (hwBank() !== null) activeBank = hwBank();
     applyBankHighlight();
   }
 
@@ -412,6 +438,8 @@
   let pollTimer = null, failures = 0, everConnected = false, es = null, lastMsg = 0;
   function applyPayload(j) {
     failures = 0; everConnected = true; lastMsg = Date.now();
+    panel = j.panel || null;
+    updateBankButtons();
     if (j.state) render(j.state);
     if (!j.state) setStatus("warn", "Relay up", "Relay is running but the MPC script hasn't written any state yet. Check the script loaded (mise run mpc:logs).");
     else if (j.age_ms > 3000) setStatus("warn", "Stale " + Math.round(j.age_ms / 1000) + "s", "No fresh data from the MPC script. Is a project open and the script loaded?");
@@ -461,8 +489,7 @@
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => b.classList.remove("pressed")));
     b.addEventListener("click", () => {
       if (b.dataset.bankStep) {
-        activeBank = (activeBank + (b.dataset.bankStep === "next" ? 1 : 3)) % 4;
-        applyBankHighlight();
+        stepBank(b.dataset.bankStep);
       } else {
         sendCmd(b.dataset.cmd);
       }
@@ -500,7 +527,7 @@
     demoNewPage();
   }
   function startDemo(auto) {
-    demo = true; stopLive();
+    demo = true; stopLive(); updateBankButtons();
     demoState = { mode: "", track: { name: demoTracks[0], index: 0, count: demoTracks.length }, qlinks: [] };
     demoTick = 0; demoPage = 0; demoNewPage();
     setStatus("warn", "Demo", auto ? "No MPC relay found, so this is demo data. Run the relay on the MPC and open this page from it." : "Demo mode — data is simulated.", true);

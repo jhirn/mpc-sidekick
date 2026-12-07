@@ -7,6 +7,7 @@
 | `script/MpcSidekick.lua` | MPC app (Lua 5.4, controller-script loader) | Reads MPC state, runs commands |
 | `relay/` (`sidekick`) | MPC Linux, as root | HTTP server: page, state, commands |
 | `relay/web/index.html` | Browser (iPad Safari) | 4x4 grid + buttons, live via `/events` |
+| `addin/panel.c` (`panel.so`, optional) | Inside the MPC app (LD_PRELOAD) | Active Q-Link bank from the panel LEDs; switches banks by injecting Q-Link presses |
 
 Why a relay at all: iPad Safari has no Web MIDI, and a controller script can only talk
 MIDI or, through a native library, files. The relay turns that into plain HTTP.
@@ -35,9 +36,8 @@ their displayed dB values for a green-to-red bar on a -60 to +6 dB visual scale,
 marker. Known parameter ranges are shown at bar endpoints; transpose is centered at zero.
 `touched_qlink` is the index of a currently touched Q-Link, or
 `null`; `last_touched_qlink` is the most recently touched Q-Link index and the script retains
-it after release. The MPC API doesn't expose the selected Q-Link bank when no knob is touched.
-Tapping a grid cell selects its bank in the browser only; it doesn't switch the MPC's hardware
-bank. The page defaults to displaying each Q-Link bank as a column; the Settings dialog can
+it after release. The MPC API doesn't expose the selected Q-Link bank; the panel add-in (below) does. Without
+it, tapping a grid cell selects its bank in the browser only. The page defaults to displaying each Q-Link bank as a column; the Settings dialog can
 instead display banks as rows. Banks always group sequential Q-Link indices (1–4, 5–8, 9–12,
 13–16). In column mode, Bank A is leftmost; in row mode, Bank A is at the bottom. The selected
 orientation and color theme are saved in the browser's local storage. The available themes are
@@ -70,6 +70,43 @@ strings out differently). On `OnLoad`, it also runs the duplicate-safe relay lau
 relay starts whenever MPC loads the script, including after a reboot. This avoids changing the
 read-only system image. Measured on the Live III: 55 µs per write.
 
+## Panel add-in
+
+The MPC app opens the front panel's rawmidi device (`/dev/snd/midiC0D0`) exclusively, so
+only code inside the app sees or sends panel MIDI. `addin/panel.c` is preloaded into it and
+wraps libc only: `open*`/`close` to find the panel fds by path, `read`/`write` to see the
+traffic, and `poll`/`ppoll` to add an eventfd to the app's MIDI-thread wait so injected bytes
+get read. It never patches or calls into the MPC binary.
+
+Panel map (Live III, firmware build `20261106132031`): the Q-Link button is note `0x00` on
+channel 1 (Shift + Q-Link cycles backwards; Shift is note `0x31`), and the bank 1–4 LEDs are
+CC `0x5a`–`0x5d` going out, non-zero for the active bank. Picking a Q-Link *mode* happens on
+the touchscreen while the button is held, so the add-in can't do it (`can_select_mode` is
+always false for now).
+
+Gating, so a firmware update can't make it press the wrong button:
+
+- **Display** (the `bank` field) only reads LED writes, and works on any firmware.
+- **Selection** needs all of: the build in `/etc/version` is on the add-in's tested list (or
+  `/data/mpc-sidekick/panel-force` exists), `/data/mpc-sidekick/panel-off` doesn't exist, the
+  panel input was found, and a bank LED write has been seen. Each press waits for the LED to
+  move before the next one.
+
+**`panel.json`** (add-in → relay, rewritten every second and on each bank change):
+`{"version","firmware","tested","bank": 1-4|null,"can_select_bank","can_select_mode", …counters}`.
+The relay serves the first six fields as `"panel"` in `/state` and `/events`, or `null` when the
+file is over 3 s old (add-in not running).
+
+**`panel-cmd`** (relay → add-in), same format as `cmd`: `qlink next`, `qlink prev`,
+`qlink bank <1-4>`; for development also `raw <hex>` and `trace 1|0`
+(`mise run mpc:panel-cmd …`). `trace` logs panel traffic to `panel.trace`;
+`/data/mpc-sidekick/panel-trace` turns it on from startup.
+
+Install: `mise run deploy:addin` stages the package and runs the community addin installer
+(`install.sh`/`addin-lib.sh` from mpc-vst-plugins, borrowed from an addin already on the
+device), which adds `panel.so` to the shared LD_PRELOAD drop-in next to other addins. The
+drop-in is in `/run`, so Addin Restore re-applies it after a reboot.
+
 ## HTTP API (port 6740)
 
 | Method | Path | Notes |
@@ -77,7 +114,7 @@ read-only system image. Measured on the Live III: 55 µs per write.
 | GET | `/` | The page (embedded) |
 | GET | `/events` | Server-Sent Events: one `data: <same JSON as /state>` per change, plus a 1 s heartbeat |
 | GET | `/state` | `{"age_ms": N, "state": {…}}`; polling fallback. `age_ms` > 3000 means the script is stale |
-| POST | `/cmd` | form field `a` = `new` → `{"seq": N}` |
+| POST | `/cmd` | form field `a` = `new` (script), or `bank-next`, `bank-prev`, `bank-1`…`bank-4` (panel add-in) → `{"seq": N}` |
 
 ## Latency
 
@@ -105,7 +142,7 @@ All calls are guarded (`pcall`, plus a log line the first time something is miss
 | Mode | `mpc.engineMode.CurrentMode.value` | yes |
 | Popup guard | `mpc.engineMode.CurrentPopup.value` | yes |
 | Current track | `mpc.tracks.currentTrack.Name/Index`, `SizeNormalTracks()` | yes |
-| Q-Link bank selection | No supported getter or setter found | Not available; browser controls only change the local highlight |
+| Q-Link bank selection | No API; done by the panel add-in | yes, with the add-in (3.10.1.12) |
 | New track | `mpc.tracks.CreateTrack()` | **no**, listed in the API dump only |
 | File bridge | `package.loadlib` | yes (Addin Restore); our library only in its own process |
 

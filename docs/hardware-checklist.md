@@ -12,7 +12,7 @@ Things only the real MPC can answer. Results below are from an **MPC Live III on
 | 5 | Does the file bridge load? | Same log line: `bridge=true` | **Yes**, inside the MPC app. `/dev/shm` is a shared mount, so the relay sees the script's writes |
 | 6 | Do names and values match the MPC screen? | Compare the page with the screen in Mixer, Program and FX modes | Main Mode names/values look right (TRACK LEVEL, PLAYHEAD, SWING…); spot-check other modes |
 | 7 | Does bank grouping match the knobs? | Confirm Bank A contains Q1–Q4, then check B–D; in row mode A is at the bottom | |
-| 8 | Can Sidekick switch the MPC's active Q-Link bank? | Check the upstream API and hardware behavior | **No supported API found**; virtual Q-Link button commands did not switch banks, so browser controls are explicitly highlight-only |
+| 8 | Can Sidekick switch the MPC's active Q-Link bank? | With the panel add-in: Bank ▶ / ◀ Bank and tapping each column, watch the bank LEDs | **Yes, via the panel add-in** (2026-12-07, 3.10.1.12): next, prev (Shift) and direct select all land; the page highlight follows the MPC's bank LEDs, including changes made on the MPC |
 | 9 | Does New Track work? | Button; log shows `CreateTrack() -> …` | |
 | 10 | Can two scripts share one device port? | Bind to the same port as another script | |
 | 11 | Update lag after switching screens? | By eye; the tick is 50 ms | Live (`age_ms` ~200 ms over Wi-Fi) |

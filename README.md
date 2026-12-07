@@ -1,15 +1,15 @@
 # mpc-sidekick
 
 A second screen for the Akai MPC Live III. It shows the 16 Q-Links (what each one controls
-and its current value) in a 4x4 grid in any browser on your network, plus browser-only bank
-highlight controls and a **New Track** button. The bank highlight does not currently switch
-the MPC's active Q-Link bank.
+and its current value) in a 4x4 grid in any browser on your network, plus Q-Link bank
+controls and a **New Track** button. With the optional panel add-in installed, the page shows
+the MPC's real active bank and can switch it; without it, bank controls only move the
+highlight in the browser.
 
 It's built for an iPad on a stand next to the MPC, but any browser works.
 
 > **Status: working on hardware.** Verified end to end on an MPC Live III (MPC OS 3.10.1.12):
 > the signed script loads, reads the 16 Q-Links, and the page updates live over the relay.
-> See [docs/hardware-checklist.md](docs/hardware-checklist.md).
 > See [docs/hardware-checklist.md](docs/hardware-checklist.md).
 
 ## How it works
@@ -23,6 +23,11 @@ MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──
   Q-Links, the mode and the current track, writes them as JSON, and runs any queued commands.
 - **`bridge/`** is a small C library the script loads to read and write those files, because
   the MPC's Lua has no `io`.
+- **`addin/`** is an optional LD_PRELOAD add-in (`panel.so`) that runs inside the MPC app. It
+  watches the front-panel MIDI to report the active Q-Link bank, and injects Q-Link button
+  presses to switch it. It only wraps libc calls (no hooks into the MPC binary), and bank
+  switching turns itself off on firmware it wasn't tested on while bank display keeps working.
+  Installed with the community addin installer, alongside other addins.
 - **`relay/`** is a small static Go binary that runs on the MPC. It serves the page plus
   `GET /events` (live push), `GET /state` and `POST /cmd` on port 6740. The page is
   embedded in the binary.
@@ -77,6 +82,7 @@ Then open `http://mpc-live-iii:6740` on the iPad. In Safari, use Share → Add t
 
 ```
 bridge/       bridge.c, the script's file access (runs inside the MPC app)
+addin/        panel.c: the LD_PRELOAD panel add-in + its addin.manifest
 relay/        Go relay (main.go, server.go, tests) + web/index.html
 script/       MpcSidekick.lua + .ini template (signed at build time)
 tests/        mock_mpc.lua (fake MPC API) + run.lua (script tests)
@@ -88,8 +94,10 @@ docs/         architecture, signing, hardware checklist, roadmap, references
 
 - Everything is reversible: `mise run mpc:uninstall`, then `mise run mpc:restart`. Nothing
   touches the read-only system image.
+- The panel add-in can be switched off without uninstalling: `touch /data/mpc-sidekick/panel-off`
+  on the MPC, then restart the app. It then never injects (bank display still works).
 - The relay has **no authentication** and listens on your LAN. It only accepts the
-  `new` command; bank highlighting is local to the browser.
+  `new` command and the six bank commands (`bank-next`, `bank-prev`, `bank-1`…`bank-4`).
 - The controller script starts the relay when MPC loads it, including after a reboot.
 - `mise run mpc:stop` stops the relay until the next time the controller script loads.
 - The signing salt is never committed, printed or written to disk. Don't share yours.
