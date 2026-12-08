@@ -76,8 +76,14 @@ effect after the MPC app restarts.
 
 ## Safety
 
-- **No login.** Anyone who can reach the page can see your Q-Links and send the MPC its
-  commands, like switching banks and modes. Keep `bind=127.0.0.1` on networks you don't trust.
+- **No login of its own.** Anyone who can reach the page can see your Q-Links and send the
+  MPC commands, like switching banks and modes. **Never use `bind=0.0.0.0` on a public or
+  shared network** (venues, studios, hotels, school Wi-Fi).
+- **For a password and HTTPS, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway).**
+  It's an addin that puts one HTTPS address and one password in front of every addin's page.
+  Keep Sidekick at `bind=127.0.0.1` and open it through the gateway at `https://<mpc>:16740`.
+  The gateway's default password is `mpc`: change it before opening the gateway to a network.
+  (Not yet tested with Sidekick.)
 - **Switching is limited to tested firmware.** On other firmware the page still shows the
   Q-Links, but bank and mode switching turn off. Set `control=0` to turn switching off
   everywhere.
@@ -102,7 +108,7 @@ effect after the MPC app restarts.
   16x1 (MPC XL) Q-Link hardware.
 - **More MPCs and firmware:** test the Live II, One, X and other firmware versions, under
   emulation and on hardware.
-- **HTTPS and an optional login** for the page.
+- **A password from the MPC:** set or change the page password from the on-device settings app.
 - **Open MPC catalog:** publish Sidekick as an experimental addin.
 
 ## Contributing
