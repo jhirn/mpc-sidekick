@@ -163,6 +163,16 @@ test("qset and qtwist change a Q-Link's value", function()
 	assert(f.world.qlinks[15].pos == 1, "Q-Link 16 untouched")
 end)
 
+test("Q-Link edits are ignored while a popup is open", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	f.world.popup = "Q-Links"
+	writeFile(TMP .. "/cmd", "700 qset 3 1 244\n701 qtwist 7 132\n")
+	MpcSidekick.HandleTimer()
+	assert(f.world.qlinks[3].pos == 3 / 15 and f.world.qlinks[7].pos == 7 / 15, "edited under a popup")
+end)
+
 test("the state's p is the Q-Link's normalized value", function()
 	reset()
 	local f = mock.loadScript(TMP)

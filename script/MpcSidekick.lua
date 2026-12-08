@@ -248,7 +248,12 @@ local ACTIONS = {
 		H.log("CreateTrack() -> " .. tostring(ok) .. " " .. tostring(err))
 	end,
 	-- qset <q> <hi> <lo>: set Q-Link q to (hi*256+lo)/1000 of its range.
+	-- Not while a popup is open: native calls can then abort the MPC in ways pcall
+	-- can't catch (JoeKays/mpc-oxi-e16 LIMITATIONS L8).
 	qset = function()
+		if popupOpen() then
+			return H.logOnce("qset-popup", "Q-Link edits are ignored while a popup is open")
+		end
 		local q = cmdQlink()
 		local set = H.callable(q, "SetValue")
 		if set then
@@ -257,6 +262,9 @@ local ACTIONS = {
 	end,
 	-- qtwist <q> <steps+128>: turn Q-Link q by steps, like its knob.
 	qtwist = function()
+		if popupOpen() then
+			return H.logOnce("qset-popup", "Q-Link edits are ignored while a popup is open")
+		end
 		local q = cmdQlink()
 		local twist = H.callable(q, "Twist")
 		if twist then
