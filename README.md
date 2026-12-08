@@ -9,6 +9,19 @@ create a new track.
 > versions are untested: the page should still show the Q-Links, and bank and mode switching
 > turn themselves off.
 
+![Q-Links in Screen mode on an iPad: banks as rows, bank A active, the Q-Link mode panel on the right](docs/screenshots/qlinks-row.png)
+
+<table>
+<tr>
+<td width="68%"><img src="docs/screenshots/qlinks-column.png" alt="Track mode: banks as columns, matching the MPC's layout for this mode"></td>
+<td><img src="docs/screenshots/phone.png" alt="The same page on a phone"></td>
+</tr>
+<tr>
+<td>Track mode lays its banks out as columns, as the MPC does.</td>
+<td>On a phone.</td>
+</tr>
+</table>
+
 ## Features
 
 - **Q-Link view:** all 16 Q-Links in a 4x4 grid with their live values: meters for levels,
