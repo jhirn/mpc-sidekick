@@ -1,0 +1,32 @@
+import { expect, test } from "vite-plus/test";
+import { bankLayout } from "./modes";
+import { bankOf, bankQLinks, gridCell, SCREEN_GRID } from "./qlinkLayout";
+
+const oneBased = (a: number[]) => a.map((i) => i + 1);
+
+test("screen grid: 1-4 on the bottom row, 13-16 on top", () => {
+  expect(oneBased(SCREEN_GRID[0])).toEqual([13, 14, 15, 16]);
+  expect(oneBased(SCREEN_GRID[3])).toEqual([1, 2, 3, 4]);
+  for (let i = 0; i < 16; i++) expect(SCREEN_GRID[gridCell(i).row][gridCell(i).col]).toBe(i);
+});
+
+test("row banks: A = 1-4, B = 5-8", () => {
+  expect(oneBased(bankQLinks("row", 0))).toEqual([1, 2, 3, 4]);
+  expect(oneBased(bankQLinks("row", 1))).toEqual([5, 6, 7, 8]);
+  expect([0, 3, 4, 15].map((i) => bankOf("row", i))).toEqual([0, 0, 1, 3]);
+});
+
+test("column banks: A = 13, 9, 5, 1; B = 14, 10, 6, 2", () => {
+  expect(oneBased(bankQLinks("column", 0))).toEqual([13, 9, 5, 1]);
+  expect(oneBased(bankQLinks("column", 1))).toEqual([14, 10, 6, 2]);
+  expect([0, 12, 1, 15].map((i) => bankOf("column", i))).toEqual([0, 0, 1, 3]);
+});
+
+test("each mode's layout", () => {
+  const cols = [4, 5, 12, 13]; // Project 1, Track, Project 2, Track FX
+  for (let m = 1; m <= 14; m++) expect(bankLayout(m, "Track Edit")).toBe(cols.includes(m) ? "column" : "row");
+  expect(bankLayout(7, "Main Mode")).toBe("row"); // MIDI
+  expect(bankLayout(15, "Main Mode")).toBe("row"); // Screen, on Main
+  expect(bankLayout(15, "Track Edit")).toBe("column");
+  expect(bankLayout(null, "Track Edit")).toBe("row");
+});

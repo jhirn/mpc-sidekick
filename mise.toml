@@ -258,7 +258,7 @@ description = "Panel add-in status, and its last log lines"
 run = "ssh $MPC_HOST \"cat /dev/shm/mpc-sidekick/panel.json; journalctl -u acvs -o cat --no-pager | grep MpcSidekick-panel | tail -n 8\""
 
 [tasks."mpc:qlink-probe"]
-description = "Catalog Q-Link layouts: bank A, turn the 2nd knob on each screen/mode; prints banks or grid (docs/qlink-layouts.md)"
+description = "Catalog Q-Link layouts: bank A, turn the 2nd knob on each screen/mode; prints row or column (docs/qlink-layouts.md)"
 run = "ssh $MPC_HOST sh -s < tools/qlink-probe.sh"
 
 [tasks."mpc:panel-cmd"]

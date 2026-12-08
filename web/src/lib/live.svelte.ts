@@ -2,7 +2,8 @@
 // demo data when no relay answers. Also the Q-Link bank and mode the page shows.
 
 import { Demo } from "./demo";
-import { bankOf, qlinkLayout } from "./layout";
+import { bankLayout } from "./modes";
+import { bankOf, LIVE_ONE } from "./qlinkLayout";
 import { validQlinkIndex } from "./qlink";
 import { settings } from "./settings.svelte";
 import type { MpcState, Panel, Payload } from "./types";
@@ -32,8 +33,8 @@ class Live {
     if (this.demo || !this.panel) return null;
     return this.pendingMode ?? this.panel.mode;
   });
-  /** How the current mode (and screen, in Screen mode) lays out the Q-Links. */
-  layout = $derived(qlinkLayout(this.mode, this.mpc?.mode));
+  /** The current mode's bank layout (in Screen mode, the MPC screen's). */
+  layout = $derived(bankLayout(this.mode, this.mpc?.mode));
   showModes = $derived(!this.demo && !!this.panel && (this.panel.can_select_mode || Number.isInteger(this.panel.mode)));
 
   // ---- connection internals
@@ -85,7 +86,8 @@ class Live {
   }
   stepBank(dir: "next" | "prev") {
     if (this.canSelectBank) return this.send(dir === "next" ? "bank-next" : "bank-prev");
-    this.bank = ((this.bank ?? 0) + (dir === "next" ? 1 : 3)) % 4;
+    const n = LIVE_ONE.banks;
+    this.bank = ((this.bank ?? 0) + (dir === "next" ? 1 : n - 1)) % n;
   }
   selectMode(m: number) {
     if (!this.canSelectMode || this.mode === m) return;
@@ -208,19 +210,20 @@ class Live {
 
   // ------------------------------------------------------- state + bank guess
   private render(s: MpcState) {
+    const layout = bankLayout(this.mode, s.mode);
     // Without the add-in the bank is a guess: the touched or last-changed Q-Link's bank.
     if (!this.initialBankLoaded) {
-      if (validQlinkIndex(s.last_touched_qlink)) this.bank = bankOf(this.layout, s.last_touched_qlink);
+      if (validQlinkIndex(s.last_touched_qlink)) this.bank = bankOf(layout, s.last_touched_qlink);
       this.initialBankLoaded = true;
     }
     if (validQlinkIndex(s.touched_qlink)) {
-      if (s.touched_qlink !== this.touched) this.bank = bankOf(this.layout, s.touched_qlink);
+      if (s.touched_qlink !== this.touched) this.bank = bankOf(layout, s.touched_qlink);
       this.touched = s.touched_qlink;
     } else this.touched = null;
     const q = s.qlinks ?? [];
     for (let i = 0; i < 16; i++) {
       const v = q[i]?.v ?? "";
-      if (this.lastValues[i] !== null && this.lastValues[i] !== v) this.bank = bankOf(this.layout, i);
+      if (this.lastValues[i] !== null && this.lastValues[i] !== v) this.bank = bankOf(layout, i);
       this.lastValues[i] = v;
     }
     if (this.hwBank !== null) this.bank = this.hwBank;

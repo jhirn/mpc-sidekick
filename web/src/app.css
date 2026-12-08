@@ -139,9 +139,19 @@
     font-size: clamp(7px, 1.3vw, 9px);
   }
 }
-/* A bank lane: its label, then its four Q-Links, top knob first. */
-@utility lane-cols {
-  grid-template-columns: 1fr;
+/* The Q-Link screen grid (4x4) plus a track of bank labels: left of rows, above columns. */
+@utility qgrid-row {
+  grid-template-columns: auto repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  @variant phone {
+    grid-template-rows: repeat(4, minmax(80px, 1fr));
+  }
+  @variant short {
+    grid-template-rows: repeat(4, minmax(52px, 1fr));
+  }
+}
+@utility qgrid-column {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   grid-template-rows: auto repeat(4, minmax(0, 1fr));
   @variant phone {
     grid-template-rows: auto repeat(4, minmax(80px, 1fr));

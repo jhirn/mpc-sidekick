@@ -1,0 +1,41 @@
+// Q-Link layout, as three separate ideas. Keep them apart: new controllers change only (3).
+//
+// 1. Screen grid: where the MPC draws Q-Links 1-16. Always the pad grid (4x4, 1-4 on the
+//    bottom row, 13-16 on top), whatever the mode. The page draws it as is.
+//
+// 2. Bank layout: which Q-Links a bank holds. Set per Q-Link mode in modes.ts.
+//      row:    a bank is a row of the grid.    Bank A = 1, 2, 3, 4    (bottom row)
+//      column: a bank is a column of the grid. Bank A = 13, 9, 5, 1   (left column)
+//    The page outlines the bank's row or column and highlights the active one.
+//
+// 3. Controller: the hardware that turns a bank. Only the MPC Live / One for now: 4 knobs,
+//    top to bottom, turning the bank's Q-Links in the order listed in (2).
+//    Later: 4x4 (Midi Fighter Twister), 8x2 (Launch Control XL), 16x1 (MPC XL).
+//
+// Q-Link indexes here are 0-based (Q-Link 1 = 0).
+
+export type BankLayout = "row" | "column";
+
+/** (1) The screen grid, top row first. */
+export const SCREEN_GRID = [
+  [12, 13, 14, 15],
+  [8, 9, 10, 11],
+  [4, 5, 6, 7],
+  [0, 1, 2, 3],
+];
+/** (1) Where Q-Link i sits in the screen grid (0-based row from the top, column from the left). */
+export const gridCell = (i: number) => ({ row: 3 - Math.floor(i / 4), col: i % 4 });
+
+/** (2) The Q-Links of bank b (0 = A), in the order the controller's knobs turn them. */
+export const bankQLinks = (layout: BankLayout, bank: number) =>
+  layout === "row" ? [0, 1, 2, 3].map((k) => bank * 4 + k) : [3, 2, 1, 0].map((r) => r * 4 + bank);
+/** (2) The bank (0-3) Q-Link i belongs to. */
+export const bankOf = (layout: BankLayout, i: number) => (layout === "row" ? Math.floor(i / 4) : i % 4);
+
+/** (3) A hardware controller's banks and knobs. */
+export interface Controller {
+  name: string;
+  banks: number;
+  knobsPerBank: number;
+}
+export const LIVE_ONE: Controller = { name: "MPC Live / One", banks: 4, knobsPerBank: 4 };
