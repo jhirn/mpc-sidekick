@@ -81,27 +81,49 @@ class Live {
     }
   }
 
-  // ---- Q-Link values. A drag sends at most one value per Q-Link every QSET_MS, the newest.
+  // ---- Q-Link values. Edits go out one request at a time, so they reach the MPC in order:
+  // while one is in flight, newer ones collect (the newest value per Q-Link, twist steps summed)
+  // and go out together when it's done, at most every QSET_MS.
   private qsetPending = new Map<number, number>();
-  private qsetTimer: ReturnType<typeof setTimeout> | undefined;
+  private twistPending = new Map<number, number>();
+  private qsetBusy = false;
   /** Set Q-Link i (0-15) to v (0-1 of its range). */
   setQlink(i: number, v: number) {
     v = Math.min(1, Math.max(0, v));
     if (this.demo) return this.demoData.setValue(i, v);
+    this.twistPending.delete(i);
     this.qsetPending.set(i, v);
-    this.qsetTimer ??= setTimeout(() => this.flushQset(), QSET_MS);
-  }
-  private flushQset() {
-    this.qsetTimer = undefined;
-    for (const [i, v] of this.qsetPending) this.send("qset", { q: String(i), v: v.toFixed(3) });
-    this.qsetPending.clear();
+    void this.flushQlinks();
   }
   /** Turn Q-Link i by n steps, like its knob (negative: down). */
   twistQlink(i: number, n: number) {
-    n = Math.max(-127, Math.min(127, Math.round(n)));
+    n = Math.round(n);
     if (!n) return;
-    if (this.demo) return this.demoData.twist(i, n);
-    this.send("qtwist", { q: String(i), n: String(n) });
+    if (this.demo) return this.demoData.twist(i, Math.max(-127, Math.min(127, n)));
+    this.twistPending.set(i, (this.twistPending.get(i) ?? 0) + n);
+    void this.flushQlinks();
+  }
+  private async flushQlinks() {
+    if (this.qsetBusy) return;
+    this.qsetBusy = true;
+    try {
+      while (this.qsetPending.size || this.twistPending.size) {
+        const started = Date.now();
+        const sets = [...this.qsetPending];
+        const twists = [...this.twistPending];
+        this.qsetPending.clear();
+        this.twistPending.clear();
+        for (const [i, v] of sets) await this.send("qset", { q: String(i), v: v.toFixed(3) });
+        for (const [i, n] of twists) {
+          const steps = Math.max(-127, Math.min(127, n));
+          if (steps) await this.send("qtwist", { q: String(i), n: String(steps) });
+        }
+        const wait = QSET_MS - (Date.now() - started);
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      }
+    } finally {
+      this.qsetBusy = false;
+    }
   }
 
   selectBank(bank: number) {
