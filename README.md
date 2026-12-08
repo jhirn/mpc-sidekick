@@ -1,136 +1,104 @@
-# mpc-sidekick
+# MPC Sidekick
 
-A second screen for the Akai MPC Live III. It shows the 16 Q-Links (what each one controls
-and its current value) in a 4x4 grid in any browser on your network, plus Q-Link bank
-controls and a **New Track** button. With the optional panel add-in installed, the page shows
-the MPC's real active bank and Q-Link mode and can switch both; without it, bank controls only move the
-highlight in the browser.
+A second screen for the Akai MPC Live III. Open a page on an iPad, phone or any browser on your
+network to see all 16 Q-Links, each one's name and current value, laid out the way the MPC
+lays them out. From the page you can also switch the MPC's Q-Link bank and Q-Link mode, and
+create a new track.
 
-It's built for an iPad on a stand next to the MPC, but any browser works.
+> **Beta.** Tested on an MPC Live III running MPC OS 3.10.1. Other models and firmware
+> versions are untested: the page should still show the Q-Links, and bank and mode switching
+> turn themselves off.
 
-> **Status: working on hardware.** Verified end to end on an MPC Live III (MPC OS 3.10.1.12):
-> the signed script loads, reads the 16 Q-Links, and the page updates live over the relay.
-> See [docs/hardware-checklist.md](docs/hardware-checklist.md).
+## Features
 
-## How it works
+- **Q-Link view:** all 16 Q-Links in a 4x4 grid with their live values: meters for levels,
+  on/off indicators for switches. The active bank is highlighted and laid out as a row or a
+  column, matching the MPC for the current mode.
+- **Bank and mode switching:** pick the Q-Link bank (A–D) and any of the 15 Q-Link modes from
+  the page. Project 1/2, Track, Pad Scene, Pad Param and Screen switch instantly. The other
+  modes briefly flash the MPC's Q-Link overlay while they switch.
+- **Controls tab:** a **New Track** button, with more MPC buttons planned (see the roadmap).
+- **Works everywhere:** a single small web page (~35 KB) with live updates. On an iPad, use
+  Share → Add to Home Screen for a full-screen app.
 
-```
-MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──► sidekick relay ──HTTP──► browser
-         (controller script) ◄── /dev/shm/mpc-sidekick/cmd ◄────── POST /cmd ◄────────────┘
-```
+## Install
 
-- **`script/MpcSidekick.lua`** is an MPC 3.10 controller script. Every 50 ms it reads the
-  Q-Links, the mode and the current track, writes them as JSON, and runs any queued commands.
-- **`bridge/`** is a small C library the script loads to read and write those files, because
-  the MPC's Lua has no `io`.
-- **`addin/`** is an optional LD_PRELOAD add-in (`panel.so`) that runs inside the MPC app. It
-  watches the front-panel MIDI and the touchscreen to report the active Q-Link bank and mode,
-  and injects Q-Link button presses (and, for modes, a tap on the mode overlay) to switch them. It only wraps libc calls (no hooks into the MPC binary), and bank
-  switching turns itself off on firmware it wasn't tested on while bank display keeps working.
-  Installed with the community addin installer, alongside other addins.
-- **`relay/`** is a small static Go binary that runs on the MPC. It serves the page plus
-  `GET /events` (live push), `GET /state` and `POST /cmd` on port 6740. The page is
-  embedded in the binary.
+Sidekick is an [Open MPC](https://open-mpc.github.io) addin. You need root SSH access to the
+MPC.
 
-More detail is in [docs/architecture.md](docs/architecture.md). MPC API references are
-collected in [docs/references.md](docs/references.md).
-Ideas for future work are collected in [docs/roadmap.md](docs/roadmap.md).
+1. Download `MPC-Sidekick-<version>-mpc-aarch64.zip` from
+   [Releases](https://github.com/jhirn/mpc-sidekick/releases).
+2. Copy it to the MPC, unzip it, and run its installer:
+   ```sh
+   scp MPC-Sidekick-*-mpc-aarch64.zip root@<mpc>:/data/
+   ssh root@<mpc> 'cd /data && unzip -o MPC-Sidekick-*.zip && cd MPC-Sidekick-*/ && sh install.sh'
+   ```
+   The installer restarts the MPC app, so save your project first.
+3. Choose who can open the page (next section), then open `http://<mpc>:6740`.
 
-## Requirements
+If the page says the script hasn't loaded, restart the MPC app once more. The first start
+copies the controller script into place.
 
-- MPC Live III on MPC OS 3.10.x, with root SSH (`ssh root@mpc-live-iii` works)
-- [mise](https://mise.jdx.dev). It installs Go, Python, Lua and StyLua for this repo.
-- clang, plus either `ld.lld` or a Rust toolchain (for its `rust-lld`), to build the bridge
+## Settings
 
-## Quick start
+Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades keep your edits.
 
-```sh
-mise install                               # toolchain
-mise run test                              # everything, no hardware needed
-mise run dev                               # real script + fake MPC + relay on :6740
-```
+| Setting | Default | What it does |
+|---|---|---|
+| `bind` | `127.0.0.1` | `127.0.0.1`: only reachable through an SSH tunnel (`ssh -N -L 6740:127.0.0.1:6740 root@<mpc>`). `0.0.0.0`: open to every device on your network. |
+| `port` | `6740` | The page's port. |
+| `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
+| `untested_firmware` | `0` | `1`: allow bank and mode switching on firmware it wasn't tested on, at your own risk. |
 
-`mise run dev` runs the actual Lua script against a simulated MPC, so you can work on the
-page from the iPad at `http://<your-mac>.local:6740` without the MPC.
-
-### The page
-
-The page lives in `web/`: Svelte 5, Tailwind v4, built with Vite+ (`vp`) into one inlined
-`relay/web/index.html` (~35 KB gzipped) that the relay embeds. That file is committed, so the
-relay builds without Node; `mise run ci` fails if it's out of date.
-
-```sh
-mise run dev:web        # hot reload at :5173, against the relay on the MPC
-mise run dev:sim-web    # the same against `mise run dev` (the simulator)
-mise run build:web      # rebuild relay/web/index.html (commit it)
-```
-
-- Live data and commands: `web/src/lib/live.svelte.ts`. Settings: `settings.svelte.ts`.
-- Q-Link tiles: `viewQLink()` in `web/src/lib/qlink.ts` decides each tile's `kind`, and
-  `web/src/components/tiles/registry.ts` maps kinds to components. A new tile type is a
-  kind, a component and one registry line.
-- Controls tab buttons: `web/src/lib/controls.ts` (each sends a relay command).
-- Theme colors are CSS variables in `web/src/app.css`, exposed to Tailwind as `bg-panel`,
-  `text-dim`, `border-line`, …; screen-size variants are `phone:`, `short:`, `compact:`,
-  `narrow:` plus Tailwind's `portrait:`/`landscape:`.
-
-## Install on the MPC
-
-```sh
-mise run mpc:bootstrap /path/to/MPC-3.10.0-Gen2-update.img # salt from the firmware image (docs/signing.md)
-mise run mpc:verify-salt                   # prove the salt before using it
-mise run deploy                            # build, sign, copy relay + script, restart MPC app
-                                              # prompts you to save your project first
-mise run mpc:logs                          # expect: MpcSidekick: loaded; bridge=true ...
-```
-
-Then open `http://mpc-live-iii:6740` on the iPad. In Safari, use Share → Add to Home Screen.
-
-## Tasks
-
-| Task | What it does |
-|---|---|
-| `test`, `lint`, `fmt`, `ci` | Go + Lua + signer tests, vet/format checks |
-| `dev` | Local relay plus a simulator running the real script |
-| `build` | `dist/sidekick` (linux/arm64) and the signed `dist/script/` |
-| `deploy` | Install relay + script and restart the MPC app (asks you to save first) |
-| `deploy:relay`, `deploy:script` | Install only the selected component over SSH |
-| `mpc:ports`, `mpc:logs`, `mpc:relay` | Inspect the MPC (ports, script log, relay status) |
-| `mpc:restart`, `mpc:stop`, `mpc:uninstall` | Control it (with confirmation) |
-| `mpc:verify-salt` | Check your salt against Akai's own shipped script |
-
-## Layout
-
-```
-bridge/       bridge.c, the script's file access (runs inside the MPC app)
-addin/        panel.c: the LD_PRELOAD panel add-in + its addin.manifest
-web/          the page: Svelte + Tailwind, built with Vite+ into relay/web/index.html
-relay/        Go relay (main.go, server.go, tests) + web/index.html (built, embedded)
-script/       MpcSidekick.lua + .ini template (signed at build time)
-tests/        mock_mpc.lua (fake MPC API) + run.lua (script tests)
-tools/        sign.py (+ tests), sim.lua (simulator for `mise run dev`), mpc-relay.sh (runs on the MPC)
-docs/         architecture, signing, hardware checklist, roadmap, references
-```
+`bind` and `port` take effect after a relay restart:
+`sh /data/mpc-addins/sidekick/relay.sh restart`. `control` and `untested_firmware` take
+effect after the MPC app restarts.
 
 ## Safety
 
-- Everything is reversible: `mise run mpc:uninstall`, then `mise run mpc:restart`. Nothing
-  touches the read-only system image.
-- The panel add-in can be switched off without uninstalling: `touch /data/mpc-sidekick/panel-off`
-  on the MPC, then restart the app. It then never injects (bank display still works).
-- The relay has **no authentication** and listens on your LAN. It only accepts the
-  `new` command, the bank commands (`bank-next`, `bank-prev`, `bank-1`…`bank-4`) and the
-  mode commands (`mode-1`…`mode-15`).
-- The controller script starts the relay when MPC loads it, including after a reboot.
-- `mise run mpc:stop` stops the relay until the next time the controller script loads.
-- The signing salt is never committed, printed or written to disk. Don't share yours.
+- **No login.** Anyone who can reach the page can see your Q-Links, switch banks and modes,
+  and create tracks. Keep `bind=127.0.0.1` on networks you don't trust.
+- **Switching is limited to tested firmware.** On other firmware the page still shows the
+  Q-Links, but bank and mode switching turn off. Set `control=0` to turn switching off
+  everywhere.
+- **Nothing touches the system image.** Everything lives in `/data/mpc-addins/sidekick` and
+  the MPC's `Devices` folder.
+- **Uninstall:** run `sh uninstall.sh` from the release folder. The copied controller script
+  (`MPC Documents/Devices/MpcSidekick`) stays behind; delete it to remove everything.
+
+## Roadmap
+
+- **On-device settings app:** an MPC MENU tile, like the Open MPC Plugin Manager's, to turn
+  the relay on and off, show its CPU use and change settings without SSH.
+- **Settings in the page:** network access, switching on/off and a relay restart, without
+  editing `sidekick.conf`.
+- **Screen-mode layouts:** in Screen mode the Q-Link layout depends on the MPC screen. Only
+  Main and Track Edit are cataloged so far (see [docs/qlink-layouts.md](docs/qlink-layouts.md)).
+- **Faster switching for the remaining modes:** Volume, Pan, Sends, MIDI, Step Seq and
+  Track FX still switch through the overlay.
+- **MPC XL buttons for the Live and One:** a Controls tab with the extra buttons only the
+  bigger MPCs have.
+- **Other controllers:** layouts for 4x4 (Midi Fighter Twister), 8x2 (Launch Control XL) and
+  16x1 (MPC XL) Q-Link hardware.
+- **More MPCs and firmware:** test the Live II, One, X and other firmware versions, under
+  emulation and on hardware.
+- **HTTPS and an optional login** for the page.
+- **Open MPC catalog:** publish Sidekick as an experimental addin.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how it works, building from source and the
+development workflow.
 
 ## Credits
 
-The controller-script API knowledge and the signing scheme come from
+The controller-script API and signing scheme come from
 [open-mpc/mpc-controllers](https://github.com/open-mpc/mpc-controllers) and
-[fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3).
-This project is not affiliated with or endorsed by Akai Professional / inMusic.
+[fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3). The
+addin packaging uses [Open MPC](https://open-mpc.github.io)'s installer. The Q-Link mode
+button notes come from [QEngine](https://github.com/Peyton-C/QEngine)'s panel emulation.
+
+This project is not affiliated with or endorsed by Akai Professional or inMusic.
 
 ## License
 

@@ -65,7 +65,7 @@ relay restart never reuses a number.
 ## File bridge
 
 The MPC's Lua has no `io` or `os`, but `package.loadlib` works, so the script loads
-`/data/mpc-sidekick/bridge.so` (`bridge/bridge.c`). The MPC doesn't export the Lua C API, so the
+`/data/mpc-addins/sidekick/bridge.so` (`bridge/bridge.c`). The MPC doesn't export the Lua C API, so the
 library reads its string arguments straight from Lua 5.4's memory layout and never writes to it.
 It answers by how many values it returns. It reads through `process_vm_readv`, so a wrong pointer
 is an error, not a crash of the MPC app. It also exposes a thread-CPU clock the script
@@ -89,7 +89,7 @@ CC `0x5a`–`0x5d` going out, non-zero for the active bank. Q-Link *modes* are p
 tiles, 8 on the top row and 7 below. In raw touch units the tiles are every 207 from x=303,
 at y=1782 and y=1332 (Live III). The add-in finds the touchscreen fd (the evdev device with
 `ABS_MT_POSITION_X`) and reads its events, so the first touch while the button is held tells
-it the mode; it remembers it in `/data/mpc-sidekick/panel-mode` across restarts. To pick a
+it the mode; it remembers it in `/dev/shm/mpc-sidekick/panel-mode` across MPC app restarts. To pick a
 mode it injects the button press, waits until the Q-Link overlay is really open, taps the
 tile, and releases. "Really open" comes from the controller script: while a popup is open
 it writes the last state once more, marked `{"popup":"<name>",…}`, and the overlay is the
@@ -120,9 +120,9 @@ was remembered. A mode changed some other way than the overlay isn't seen.
 Gating, so a firmware update can't make it press the wrong button:
 
 - **Display** (the `bank` field) only reads LED writes, and works on any firmware.
-- **Selection** needs all of: the build in `/etc/version` is on the add-in's tested list (or
-  `/data/mpc-sidekick/panel-force` exists), `/data/mpc-sidekick/panel-off` doesn't exist, the
-  panel input was found, and a bank LED write has been seen. Each press waits for the LED to
+- **Selection** needs all of: the firmware build (`/etc/version`) and device are on the
+  add-in's tested list (or `sidekick.conf` says `untested_firmware=1`), `sidekick.conf` doesn't
+  say `control=0`, the panel input was found, and a bank LED write has been seen. Each press waits for the LED to
   move before the next one.
 - **Mode selection** additionally needs libinput's touchscreen registration, and is refused
   while the Q-Link button is physically held.
@@ -135,11 +135,11 @@ file is over 3 s old (add-in not running).
 **`panel-cmd`** (relay → add-in), same format as `cmd`: `qlink next`, `qlink prev`,
 `qlink bank <1-4>`, `qlink mode <1-15>`; for development also `raw <hex>` and `trace 1|0`
 (`mise run mpc:panel-cmd …`). `trace` logs panel traffic to `panel.trace`;
-`/data/mpc-sidekick/panel-trace` turns it on from startup.
+`trace=1` in `sidekick.conf` turns it on from startup.
 
-Install: `mise run deploy:addin` stages the package and runs the community addin installer
-(`install.sh`/`addin-lib.sh` from mpc-vst-plugins, borrowed from an addin already on the
-device), which adds `panel.so` to the shared LD_PRELOAD drop-in next to other addins. The
+Install: the release zip carries Open MPC's addin installer (`install.sh`/`addin-lib.sh`
+from mpc-vst-plugins, fetched by `tools/openmpc.sh`); it installs to
+`/data/mpc-addins/sidekick` and adds `panel.so` to the shared LD_PRELOAD drop-in next to other addins. The
 drop-in is in `/run`, so Addin Restore re-applies it after a reboot.
 
 ## HTTP API (port 6740)
@@ -181,8 +181,4 @@ All calls are guarded (`pcall`, plus a log line the first time something is miss
 | New track | `mpc.tracks.CreateTrack()` | **no**, listed in the API dump only |
 | File bridge | `package.loadlib` | yes (Addin Restore); our library only in its own process |
 
-## Ideas / next
-
-- Merge the Q-Link export into the Launch Control XL 3 script, so one script drives both.
-- More buttons: anything under `mpc.controlSurface.*` is one entry in `ACTIONS` plus one
-  in the relay's allow-list.
+Future work is on the roadmap in the [README](../README.md#roadmap).

@@ -1,0 +1,133 @@
+# Contributing
+
+How Sidekick works, how to build it, and how to work on it. For what it does and how to
+install it, see the [README](README.md).
+
+## How it works
+
+```
+MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──► relay ──HTTP──► browser
+         (controller script) ◄── /dev/shm/mpc-sidekick/cmd ◄────── POST /cmd ◄────┘
+   └── panel.so (add-in) ◄──── /dev/shm/mpc-sidekick/panel-cmd ◄──┘  (bank and mode switching)
+```
+
+- **`script/MpcSidekick.lua`:** an MPC 3.10 controller script. Every 50 ms it reads the
+  Q-Links, the screen and the current track, writes them as JSON, and runs queued commands.
+- **`bridge/`:** a small C library the script loads to read and write those files, because
+  the MPC's Lua has no `io`.
+- **`addin/`:** `panel.so`, an LD_PRELOAD add-in inside the MPC app. It watches the front
+  panel's MIDI and the touchscreen to report the Q-Link bank and mode, and injects panel
+  notes and touches to switch them. It wraps libc calls only (no hooks into the MPC binary),
+  and switching turns itself off on untested firmware while the display keeps working.
+- **`relay/`:** a static Go binary on the MPC. It serves the page plus `GET /events` (live
+  push), `GET /state` and `POST /cmd`. The page is embedded in the binary.
+- **`web/`:** the page: Svelte 5 and Tailwind v4, built with Vite+ into one inlined
+  `relay/web/index.html`.
+
+More detail:
+- [docs/architecture.md](docs/architecture.md): the contracts between the pieces and the panel add-in's internals.
+- [docs/qlink-layouts.md](docs/qlink-layouts.md): how the Q-Link layout works and its catalog.
+- [docs/signing.md](docs/signing.md): signing the controller script.
+- [docs/references.md](docs/references.md): MPC API references.
+- [docs/hardware-checklist.md](docs/hardware-checklist.md): what to check on hardware.
+
+## Requirements
+
+- [mise](https://mise.jdx.dev). It installs Go, Node, pnpm, Python, Lua and StyLua for this repo.
+- clang, plus `ld.lld` or a Rust toolchain (for its `rust-lld`), to cross-compile the bridge and add-in.
+- For work on the MPC: an MPC Live III on MPC OS 3.10.x with root SSH (`ssh root@mpc-live-iii`).
+
+## Quick start
+
+```sh
+mise install          # toolchain
+mise run test         # everything, no hardware needed
+mise run dev          # the real script against a simulated MPC, relay on :6740
+```
+
+`mise run dev` lets you work on the page without an MPC, from any browser at
+`http://<your-mac>.local:6740`.
+
+## The page
+
+```sh
+mise run dev:web        # hot reload at :5173, against the relay on the MPC
+mise run dev:sim-web    # the same, against `mise run dev`
+mise run build:web      # rebuild relay/web/index.html (commit it)
+```
+
+`relay/web/index.html` is committed so the relay builds without Node. `mise run ci` fails if
+it's out of date.
+
+- **Live data and commands:** `web/src/lib/live.svelte.ts`. Browser settings: `settings.svelte.ts`.
+- **Q-Link layout:** `web/src/lib/qlinkLayout.ts` (screen grid, row/column banks, controllers)
+  and each mode's layout in `modes.ts`. See [docs/qlink-layouts.md](docs/qlink-layouts.md).
+- **Q-Link tiles:** `viewQLink()` in `web/src/lib/qlink.ts` decides each tile's kind, and
+  `web/src/components/tiles/registry.ts` maps kinds to components. A new tile type is a kind,
+  a component and one registry line.
+- **Controls tab:** buttons in `web/src/lib/controls.ts`, each sending a relay command.
+- **Theme:** colors are CSS variables in `web/src/app.css`, exposed to Tailwind as `bg-panel`,
+  `text-dim`, `border-line` and so on. Screen-size variants: `phone:`, `short:`, `compact:`,
+  `narrow:`, plus Tailwind's `portrait:` and `landscape:`.
+- **Budget:** keep the page under 100 KB gzipped (it's about 35 KB).
+
+## Working on the MPC
+
+The controller script has to be signed. Only release builders need the signing salt; users
+get pre-signed scripts in the release zip. Set it up once:
+
+```sh
+mise run mpc:bootstrap /path/to/MPC-3.10.0-Gen2-update.img   # records the salt in mise.local.toml
+mise run mpc:verify-salt                                     # checks it against Akai's own script
+```
+
+The salt is never committed, printed or shared. `mise.local.toml` is gitignored.
+
+```sh
+mise run --yes deploy    # build the release zip and install it with its own installer (restarts the MPC app)
+mise run mpc:logs        # the script's log
+mise run mpc:panel       # the panel add-in's status and log
+mise run mpc:panel-cmd qlink mode 15   # send the add-in a command
+```
+
+Coming from an install before the addin packaging? Run `mise run mpc:migrate` once first.
+
+## Releasing
+
+```sh
+mise run release    # dist/addin/ packaged as the Open MPC addin zip, checked with catalog_check
+```
+
+Publish the zip from `dist/` as a GitHub pre-release on `jhirn/mpc-sidekick` (the beta channel).
+
+## Tasks
+
+| Task | What it does |
+|---|---|
+| `test`, `lint`, `fmt`, `ci` | Tests, checks and formatting for Go, Lua, the signer and the page |
+| `dev`, `dev:web`, `dev:sim-web` | Simulator and page dev servers |
+| `build`, `dist`, `release` | Build every piece, assemble the addin folder, package the zip |
+| `deploy` | Install the release zip on the MPC (asks first) |
+| `mpc:logs`, `mpc:relay`, `mpc:panel`, `mpc:diag` | Inspect the MPC |
+| `mpc:restart`, `mpc:stop`, `mpc:uninstall` | Control the MPC app and relay, or uninstall |
+| `mpc:panel-cmd`, `mpc:qlink-probe` | Drive the panel add-in, catalog Q-Link layouts |
+| `mpc:bootstrap`, `mpc:verify-salt` | Signing setup |
+
+`mise tasks ls` lists them all.
+
+## Layout
+
+```
+addin/     panel.c (the panel add-in), addin.manifest, sidekick.conf
+bridge/    bridge.c, the script's file access
+relay/     Go relay and its tests, plus web/index.html (built, embedded)
+script/    MpcSidekick.lua and its .ini template (signed at build time)
+web/       the page source
+tests/     mock_mpc.lua (fake MPC API) and run.lua (script tests)
+tools/     signer, simulator, relay launcher, Open MPC tooling, Q-Link probe
+docs/      architecture, Q-Link layouts, signing, references, hardware checklist
+```
+
+## Commits
+
+Commit directly to `main`, one commit per change, with a message that says why.
