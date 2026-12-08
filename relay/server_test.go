@@ -291,3 +291,28 @@ func TestQLinkEditsBecomeScriptCommands(t *testing.T) {
 		res.Body.Close()
 	}
 }
+
+func TestKnobTurnsGoToPanelFile(t *testing.T) {
+	r, srv := newTestServer(t)
+	res, err := http.PostForm(srv.URL+"/cmd", url.Values{"a": {"knob"}, "bank": {"2"}, "knob": {"4"}, "n": {"-7"}})
+	if err != nil || res.StatusCode != http.StatusOK {
+		t.Fatalf("%v %v", err, res.Status)
+	}
+	res.Body.Close()
+	b, _ := os.ReadFile(filepath.Join(r.Dir, "panel-cmd"))
+	if !strings.HasSuffix(strings.TrimSpace(string(b)), " qlink turn 2 4 -7") {
+		t.Fatalf("panel-cmd = %q", b)
+	}
+	for _, f := range []url.Values{
+		{"a": {"knob"}, "bank": {"5"}, "knob": {"1"}, "n": {"1"}},
+		{"a": {"knob"}, "bank": {"1"}, "knob": {"0"}, "n": {"1"}},
+		{"a": {"knob"}, "bank": {"1"}, "knob": {"1"}, "n": {"0"}},
+		{"a": {"knob"}, "bank": {"1"}, "knob": {"1"}, "n": {"128"}},
+	} {
+		res, err := http.PostForm(srv.URL+"/cmd", f)
+		if err != nil || res.StatusCode != http.StatusBadRequest {
+			t.Fatalf("%v: want 400, got %v %v", f, err, res.Status)
+		}
+		res.Body.Close()
+	}
+}

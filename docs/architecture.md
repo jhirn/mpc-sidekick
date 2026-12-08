@@ -112,6 +112,14 @@ touches through libinput's own epoll set, so `epoll_ctl` is wrapped too: when li
 the touchscreen, the add-in adds an eventfd to the same set with the same registration data.
 When that fires, libinput reads the touch fd and gets the queued events from `read()`.
 
+**Q-Link knobs** (Live III, 3.10.1): knob k (0-3, top to bottom) sends note `0x54+k` while
+touched and relative turns on CC `0x10+k` (`01`-`3f` clockwise, `7f` down counter-clockwise),
+a message every ~10 ms. The app ignores turns until the touch has registered (the add-in
+waits 120 ms), and one message may carry several steps (the add-in sends up to ±10).
+`qlink turn <bank> <knob> <steps>` selects the bank if needed, touches the knob, turns it and
+lets go after 400 ms without turns. The app also handles only the first MIDI message of a
+read, so the add-in hands out injected bytes one message per `read()`.
+
 Tile numbers, as the page names them: 1 Volume, 2 Send 1, 3 Send 3, 4 Project 1, 5 Track,
 6 Pad Scene, 7 MIDI, 8 Step Seq, 9 Pan, 10 Send 2, 11 Send 4, 12 Project 2, 13 Track FX,
 14 Pad Param, 15 Screen. The mode is unknown (`null`) until one is picked, unless a value
@@ -150,7 +158,7 @@ drop-in is in `/run`, so Addin Restore re-applies it after a reboot.
 | GET | `/events` | Server-Sent Events: one `data: <same JSON as /state>` per change, plus a 1 s heartbeat |
 | GET | `/state` | `{"age_ms": N, "state": {…}}`; polling fallback. `age_ms` > 3000 means the script is stale |
 | POST | `/cmd` | form field `a` = `new` (script), or `bank-next`, `bank-prev`, `bank-1`…`bank-4`, `mode-1`…`mode-15` (panel add-in) → `{"seq": N}` |
-| POST | `/cmd` | `a=qset&q=<0-15>&v=<0-1>` sets a Q-Link's value; `a=qtwist&q=<0-15>&n=<±1-127>` turns it n steps (script) |
+| POST | `/cmd` | `a=knob&bank=<1-4>&knob=<1-4>&n=<±1-127>` turns a Q-Link knob (panel add-in); `a=qtwist&q=<0-15>&n=<±1-127>` and `a=qset&q=<0-15>&v=<0-1>` use the script's `Twist` / `SetValue` (units per parameter, see references.md) |
 
 ## Latency
 

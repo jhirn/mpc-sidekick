@@ -50,6 +50,22 @@ func qlinkCommand(req *http.Request) (string, error) {
 	return fmt.Sprintf("qtwist %d %d", q, n+128), nil
 }
 
+// knobCommand turns a knob turn from the page into a panel add-in command, or "" if it isn't one.
+//
+//	a=knob&bank=<1-4>&knob=<1-4>&n=<-127-127, not 0> -> "qlink turn <bank> <knob> <n>"
+func knobCommand(req *http.Request) (string, error) {
+	if strings.TrimSpace(req.FormValue("a")) != "knob" {
+		return "", nil
+	}
+	bank, err1 := strconv.Atoi(req.FormValue("bank"))
+	knob, err2 := strconv.Atoi(req.FormValue("knob"))
+	n, err3 := strconv.Atoi(req.FormValue("n"))
+	if err1 != nil || err2 != nil || err3 != nil || bank < 1 || bank > 4 || knob < 1 || knob > 4 || n < -127 || n > 127 || n == 0 {
+		return "", errors.New("bank and knob must be 1-4, n -127-127 and not 0")
+	}
+	return fmt.Sprintf("qlink turn %d %d %d", bank, knob, n), nil
+}
+
 // Commands for the panel add-in (addin/panel.c): page action -> panel-cmd line.
 var panelCommands = map[string]string{
 	"bank-next": "qlink next",
@@ -311,9 +327,18 @@ func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if qcmd != "" {
+	kcmd, err := knobCommand(req)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if qcmd != "" || kcmd != "" {
 		// Sent many times a second while dragging: not logged.
-		seq, err = r.Enqueue(qcmd)
+		if kcmd != "" {
+			seq, err = r.EnqueuePanel(kcmd)
+		} else {
+			seq, err = r.Enqueue(qcmd)
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

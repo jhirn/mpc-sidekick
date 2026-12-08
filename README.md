@@ -34,9 +34,10 @@ surface you can extend.
 - **Q-Link view:** all 16 Q-Links in a 4x4 grid with their live values: meters for levels,
   on/off indicators for switches. The active bank is highlighted and laid out as a row or a
   column, matching the MPC for the current mode.
-- **Adjust Q-Links from the page:** drag a tile up or down to change its value (hold Shift for
-  fine control), or use the mouse wheel to turn it a step at a time like the knob. It works on
-  all 16 Q-Links, whichever bank is active. Tap a tile to select its bank.
+- **Adjust Q-Links from the page:** drag a tile up or down, or use the mouse wheel, to turn it
+  exactly like the MPC's own knob (a faster drag turns further; hold Shift for slow, exact
+  steps). The page selects the knob's bank for you. Tap a tile to select its bank. On
+  untested firmware, without the panel add-in's control, some parameters step coarsely.
 - **Bank and mode switching:** pick the Q-Link bank (A–D) and any of the 15 Q-Link modes from
   the page. Project 1/2, Track, Pad Scene, Pad Param and Screen switch instantly. The other
   modes briefly flash the MPC's Q-Link overlay while they switch.

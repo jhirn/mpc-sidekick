@@ -3,13 +3,13 @@
 
 import { Demo } from "./demo";
 import { bankLayout } from "./modes";
-import { bankOf, LIVE_ONE } from "./qlinkLayout";
+import { bankOf, bankQLinks, LIVE_ONE } from "./qlinkLayout";
 import { validQlinkIndex } from "./qlink";
 import { settings } from "./settings.svelte";
 import type { MpcState, Panel, Payload } from "./types";
 
 export type Dot = "" | "ok" | "warn" | "bad";
-const QSET_MS = 60;
+const TURN_MS = 40; // at most one batch of knob turns this often
 
 class Live {
   // ---- what the page renders
@@ -81,48 +81,44 @@ class Live {
     }
   }
 
-  // ---- Q-Link values. Edits go out one request at a time, so they reach the MPC in order:
-  // while one is in flight, newer ones collect (the newest value per Q-Link, twist steps summed)
-  // and go out together when it's done, at most every QSET_MS.
-  private qsetPending = new Map<number, number>();
-  private twistPending = new Map<number, number>();
-  private qsetBusy = false;
-  /** Set Q-Link i (0-15) to v (0-1 of its range). */
-  setQlink(i: number, v: number) {
-    v = Math.min(1, Math.max(0, v));
-    if (this.demo) return this.demoData.setValue(i, v);
-    this.twistPending.delete(i);
-    this.qsetPending.set(i, v);
-    void this.flushQlinks();
-  }
-  /** Turn Q-Link i by n steps, like its knob (negative: down). */
-  twistQlink(i: number, n: number) {
+  // ---- Q-Link values, turned like the MPC's own knobs: with the panel add-in, the page turns
+  // the real knob (selecting its bank first), so every parameter steps as it does on the MPC.
+  // Without it, the script's Twist, which steps some parameters coarsely or not at all.
+  // Turns go out one request at a time, in order; steps that pile up meanwhile are summed.
+  private turnPending = new Map<number, number>();
+  private turnBusy = false;
+  /** Turn Q-Link i (0-15) by n knob steps (negative: counter-clockwise). */
+  turnQlink(i: number, n: number) {
     n = Math.round(n);
     if (!n) return;
     if (this.demo) return this.demoData.twist(i, Math.max(-127, Math.min(127, n)));
-    this.twistPending.set(i, (this.twistPending.get(i) ?? 0) + n);
-    void this.flushQlinks();
+    this.turnPending.set(i, (this.turnPending.get(i) ?? 0) + n);
+    void this.flushTurns();
   }
-  private async flushQlinks() {
-    if (this.qsetBusy) return;
-    this.qsetBusy = true;
+  private async flushTurns() {
+    if (this.turnBusy) return;
+    this.turnBusy = true;
     try {
-      while (this.qsetPending.size || this.twistPending.size) {
+      while (this.turnPending.size) {
         const started = Date.now();
-        const sets = [...this.qsetPending];
-        const twists = [...this.twistPending];
-        this.qsetPending.clear();
-        this.twistPending.clear();
-        for (const [i, v] of sets) await this.send("qset", { q: String(i), v: v.toFixed(3) });
-        for (const [i, n] of twists) {
-          const steps = Math.max(-127, Math.min(127, n));
-          if (steps) await this.send("qtwist", { q: String(i), n: String(steps) });
+        const turns = [...this.turnPending];
+        this.turnPending.clear();
+        for (const [i, total] of turns) {
+          const n = Math.max(-127, Math.min(127, total));
+          if (!this.canSelectBank) {
+            await this.send("qtwist", { q: String(i), n: String(n) });
+            continue;
+          }
+          const bank = bankOf(this.layout, i);
+          const knob = bankQLinks(this.layout, bank).indexOf(i) + 1;
+          this.bank = bank;
+          await this.send("knob", { bank: String(bank + 1), knob: String(knob), n: String(n) });
         }
-        const wait = QSET_MS - (Date.now() - started);
+        const wait = TURN_MS - (Date.now() - started);
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       }
     } finally {
-      this.qsetBusy = false;
+      this.turnBusy = false;
     }
   }
 

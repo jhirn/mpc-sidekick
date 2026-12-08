@@ -116,12 +116,9 @@ export class Demo {
     t.name = this.tracks[t.index];
     this.newPage();
   }
-  setValue(i: number, v: number) {
-    this.vals[i] = v;
-    this.emit();
-  }
   twist(i: number, n: number) {
-    this.setValue(i, Math.max(0, Math.min(1, this.vals[i] + n / 128)));
+    this.vals[i] = Math.max(0, Math.min(1, this.vals[i] + n / 128));
+    this.emit();
   }
   private newPage() {
     this.vals = Array.from({ length: 16 }, () => Math.random());

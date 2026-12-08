@@ -366,11 +366,26 @@ static int inject(const u8 *b, int n) {
 	return 1;
 }
 
-// Called instead of the real read when injected bytes are waiting.
+// Length of the MIDI message starting at q[qh]: the real panel delivers one per read, and
+// the app handles only the first message of a read (a burst of knob turns in one read
+// counted as a single tick).
+static usize q_msg_len(void) {
+	usize avail = (qt - qh) % sizeof q;
+	u8 s = q[qh];
+	if (s == 0xf0) {
+		for (usize i = 1; i < avail; i++)
+			if (q[(qh + i) % sizeof q] == 0xf7) return i + 1;
+		return avail;
+	}
+	usize len = s >= 0xc0 && s <= 0xdf ? 2 : s >= 0x80 && s <= 0xef ? 3 : 1;
+	return len < avail ? len : avail;
+}
+
+// Called instead of the real read when injected bytes are waiting: one message per call.
 static ssize q_read(u8 *buf, usize cap) {
 	lock();
-	usize n = 0;
-	while (qh != qt && n < cap) {
+	usize n = 0, len = qh != qt ? q_msg_len() : 0;
+	while (qh != qt && n < cap && n < len) {
 		buf[n++] = q[qh];
 		qh = (qh + 1) % sizeof q;
 	}
@@ -834,6 +849,61 @@ static void select_mode(int mode) {
 	say(m);
 }
 
+// Q-Link knobs k = 0-3, top to bottom (Live III): touching sends note 0x54+k, turning sends
+// CC 0x10+k with a relative value (1-63 clockwise, 127 down counter-clockwise). The app only
+// counts turns once the touch has registered, and one message can carry several steps.
+#define NOTE_KNOB_TOUCH 0x54
+#define CC_KNOB 0x10
+#define KNOB_TOUCH_MS 120 // touch -> first turn
+#define KNOB_IDLE_MS 400  // last turn -> release
+#define KNOB_MAX_STEP 10  // steps per message
+static int knob_touched = -1;
+static long knob_release_at;
+
+static void knob_release(void) {
+	if (knob_touched < 0) return;
+	u8 off[] = {0x80, (u8)(NOTE_KNOB_TOUCH + knob_touched), 0x00};
+	inject(off, 3);
+	knob_touched = -1;
+}
+
+static void qlink(const char *arg);
+
+// Turn knob (1-4) of bank (1-4) by steps, as a hand on the knob would: select the bank,
+// touch the knob, turn, and let go after KNOB_IDLE_MS without turns.
+static void turn(int bank, int knob, int steps) {
+	char m[64];
+	if (qlink_held) {
+		say("qlink turn: the Q-Link button is held on the MPC; not touching it");
+		return;
+	}
+	if (overlay() < 0) {
+		say("qlink turn: a popup is open on the MPC; not touching it");
+		return;
+	}
+	if (st.bank != bank) {
+		knob_release();
+		snprintf(m, sizeof m, "bank %d", bank);
+		qlink(m);
+		if (st.bank != bank) return;
+	}
+	int k = knob - 1;
+	if (knob_touched != k) {
+		knob_release();
+		u8 on[] = {0x90, (u8)(NOTE_KNOB_TOUCH + k), 0x7f};
+		if (!inject(on, 3)) return;
+		knob_touched = k;
+		sleep_ms(KNOB_TOUCH_MS);
+	}
+	while (steps) {
+		int n = steps > KNOB_MAX_STEP ? KNOB_MAX_STEP : steps < -KNOB_MAX_STEP ? -KNOB_MAX_STEP : steps;
+		u8 cc[] = {0xb0, (u8)(CC_KNOB + k), (u8)(n > 0 ? n : 128 + n)};
+		if (!inject(cc, 3)) break;
+		steps -= n;
+	}
+	knob_release_at = now_ms() + KNOB_IDLE_MS;
+}
+
 static void qlink(const char *arg) {
 	char m[96];
 	if (prefix(arg, "mode ")) {
@@ -845,6 +915,21 @@ static void qlink(const char *arg) {
 	}
 	if (!can_select()) {
 		say("qlink: bank selection is off (gate closed, or no bank LED seen yet)");
+		return;
+	}
+	if (prefix(arg, "turn ")) { // turn <bank 1-4> <knob 1-4> <steps -127..127, not 0>
+		const char *p = arg + 5;
+		int bank = *p >= '1' && *p <= '4' && p[1] == ' ' ? *p - '0' : 0;
+		int knob = bank && p[2] >= '1' && p[2] <= '4' && p[3] == ' ' ? p[2] - '0' : 0;
+		int sign = 1, n = 0;
+		p += 4;
+		if (*p == '-') sign = -1, p++;
+		for (; *p >= '0' && *p <= '9' && n < 1000; p++) n = n * 10 + (*p - '0');
+		if (!knob || *p || n < 1 || n > 127) {
+			say("qlink turn: expects <bank 1-4> <knob 1-4> <steps -127..127>");
+			return;
+		}
+		turn(bank, knob, sign * n);
 		return;
 	}
 	int steps = 0; // forward presses; negative = backward
@@ -969,6 +1054,7 @@ static void *control(void *arg) {
 			read_cmds(0);
 		}
 		if (in < 0) read_cmds(0);
+		if (knob_touched >= 0 && now_ms() >= knob_release_at) knob_release();
 		if (st.mode != saved_mode) {
 			saved_mode = st.mode;
 			char b[8];
@@ -1097,7 +1183,10 @@ static void install_script(void) {
 		snprintf(docs, sizeof docs, "%s/MPC Documents", USER_ROOTS[i]);
 		if (access(docs, 0) == 0) root = USER_ROOTS[i];
 	}
-	if (!root) return say("no MPC Documents folder found; the controller script isn't installed");
+	if (!root) {
+		say("no MPC Documents folder found; the controller script isn't installed");
+		return;
+	}
 	char dev[300], from[400], to[400];
 	snprintf(dev, sizeof dev, "%s/Devices", docs);
 	mkdir(dev, 0755);
@@ -1109,7 +1198,10 @@ static void install_script(void) {
 		snprintf(from, sizeof from, "%s/" SCRIPT_NAME "%s", addin_dir, ext[i]);
 		snprintf(to, sizeof to, "%s/" SCRIPT_NAME "%s", dev, ext[i]);
 		if (access(from, 0) != 0 || same_file(from, to)) continue;
-		if (!copy_file(from, to)) return say("couldn't copy the controller script to the Devices folder");
+		if (!copy_file(from, to)) {
+			say("couldn't copy the controller script to the Devices folder");
+			return;
+		}
 		changed = 1;
 	}
 	if (changed) {
