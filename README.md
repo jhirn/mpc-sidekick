@@ -1,9 +1,12 @@
 # MPC Sidekick
 
-A second screen for the Akai MPC Live III. Open a page on an iPad, phone or any browser on your
-network to see all 16 Q-Links, each one's name and current value, laid out the way the MPC
-lays them out. From the page you can also switch the MPC's Q-Link bank and Q-Link mode, and
-create a new track.
+An open relay for the Akai MPC Live III, part controller script and part add-on. It serves a
+static web page that shows supplemental information from the MPC, mainly its Q-Links, and
+that you can build your own workflows on top of.
+
+It started as a way to get more out of the Q-Links: see all 16 at once with their names and
+live values on any browser, laid out the way the MPC lays them out, and switch the Q-Link bank
+and mode from the page.
 
 > **Beta.** Tested on an MPC Live III running MPC OS 3.10.1. Other models and firmware
 > versions are untested: the page should still show the Q-Links, and bank and mode switching
@@ -30,7 +33,7 @@ create a new track.
 - **Bank and mode switching:** pick the Q-Link bank (A–D) and any of the 15 Q-Link modes from
   the page. Project 1/2, Track, Pad Scene, Pad Param and Screen switch instantly. The other
   modes briefly flash the MPC's Q-Link overlay while they switch.
-- **Controls tab:** a **New Track** button, with more MPC buttons planned (see the roadmap).
+- **Controls tab:** a place for extra MPC buttons (planned, see the roadmap).
 - **Works everywhere:** a single small web page (~35 KB) with live updates. On an iPad, use
   Share → Add to Home Screen for a full-screen app.
 
@@ -69,8 +72,8 @@ effect after the MPC app restarts.
 
 ## Safety
 
-- **No login.** Anyone who can reach the page can see your Q-Links, switch banks and modes,
-  and create tracks. Keep `bind=127.0.0.1` on networks you don't trust.
+- **No login.** Anyone who can reach the page can see your Q-Links and send the MPC its
+  commands, like switching banks and modes. Keep `bind=127.0.0.1` on networks you don't trust.
 - **Switching is limited to tested firmware.** On other firmware the page still shows the
   Q-Links, but bank and mode switching turn off. Set `control=0` to turn switching off
   everywhere.
