@@ -98,7 +98,16 @@ screens, e.g. Browser, behave differently) the add-in releases without tapping: 
 would land on the screen underneath, and a long hold doesn't count as a bank press. It also
 refuses while any other popup is open. Switches start at least 2 s after the previous
 release: closer than that, the tap after a mode change was often lost. Mode commands that
-queue up meanwhile collapse to the newest. The app reads
+queue up meanwhile collapse to the newest.
+
+Six modes skip the overlay. The Live III has no Q-Link mode buttons, but its firmware takes
+the MPC One Gen 2's (notes from QEngine's `mpcsurface`): `0x3b` Project, `0x3c` Track, `0x3d`
+Pad Scene, `0x3e` Pad Param, `0x3f` Screen. They switch at once. Project opens Project 1 from
+any other mode and toggles 1 <-> 2 when pressed again, so Project 2 is two presses unless the
+MPC is already on Project 1. Nearby notes (`0x38`-`0x3a`, `0x40`-`0x45`) did nothing, so
+Volume, Pan, Sends, MIDI, Step Seq and Track FX still need the overlay.
+
+The app reads
 touches through libinput's own epoll set, so `epoll_ctl` is wrapped too: when libinput adds
 the touchscreen, the add-in adds an eventfd to the same set with the same registration data.
 When that fires, libinput reads the touch fd and gets the queued events from `read()`.

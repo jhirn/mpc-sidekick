@@ -117,7 +117,7 @@ struct epoll_event { // aarch64: not packed, data at offset 8
 static const char *const TESTED[] = {"20261106132031"};
 static const char *const TESTED_DEVICES[] = {"ACVG"};
 
-#define VERSION "0.4.0"
+#define VERSION "0.5.0"
 
 // ------------------------------------------------------------- real calls ---
 
@@ -737,8 +737,52 @@ static int overlay(void) {
 	return prefix(b, "{\"popup\":\"Q-Links\"") ? 1 : -1;
 }
 
+// Q-Link mode buttons. The Live III has none, but its firmware takes the MPC One Gen 2's
+// (notes from QEngine's mpcsurface): they switch at once, with no overlay. Project opens
+// Project 1 from any other mode and toggles 1 <-> 2 when pressed again. The other modes
+// have no button and go through the overlay.
+static u8 mode_button(int mode) {
+	switch (mode) {
+	case 4: case 12: return 0x3b; // Project 1, Project 2
+	case 5: return 0x3c;          // Track
+	case 6: return 0x3d;          // Pad Scene
+	case 14: return 0x3e;         // Pad Param
+	case 15: return 0x3f;         // Screen
+	}
+	return 0;
+}
+static int button_gap_ms = 150; // between Project presses; "bgap <ms>" changes it (development)
+
+static void press_mode_button(int mode) {
+	u8 note = mode_button(mode);
+	u8 on[] = {0x90, note, 0x7f}, off[] = {0x80, note, 0x00};
+	// Project 2 needs Project 1 first, unless that's where the MPC already is.
+	int presses = mode == 12 && st.mode != 4 ? 2 : 1;
+	for (int i = 0; i < presses; i++) {
+		if (i) sleep_ms(button_gap_ms);
+		if (!inject(on, 3)) return;
+		sleep_ms(30);
+		inject(off, 3);
+	}
+	__atomic_store_n(&st.mode, mode, __ATOMIC_RELEASE);
+	qlink_released_at = now_ms(); // an overlay switch right after waits its gap from here
+	char m[64];
+	snprintf(m, sizeof m, "qlink mode %d: pressed its mode button x%d", mode, presses);
+	say(m);
+}
+
 static void select_mode(int mode) {
 	char m[96];
+	if (mode_button(mode) && can_select()) {
+		if (qlink_held) {
+			say("qlink mode: the Q-Link button is held on the MPC; not touching it");
+			return;
+		}
+		// Let a switch through the overlay finish first.
+		for (long t = now_ms(); overlay() > 0 && now_ms() - t < 1500;) sleep_ms(15);
+		press_mode_button(mode);
+		return;
+	}
 	if (!can_select_mode()) {
 		say("qlink mode: mode selection is off (gate closed, or no touchscreen registered)");
 		return;
@@ -851,6 +895,10 @@ static void run(const char *c) {
 		int v = 0;
 		for (const char *p = c + 4; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
 		if (v <= 3000) gap_ms = v;
+	} else if (prefix(c, "bgap ")) {
+		int v = 0;
+		for (const char *p = c + 5; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
+		if (v <= 3000) button_gap_ms = v;
 	} else if (prefix(c, "trace ")) {
 		trace_set(c[6] == '1');
 	}
