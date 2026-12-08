@@ -36,7 +36,7 @@
   {/each}
   {#each Array.from({ length: 16 }, (_, i) => i) as i (i)}
     <div style={cell(i)} class="z-10 grid min-h-0 min-w-0 p-[3px] phone:p-0.5 short:p-0.5">
-      <QLinkCell q={live.mpc?.qlinks?.[i]} onselect={() => live.selectBank(bankOf(live.layout, i))} />
+      <QLinkCell q={live.mpc?.qlinks?.[i]} index={i} onselect={() => live.selectBank(bankOf(live.layout, i))} />
     </div>
   {/each}
 </div>

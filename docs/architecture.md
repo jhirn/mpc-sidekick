@@ -150,6 +150,7 @@ drop-in is in `/run`, so Addin Restore re-applies it after a reboot.
 | GET | `/events` | Server-Sent Events: one `data: <same JSON as /state>` per change, plus a 1 s heartbeat |
 | GET | `/state` | `{"age_ms": N, "state": {…}}`; polling fallback. `age_ms` > 3000 means the script is stale |
 | POST | `/cmd` | form field `a` = `new` (script), or `bank-next`, `bank-prev`, `bank-1`…`bank-4`, `mode-1`…`mode-15` (panel add-in) → `{"seq": N}` |
+| POST | `/cmd` | `a=qset&q=<0-15>&v=<0-1>` sets a Q-Link's value; `a=qtwist&q=<0-15>&n=<±1-127>` turns it n steps (script) |
 
 ## Latency
 

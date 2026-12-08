@@ -3,12 +3,15 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +19,36 @@ import (
 
 // Commands the page may send. The script owns what each one does.
 var allowedCommands = map[string]bool{"new": true}
+
+// qlinkCommand turns a Q-Link edit from the page into a script command, or "" if it isn't one.
+//
+//	a=qset&q=<0-15>&v=<0-1>        -> "qset <q> <hi> <lo>"   (v as 0-1000, split into bytes)
+//	a=qtwist&q=<0-15>&n=<-127-127> -> "qtwist <q> <n+128>"
+//
+// The script's bridge reads numbers 0-255 only, hence the encoding.
+func qlinkCommand(req *http.Request) (string, error) {
+	action := strings.TrimSpace(req.FormValue("a"))
+	if action != "qset" && action != "qtwist" {
+		return "", nil
+	}
+	q, err := strconv.Atoi(req.FormValue("q"))
+	if err != nil || q < 0 || q > 15 {
+		return "", errors.New("q must be 0-15")
+	}
+	if action == "qset" {
+		v, err := strconv.ParseFloat(req.FormValue("v"), 64)
+		if err != nil || math.IsNaN(v) || v < 0 || v > 1 {
+			return "", errors.New("v must be 0-1")
+		}
+		m := int(math.Round(v * 1000))
+		return fmt.Sprintf("qset %d %d %d", q, m/256, m%256), nil
+	}
+	n, err := strconv.Atoi(req.FormValue("n"))
+	if err != nil || n < -127 || n > 127 || n == 0 {
+		return "", errors.New("n must be -127-127, not 0")
+	}
+	return fmt.Sprintf("qtwist %d %d", q, n+128), nil
+}
 
 // Commands for the panel add-in (addin/panel.c): page action -> panel-cmd line.
 var panelCommands = map[string]string{
@@ -273,7 +306,22 @@ func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
 
 	action := strings.TrimSpace(req.FormValue("a"))
 	var seq int64
-	var err error
+	qcmd, err := qlinkCommand(req)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if qcmd != "" {
+		// Sent many times a second while dragging: not logged.
+		seq, err = r.Enqueue(qcmd)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"seq":%d}`, seq)
+		return
+	}
 	if panelCmd, ok := panelCommands[action]; ok {
 		seq, err = r.EnqueuePanel(panelCmd)
 	} else if allowedCommands[action] {

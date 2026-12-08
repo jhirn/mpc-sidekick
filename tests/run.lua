@@ -146,6 +146,32 @@ test("only supported commands execute", function()
 	assert(count(f.world.calls, "CreateTrack") == 2, "appended command not run exactly once")
 end)
 
+test("qset and qtwist change a Q-Link's value", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	-- qset 3 to 500/1000 (1*256 + 244); qtwist 7 by +4 (132 - 128)
+	writeFile(TMP .. "/cmd", "600 qset 3 1 244\n601 qtwist 7 132\n")
+	MpcSidekick.HandleTimer()
+	assert(f.world.qlinks[3].pos == 0.5, "qset: " .. tostring(f.world.qlinks[3].pos))
+	local want = 7 / 15 + 4 / 128
+	assert(math.abs(f.world.qlinks[7].pos - want) < 1e-9, "qtwist: " .. tostring(f.world.qlinks[7].pos))
+	-- an out-of-range Q-Link and a near-miss name change nothing; too-big numbers clamp
+	writeFile(TMP .. "/cmd", "602 qset 16 3 232\n603 qsetx 0 3 232\n604 qset 0 999 999\n")
+	MpcSidekick.HandleTimer()
+	assert(f.world.qlinks[0].pos == 1, "qset clamps to 1: " .. tostring(f.world.qlinks[0].pos))
+	assert(f.world.qlinks[15].pos == 1, "Q-Link 16 untouched")
+end)
+
+test("the state's p is the Q-Link's normalized value", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	f.world.qlinks[2].pos = 0.25
+	MpcSidekick.HandleTimer()
+	assert(contains(readFile(TMP .. "/state.json"), '"p":0.250'), readFile(TMP .. "/state.json"))
+end)
+
 test("unknown actions are ignored", function()
 	reset()
 	local f = mock.loadScript(TMP)

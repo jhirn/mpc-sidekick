@@ -44,6 +44,13 @@ device. The active Q-Link bank/mode is **not** reachable from the controller-scr
 - `controlSurface.qlinks[i]` exposes `GetPosition`, `GetTargetName`, `GetValue`,
   `GetValueString`, `SetPosition`, `SetValue`, `Touch`, `Twist` (+ `TargetName` /
   `ValueString` properties). **No `IsTouched`, no bank/active flag.**
+- The Q-Link functions are **bound**: call `q.SetValue(0.5)`, not `q:SetValue(0.5)` (passing `q`
+  as the first argument reads it as 0: `SetPosition` then zeroes the Q-Link). Measured on
+  METRONOME LEVEL (device, 3.10.1.12, 2026-12-08):
+  - `GetValue()` is the normalized position, 0-1, current. `GetPosition()` is 0-127 and lags.
+  - `SetValue(v)` sets the normalized position (0-1) at once, any of the 16, any bank.
+  - `Twist(n)` turns it n steps, like the knob (1 step = 1/128 here).
+  - `SetPosition(n)` sets 0-127.
 - `engineMode` exposes `CurrentMode`, `CurrentPopup`, `RequestModeChange` — engine mode
   only, nothing Q-Link.
 - No `currentQLinkMode`, `QLinkMode`, `CurrentBank` or similar on `controlSurface`,

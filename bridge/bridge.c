@@ -8,7 +8,9 @@
 //
 //   sidekick_write(dir, json)      -> 1 value if state.json was replaced, else 0
 //   sidekick_skip(dir)             -> 0 values; forgets commands queued so far
-//   sidekick_poll(dir, 0, 0, 0)    -> 0 none, 1 new
+//   sidekick_poll(dir, 0, 0, 0)    -> 0 none, 1 new, 2 qset, 3 qtwist
+//   sidekick_arg(k, <255 pads>)    -> the last polled command's argument k (1-4, 0-255),
+//                                     as that many values
 //
 // No headers: it is cross-compiled without a Linux sysroot.
 
@@ -114,11 +116,14 @@ int sidekick_write(void *L) {
 }
 
 static unsigned long last; // highest command seq seen
+#define NARGS 4
+static int cmd_args[NARGS]; // the last polled command's numeric arguments, 0-255
 
-// Next command after `last`: 1 new. Lines are "<seq> <action>".
+// Next command after `last`: its 1-based index in names, 0 for none.
+// Lines are "<seq> <action>[ <n>...]", up to NARGS numbers 0-255 after the action.
 static int next_command(const void *L, int nargs) {
 	// Order must match POLL in MpcSidekick.lua.
-	static const char *const names[] = {"new"};
+	static const char *const names[] = {"new", "qset", "qtwist"};
 	char p[256], buf[4096];
 	if (!path(L, nargs, "/cmd", p)) return 0;
 	int fd = open(p, 0);
@@ -131,14 +136,23 @@ static int next_command(const void *L, int nargs) {
 		unsigned long seq = 0;
 		while (*c >= '0' && *c <= '9') seq = seq * 10 + (unsigned long)(*c++ - '0');
 		if (*c == ' ') c++;
-		const char *word = c;
+		const char *word = c, *end = c;
+		while (*end && *end != ' ' && *end != '\n') end++;
 		while (*c && *c != '\n') c++;
 		if (seq > last) {
 			last = seq;
 			for (int k = 0; k < (int)(sizeof names / sizeof names[0]); k++) {
 				const char *a = word, *b = names[k];
 				while (*b && *a == *b) a++, b++;
-				if (!*b && a == c) return k + 1;
+				if (*b || a != end) continue;
+				int i;
+				for (i = 0; i < NARGS; i++) cmd_args[i] = 0;
+				for (i = 0; i < NARGS && *a == ' '; i++) {
+					int v = 0;
+					for (a++; *a >= '0' && *a <= '9'; a++) v = v > 255 ? 256 : v * 10 + (*a - '0');
+					cmd_args[i] = v > 255 ? 255 : v;
+				}
+				return k + 1;
 			}
 		}
 		if (*c) c++;
@@ -154,6 +168,17 @@ int sidekick_skip(void *L) {
 }
 
 int sidekick_poll(void *L) { return next_command(L, 4); }
+
+// sidekick_arg(k, <255 pads>): the last polled command's argument k (1-NARGS), returned
+// as that many values, which the script counts with select("#", ...).
+#define ARG_PADS 255
+int sidekick_arg(void *L) {
+	size len;
+	const u8 *k = arg(L, 1 + ARG_PADS, 1, &len);
+	u8 c;
+	if (!k || len != 1 || !peek(&c, k, 1) || c < '1' || c > '0' + NARGS) return 0;
+	return cmd_args[c - '1'];
+}
 
 // Start the relay through its existing duplicate-safe launcher.
 int sidekick_start(void *L) {

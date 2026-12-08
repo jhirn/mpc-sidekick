@@ -9,6 +9,7 @@ import { settings } from "./settings.svelte";
 import type { MpcState, Panel, Payload } from "./types";
 
 export type Dot = "" | "ok" | "warn" | "bad";
+const QSET_MS = 60;
 
 class Live {
   // ---- what the page renders
@@ -66,18 +67,41 @@ class Live {
   }
 
   // ---------------------------------------------------------------- commands
-  async send(action: string) {
+  async send(action: string, args: Record<string, string> = {}) {
     if (this.demo) return this.demoData.command(action);
     try {
       const r = await fetch("/cmd", {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "a=" + encodeURIComponent(action),
+        body: new URLSearchParams({ a: action, ...args }).toString(),
       });
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) {
       this.setStatus("bad", "Command failed", `Couldn't send '${action}': ${(e as Error).message}`);
     }
+  }
+
+  // ---- Q-Link values. A drag sends at most one value per Q-Link every QSET_MS, the newest.
+  private qsetPending = new Map<number, number>();
+  private qsetTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Set Q-Link i (0-15) to v (0-1 of its range). */
+  setQlink(i: number, v: number) {
+    v = Math.min(1, Math.max(0, v));
+    if (this.demo) return this.demoData.setValue(i, v);
+    this.qsetPending.set(i, v);
+    this.qsetTimer ??= setTimeout(() => this.flushQset(), QSET_MS);
+  }
+  private flushQset() {
+    this.qsetTimer = undefined;
+    for (const [i, v] of this.qsetPending) this.send("qset", { q: String(i), v: v.toFixed(3) });
+    this.qsetPending.clear();
+  }
+  /** Turn Q-Link i by n steps, like its knob (negative: down). */
+  twistQlink(i: number, n: number) {
+    n = Math.max(-127, Math.min(127, Math.round(n)));
+    if (!n) return;
+    if (this.demo) return this.demoData.twist(i, n);
+    this.send("qtwist", { q: String(i), n: String(n) });
   }
 
   selectBank(bank: number) {

@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { live } from "../lib/live.svelte";
   import { viewQLink } from "../lib/qlink";
   import type { QLink } from "../lib/types";
   import { TILES } from "./tiles/registry";
 
-  let { q, onselect }: { q: QLink | undefined; onselect: () => void } = $props();
+  let { q, index, onselect }: { q: QLink | undefined; index: number; onselect: () => void } = $props();
 
   let view = $derived(viewQLink(q?.n ?? "", q?.v ?? "", q?.p));
   let Tile = $derived(TILES[view.kind]);
@@ -19,15 +20,82 @@
     }
     lastKey = key;
   });
+
+  // Tap: select the bank. Drag up/down: set the value (a full sweep is SWEEP_PX, four times
+  // that with Shift for fine control). Mouse wheel: turn it a step at a time, like the knob.
+  const SWEEP_PX = 240;
+  const START_PX = 6; // movement before a press becomes a drag
+  const WHEEL_STEP = 40; // wheel delta per knob step
+  let drag: { id: number; y: number; p0: number; moved: boolean } | null = null;
+  let preview = $state<number | null>(null); // the value being dragged to, shown until the MPC catches up
+  let previewTimer: ReturnType<typeof setTimeout> | undefined;
+  let wheelAcc = 0;
+
+  const adjustable = $derived(!view.empty && typeof q?.p === "number");
+
+  function down(e: PointerEvent) {
+    if (e.button !== 0) return;
+    drag = { id: e.pointerId, y: e.clientY, p0: q?.p ?? 0, moved: false };
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  }
+  function move(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.id || !adjustable) return;
+    const dy = drag.y - e.clientY;
+    if (!drag.moved && Math.abs(dy) < START_PX) return;
+    if (!drag.moved) {
+      // Measure from here, so crossing START_PX doesn't jump the value.
+      drag.moved = true;
+      drag.y = e.clientY;
+      return;
+    }
+    const v = Math.min(1, Math.max(0, drag.p0 + dy / (e.shiftKey ? SWEEP_PX * 4 : SWEEP_PX)));
+    clearTimeout(previewTimer);
+    preview = v;
+    live.setQlink(index, v);
+  }
+  function up(e: PointerEvent) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const moved = drag.moved;
+    drag = null;
+    if (!moved) return onselect();
+    previewTimer = setTimeout(() => (preview = null), 800);
+  }
+  function cancel() {
+    drag = null;
+    preview = null;
+  }
+
+  // Not passive: the wheel turns the Q-Link instead of scrolling the page.
+  function wheel(node: HTMLElement) {
+    const on = (e: WheelEvent) => {
+      if (!adjustable) return;
+      e.preventDefault();
+      wheelAcc -= e.deltaY;
+      const steps = Math.trunc(wheelAcc / WHEEL_STEP);
+      if (steps) {
+        wheelAcc -= steps * WHEEL_STEP;
+        live.twistQlink(index, steps);
+      }
+    };
+    node.addEventListener("wheel", on, { passive: false });
+    return { destroy: () => node.removeEventListener("wheel", on) };
+  }
 </script>
 
 <button
   type="button"
   class={[
-    "relative flex min-h-0 min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-transparent p-0 text-fg [container-type:size] phone:rounded-md short:rounded-md",
+    "relative flex min-h-0 min-w-0 cursor-pointer touch-none items-center justify-center overflow-hidden rounded-lg border p-0 text-fg select-none [container-type:size] phone:rounded-md short:rounded-md",
     flash ? "bg-cell-hi" : "bg-cell transition-[background] duration-[350ms]",
+    preview !== null ? "border-accent" : "border-transparent",
+    adjustable && "cursor-ns-resize",
   ]}
-  onclick={onselect}
+  onpointerdown={down}
+  onpointermove={move}
+  onpointerup={up}
+  onpointercancel={cancel}
+  onclick={(e) => e.detail === 0 && onselect()}
+  use:wheel
 >
   <div class="relative h-[85%] w-[85%] min-w-0">
     <div class={["qlink-name absolute top-0 left-0 w-full truncate text-center", view.empty ? "text-faint" : "text-dim"]}>
@@ -36,5 +104,9 @@
     </div>
     <Tile {view} />
   </div>
+  {#if preview !== null}
+    <div class="pointer-events-none absolute inset-y-1 right-1 w-1 rounded-full bg-line">
+      <div class="absolute inset-x-0 bottom-0 rounded-full bg-accent" style="height: {preview * 100}%"></div>
+    </div>
+  {/if}
 </button>
-

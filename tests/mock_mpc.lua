@@ -42,7 +42,18 @@ function M.new(opts)
 				return q.value
 			end,
 			GetPosition = function()
+				return math.floor(q.pos * 127)
+			end,
+			GetValue = function()
 				return q.pos
+			end,
+			SetValue = function(v)
+				q.pos = v
+				q.value = string.format("%.2f", v)
+			end,
+			Twist = function(steps)
+				q.pos = math.max(0, math.min(1, q.pos + steps / 128))
+				q.value = string.format("%.2f", q.pos)
 			end,
 			IsTouched = function()
 				return q.touched == true

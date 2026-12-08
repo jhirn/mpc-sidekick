@@ -259,3 +259,35 @@ func TestStateIncludesPanel(t *testing.T) {
 		t.Fatalf("stale panel still served: %s", b)
 	}
 }
+
+func TestQLinkEditsBecomeScriptCommands(t *testing.T) {
+	r, srv := newTestServer(t)
+	for _, f := range []url.Values{
+		{"a": {"qset"}, "q": {"3"}, "v": {"0.5"}},
+		{"a": {"qtwist"}, "q": {"15"}, "n": {"-4"}},
+	} {
+		res, err := http.PostForm(srv.URL+"/cmd", f)
+		if err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("%v: %v %v", f, err, res.Status)
+		}
+		res.Body.Close()
+	}
+	b, _ := os.ReadFile(filepath.Join(r.Dir, "cmd"))
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 2 || !strings.HasSuffix(lines[0], " qset 3 1 244") || !strings.HasSuffix(lines[1], " qtwist 15 124") {
+		t.Fatalf("cmd = %q", b)
+	}
+	for _, f := range []url.Values{
+		{"a": {"qset"}, "q": {"16"}, "v": {"0.5"}},
+		{"a": {"qset"}, "q": {"1"}, "v": {"1.5"}},
+		{"a": {"qset"}, "q": {"1"}, "v": {"NaN"}},
+		{"a": {"qtwist"}, "q": {"1"}, "n": {"0"}},
+		{"a": {"qtwist"}, "q": {"1"}, "n": {"200"}},
+	} {
+		res, err := http.PostForm(srv.URL+"/cmd", f)
+		if err != nil || res.StatusCode != http.StatusBadRequest {
+			t.Fatalf("%v: want 400, got %v %v", f, err, res.Status)
+		}
+		res.Body.Close()
+	}
+}

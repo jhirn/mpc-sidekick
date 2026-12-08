@@ -139,8 +139,8 @@ local function readQlink(i)
 	if type(val) ~= "string" then
 		val = H.prop(q, "ValueString")
 	end
-	-- GetPosition lags one change (known); range assumed 0..1, clamped.
-	local pos = tonumber(H.call(H.callable(q, "GetPosition")))
+	-- GetValue is the normalized position, 0..1. (GetPosition is 0..127 and lags one change.)
+	local pos = tonumber(H.call(H.callable(q, "GetValue")))
 	if pos then
 		pos = math.max(0, math.min(1, pos))
 	end
@@ -194,7 +194,7 @@ local function loadBridge()
 	if type(package) ~= "table" or type(package.loadlib) ~= "function" then
 		return false, "no package.loadlib"
 	end
-	for _, name in ipairs({ "write", "skip", "poll", "cpu", "start" }) do
+	for _, name in ipairs({ "write", "skip", "poll", "cpu", "start", "arg" }) do
 		local fn, err = package.loadlib(LIB, "sidekick_" .. name)
 		if not fn then
 			return false, err
@@ -213,6 +213,26 @@ local function writeState(json)
 end
 
 ------------------------------------------------------------------------------ commands ---
+-- The last polled command's numeric argument k (1-4, each 0-255). The bridge can only answer
+-- with a count of values, so it gets 255 pads to return from.
+local PADS = {}
+for i = 1, 255 do
+	PADS[i] = 0
+end
+local function cmdArg(k)
+	return count(bridge.arg(tostring(k), table.unpack(PADS, 1, 255)))
+end
+
+-- Q-Link k (0-15) of the last polled command's first argument. The setters are bound
+-- functions: call them without the Q-Link as self.
+local function cmdQlink()
+	local i = cmdArg(1)
+	if i > 15 then
+		return nil
+	end
+	return H.safeIndex(qlinks(), i), i
+end
+
 local ACTIONS = {
 	new = function()
 		if popupOpen() then
@@ -227,10 +247,26 @@ local ACTIONS = {
 		local ok, err = pcall(fn)
 		H.log("CreateTrack() -> " .. tostring(ok) .. " " .. tostring(err))
 	end,
+	-- qset <q> <hi> <lo>: set Q-Link q to (hi*256+lo)/1000 of its range.
+	qset = function()
+		local q = cmdQlink()
+		local set = H.callable(q, "SetValue")
+		if set then
+			set(math.min(1, (cmdArg(2) * 256 + cmdArg(3)) / 1000))
+		end
+	end,
+	-- qtwist <q> <steps+128>: turn Q-Link q by steps, like its knob.
+	qtwist = function()
+		local q = cmdQlink()
+		local twist = H.callable(q, "Twist")
+		if twist then
+			twist(cmdArg(2) - 128)
+		end
+	end,
 }
 
 -- Order must match names[] in bridge/bridge.c (bridge.poll returns an index into this).
-local POLL = { "new" }
+local POLL = { "new", "qset", "qtwist" }
 
 local function runCommands()
 	for _ = 1, 32 do -- the relay keeps at most 32
@@ -238,7 +274,9 @@ local function runCommands()
 		if not action then
 			return
 		end
-		H.log("cmd " .. action)
+		if action == "new" then
+			H.log("cmd " .. action)
+		end
 		local ok, err = pcall(ACTIONS[action])
 		if not ok then
 			H.log("cmd " .. action .. " failed: " .. tostring(err))
