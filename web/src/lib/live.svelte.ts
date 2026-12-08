@@ -2,7 +2,8 @@
 // demo data when no relay answers. Also the Q-Link bank and mode the page shows.
 
 import { Demo } from "./demo";
-import { bankForQlink, validQlinkIndex } from "./qlink";
+import { bankOf, qlinkLayout } from "./layout";
+import { validQlinkIndex } from "./qlink";
 import { settings } from "./settings.svelte";
 import type { MpcState, Panel, Payload } from "./types";
 
@@ -31,6 +32,8 @@ class Live {
     if (this.demo || !this.panel) return null;
     return this.pendingMode ?? this.panel.mode;
   });
+  /** How the current mode (and screen, in Screen mode) lays out the Q-Links. */
+  layout = $derived(qlinkLayout(this.mode, this.mpc?.mode));
   showModes = $derived(!this.demo && !!this.panel && (this.panel.can_select_mode || Number.isInteger(this.panel.mode)));
 
   // ---- connection internals
@@ -207,17 +210,17 @@ class Live {
   private render(s: MpcState) {
     // Without the add-in the bank is a guess: the touched or last-changed Q-Link's bank.
     if (!this.initialBankLoaded) {
-      if (validQlinkIndex(s.last_touched_qlink)) this.bank = bankForQlink(s.last_touched_qlink);
+      if (validQlinkIndex(s.last_touched_qlink)) this.bank = bankOf(this.layout, s.last_touched_qlink);
       this.initialBankLoaded = true;
     }
     if (validQlinkIndex(s.touched_qlink)) {
-      if (s.touched_qlink !== this.touched) this.bank = bankForQlink(s.touched_qlink);
+      if (s.touched_qlink !== this.touched) this.bank = bankOf(this.layout, s.touched_qlink);
       this.touched = s.touched_qlink;
     } else this.touched = null;
     const q = s.qlinks ?? [];
     for (let i = 0; i < 16; i++) {
       const v = q[i]?.v ?? "";
-      if (this.lastValues[i] !== null && this.lastValues[i] !== v) this.bank = bankForQlink(i);
+      if (this.lastValues[i] !== null && this.lastValues[i] !== v) this.bank = bankOf(this.layout, i);
       this.lastValues[i] = v;
     }
     if (this.hwBank !== null) this.bank = this.hwBank;

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { live } from "../lib/live.svelte";
-  import { settings, type Layout, type Theme } from "../lib/settings.svelte";
+  import { settings, type Theme } from "../lib/settings.svelte";
 
   let dialog: HTMLDialogElement;
   export function open() {
@@ -24,13 +24,6 @@
   <label class={row}>
     Demo mode
     <input type="checkbox" class="size-5 justify-self-end accent-accent phone:justify-self-start" checked={live.demo} onchange={(e) => live.setDemo(e.currentTarget.checked)} />
-  </label>
-  <label class={row}>
-    Q-Link banks
-    <select class={select} value={settings.layout} onchange={(e) => settings.setLayout(e.currentTarget.value as Layout)}>
-      <option value="columns">Banks as columns</option>
-      <option value="rows">Banks as rows</option>
-    </select>
   </label>
   <label class={row}>
     Color theme

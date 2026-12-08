@@ -139,7 +139,7 @@
     font-size: clamp(7px, 1.3vw, 9px);
   }
 }
-/* A bank lane: its label, then four Q-Links, down (banks as columns) or across (as rows). */
+/* A bank lane: its label, then its four Q-Links, top knob first. */
 @utility lane-cols {
   grid-template-columns: 1fr;
   grid-template-rows: auto repeat(4, minmax(0, 1fr));
@@ -148,16 +148,5 @@
   }
   @variant short {
     grid-template-rows: auto repeat(4, minmax(52px, 1fr));
-  }
-}
-@utility lane-rows {
-  grid-template-columns: auto repeat(4, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr);
-  @variant phone {
-    grid-template-columns: auto repeat(4, minmax(64px, 1fr));
-  }
-  @variant short {
-    grid-template-columns: auto repeat(4, minmax(64px, 1fr));
-    grid-template-rows: minmax(56px, 1fr);
   }
 }

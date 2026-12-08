@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { bankForQlink, viewQLink } from "./qlink";
+import { viewQLink } from "./qlink";
 
 describe("viewQLink", () => {
   test("empty target", () => {
@@ -63,8 +63,4 @@ describe("viewQLink", () => {
     expect(viewQLink("TIME CORRECT STRENGTH", "100").short).toBe("TC STRENGTH");
     expect(viewQLink("Vol T1", "-6 dB").short).toBe("Vol T1");
   });
-});
-
-test("banks group sequential Q-Links", () => {
-  expect([0, 3, 4, 15].map(bankForQlink)).toEqual([0, 0, 1, 3]);
 });

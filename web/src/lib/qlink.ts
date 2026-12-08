@@ -101,6 +101,5 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
   };
 }
 
-export const bankForQlink = (i: number) => Math.floor(i / 4);
 export const validQlinkIndex = (i: unknown): i is number =>
   Number.isInteger(i) && (i as number) >= 0 && (i as number) < 16;

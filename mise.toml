@@ -257,6 +257,10 @@ ssh $MPC_HOST "set -e
 description = "Panel add-in status, and its last log lines"
 run = "ssh $MPC_HOST \"cat /dev/shm/mpc-sidekick/panel.json; journalctl -u acvs -o cat --no-pager | grep MpcSidekick-panel | tail -n 8\""
 
+[tasks."mpc:qlink-probe"]
+description = "Catalog Q-Link layouts: bank A, turn the 2nd knob on each screen/mode; prints banks or grid (docs/qlink-layouts.md)"
+run = "ssh $MPC_HOST sh -s < tools/qlink-probe.sh"
+
 [tasks."mpc:panel-cmd"]
 description = "Send the panel add-in a command, e.g. 'qlink mode 15', 'trace 1', 'hold 300' or 'raw 90 00 7f'"
 usage = 'arg "<cmd>..." var=#true'
