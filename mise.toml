@@ -16,7 +16,7 @@ MPC_HOST = "root@mpc-live-iii"
 SIDEKICK_PORT = "6740"
 MPC_DEVICES_DIR = "/nvme/MPC Documents/Devices"
 MPC_ADDIN_DIR = "/data/mpc-addins/sidekick" # where the addin installer puts it
-SIDEKICK_REPO = "jhirn/mpc-addin-sidekick"   # the public repo releases are published from
+SIDEKICK_REPO = "jhirn/mpc-sidekick"   # the public repo releases are published from
 
 # ------------------------------------------------------------------ build ---
 
