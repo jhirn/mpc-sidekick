@@ -8,6 +8,10 @@ It started as a way to get more out of the Q-Links: see all 16 at once with thei
 live values on any browser, laid out the way the MPC lays them out, and switch the Q-Link bank
 and mode from the page.
 
+Because it's a web page, you can open it in as many browsers as you like, on any device on
+your network. It's especially useful on a touch device like an iPad, as an extra control
+surface you can extend.
+
 > **Beta.** Tested on an MPC Live III running MPC OS 3.10.1. Other models and firmware
 > versions are untested: the page should still show the Q-Links, and bank and mode switching
 > turn themselves off.
@@ -34,8 +38,8 @@ and mode from the page.
   the page. Project 1/2, Track, Pad Scene, Pad Param and Screen switch instantly. The other
   modes briefly flash the MPC's Q-Link overlay while they switch.
 - **Controls tab:** a place for extra MPC buttons (planned, see the roadmap).
-- **Works everywhere:** a single small web page (~35 KB) with live updates. On an iPad, use
-  Share → Add to Home Screen for a full-screen app.
+- **Works everywhere:** a single small web page (~35 KB) with live updates, open on as many
+  devices at once as you like. On an iPad, use Share → Add to Home Screen for a full-screen app.
 
 ## Install
 
