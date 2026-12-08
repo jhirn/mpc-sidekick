@@ -125,7 +125,7 @@ script/    MpcSidekick.lua and its .ini template (signed at build time)
 web/       the page source
 tests/     mock_mpc.lua (fake MPC API) and run.lua (script tests)
 tools/     signer, simulator, relay launcher, Open MPC tooling, Q-Link probe
-docs/      architecture, Q-Link layouts, signing, references, hardware checklist
+docs/      architecture, Q-Link layouts, signing, references, hardware checklist, screenshots
 ```
 
 ## Commits
