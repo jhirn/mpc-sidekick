@@ -187,7 +187,7 @@ All calls are guarded (`pcall`, plus a log line the first time something is miss
 | Popup guard | `mpc.engineMode.CurrentPopup.value` | yes |
 | Current track | `mpc.tracks.currentTrack.Name/Index`, `SizeNormalTracks()` | yes |
 | Q-Link bank selection | No API; done by the panel add-in | yes, with the add-in (3.10.1.12) |
-| New track | `mpc.tracks.CreateTrack()` | **no**, listed in the API dump only |
+| New track | `mpc.tracks.CreateTrack()` | **no**: fails on the Live III (3.10.1); removed from the page |
 | File bridge | `package.loadlib` | yes (Addin Restore); our library only in its own process |
 
 Future work is on the roadmap in the [README](../README.md#roadmap).

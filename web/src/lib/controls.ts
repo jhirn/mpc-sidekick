@@ -5,4 +5,6 @@ export interface Control {
   label: string;
 }
 
-export const CONTROLS: Control[] = [{ action: "new", label: "＋ New Track" }];
+// Empty until the first XL buttons are verified on the device (docs/controls-inventory.md).
+// New Track was removed: mpc.tracks.CreateTrack() fails on the Live III.
+export const CONTROLS: Control[] = [];
