@@ -13,14 +13,25 @@ don't change.
 ## Routes we know, per capability
 
 Status: **✓** verified on a Live III (3.10.1), **✗** tried and failed, **?** untested.
-Sources: Sidekick (SK), JoeKays/mpc-oxi-e16 (OXI), jacob-sabella's MPC Remote (REM) and
-Commander (CMD), open-mpc/mpc-controllers (OMC).
+Sources, credited per route:
+
+| Label | Source | Author |
+|---|---|---|
+| SK | this repo | |
+| OXI | [mpc-oxi-e16](https://github.com/JoeKays/mpc-oxi-e16) (`docs/LIMITATIONS.md`) | JoeKays |
+| REM | [MPC Remote](https://github.com/jacob-sabella/mpc-addin-remote) (`src/surface.c`, `touch.c`, `capture.c`) | jacob-sabella |
+| CMD | [MPC Commander](https://github.com/jacob-sabella/mpc-addin-commander) | jacob-sabella |
+| OMC | [open-mpc/mpc-controllers](https://github.com/open-mpc/mpc-controllers) (`docs/api-reference.md`, `docs/findings/`) | Open MPC contributors |
+| LCXL | [mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3) | fuzboxz |
+| QE | [QEngine](https://github.com/Peyton-C/QEngine) (`shims/mpcsurface`) | Peyton-C |
+
+When a route ships, its code comment names the source too.
 
 | Capability | Route | Where | Fidelity | Status |
 |---|---|---|---|---|
 | Read Q-Link names/values | `controlSurface.qlinks[i].GetTargetName/GetValueString/GetValue` | script | exact (values lag 1–2 changes) | ✓ SK |
 | Turn a Q-Link like the knob | inject knob touch + relative CC on the panel | add-in | exact, but selects that bank | ✓ SK |
-| | `mappings.controlSurface.qlinks.AddInfiniteCCToQLink(ch, cc, q)` + CCs on the script's port | script + a MIDI port | exact, any of 16, no bank change | ? binding ✓ SK, OXI; delivery ✗ SK (see below) |
+| | `mappings.controlSurface.qlinks.AddInfiniteCCToQLink(ch, cc, q)` + CCs on the script's port | script + a MIDI port | exact, any of 16, no bank change | ✓ LCXL, OXI; binding ✓ SK, delivery ✗ SK so far |
 | | `qlinks[i].Twist(n)` | script | per-parameter scaling, drops remainders | ✓ SK (lossy) |
 | Set a Q-Link to a position | `AddAbsoluteCCToQLink` + absolute CC | script + port | 0–127 of the range | ? binding ✓ SK |
 | | `qlinks[i].SetValue(v)` | script | units differ per parameter | ✓ SK (unusable generally) |
@@ -28,7 +39,7 @@ Commander (CMD), open-mpc/mpc-controllers (OMC).
 | Q-Link bank: set | inject the Q-Link button | add-in | exact | ✓ SK |
 | | `controlSurface.qlink.Press()` | script | does nothing | ✗ OMC, SK |
 | Q-Link mode: read | touch on the overlay; or match Q-Link names | add-in | exact after a pick | ✓ SK |
-| Q-Link mode: set | One-G2 mode-button notes (6 modes) | add-in | instant | ✓ SK |
+| Q-Link mode: set | One-G2 mode-button notes (6 modes, map from QE) | add-in | instant | ✓ SK |
 | | hold Q-Link + tap the overlay tile (all 15) | add-in | visible overlay, ~0.8 s | ✓ SK |
 | Press an MPC button | `controlSurface.<name>.Press()` (~130 buttons, every model) | script | as the button | ? (✓ OMC on other models) |
 | | inject the button's panel note | add-in | exact, only buttons this panel has | ✓ SK (Q-Link, Shift) |

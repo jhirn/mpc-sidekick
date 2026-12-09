@@ -124,11 +124,25 @@ and [docs/overview.md](docs/overview.md) for how the pieces fit together.
 
 ## Credits
 
-The controller-script API and signing scheme come from
-[open-mpc/mpc-controllers](https://github.com/open-mpc/mpc-controllers) and
-[fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3). The
-addin packaging uses [Open MPC](https://open-mpc.github.io)'s installer. The Q-Link mode
-button notes come from [QEngine](https://github.com/Peyton-C/QEngine)'s panel emulation.
+Sidekick builds on what others worked out first:
+
+- [open-mpc/mpc-controllers](https://github.com/open-mpc/mpc-controllers): the controller-script
+  API reference and community findings (virtual buttons, `RequestModeChange`, track functions
+  that take a name).
+- [fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3): the
+  script signing scheme and the native Q-Link CC binding (`AddInfiniteCCToQLink`).
+- [JoeKays/mpc-oxi-e16](https://github.com/JoeKays/mpc-oxi-e16): device-verified API limits
+  (bound Q-Link functions, the popup guard, per-parameter write behavior) and the native CC
+  binding as the only Q-Link turn path.
+- [jacob-sabella](https://github.com/jacob-sabella)'s addins:
+  [MPC Remote](https://github.com/jacob-sabella/mpc-addin-remote) (front-panel injection at
+  message boundaries, touch through the evdev node, screen capture),
+  [MPC Commander](https://github.com/jacob-sabella/mpc-addin-commander) and
+  [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway) (password and HTTPS for
+  addin pages).
+- [Open MPC](https://open-mpc.github.io): the addin installer and catalog.
+- [QEngine](https://github.com/Peyton-C/QEngine): its panel emulation's note map gave the Q-Link
+  mode buttons.
 
 This project is not affiliated with or endorsed by Akai Professional or inMusic.
 
