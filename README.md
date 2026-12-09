@@ -104,6 +104,8 @@ effect after the MPC app restarts.
   editing `sidekick.conf`.
 - **Screen-mode layouts:** in Screen mode the Q-Link layout depends on the MPC screen. Only
   Main and Track Edit are cataloged so far (see [docs/qlink-layouts.md](docs/qlink-layouts.md)).
+- **Finer Q-Link drags:** drags are a bit fast for fine-tuning wide-range parameters like
+  level, tempo and track velocity. Tune the sensitivity and acceleration, maybe per parameter.
 - **Faster switching for the remaining modes:** Volume, Pan, Sends, MIDI, Step Seq and
   Track FX still switch through the overlay.
 - **MPC XL buttons for the Live and One:** a Controls tab with the extra buttons only the
