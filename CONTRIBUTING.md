@@ -25,6 +25,7 @@ MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──
   `relay/web/index.html`.
 
 More detail:
+- [docs/overview.md](docs/overview.md): the components in brief, and what the controller script vs. the panel add-in can do.
 - [docs/architecture.md](docs/architecture.md): the contracts between the pieces and the panel add-in's internals.
 - [docs/qlink-layouts.md](docs/qlink-layouts.md): how the Q-Link layout works and its catalog.
 - [docs/signing.md](docs/signing.md): signing the controller script.
@@ -125,7 +126,7 @@ script/    MpcSidekick.lua and its .ini template (signed at build time)
 web/       the page source
 tests/     mock_mpc.lua (fake MPC API) and run.lua (script tests)
 tools/     signer, simulator, relay launcher, Open MPC tooling, Q-Link probe
-docs/      architecture, Q-Link layouts, signing, references, hardware checklist, screenshots
+docs/      overview, architecture, Q-Link layouts, signing, references, hardware checklist, screenshots
 ```
 
 ## Commits

@@ -119,8 +119,8 @@ effect after the MPC app restarts.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how it works, building from source and the
-development workflow.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for building from source and the development workflow,
+and [docs/overview.md](docs/overview.md) for how the pieces fit together.
 
 ## Credits
 
