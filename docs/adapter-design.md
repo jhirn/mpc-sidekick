@@ -31,9 +31,9 @@ When a route ships, its code comment names the source too.
 |---|---|---|---|---|
 | Read Q-Link names/values | `controlSurface.qlinks[i].GetTargetName/GetValueString/GetValue` | script | exact (values lag 1–2 changes) | ✓ SK |
 | Turn a Q-Link like the knob | inject knob touch + relative CC on the panel | add-in | exact, but selects that bank | ✓ SK |
-| | `mappings.controlSurface.qlinks.AddInfiniteCCToQLink(ch, cc, q)` + CCs on the script's port | script + a MIDI port | exact, any of 16, no bank change | ✓ LCXL, OXI; binding ✓ SK, delivery ✗ SK so far |
+| | `mappings.controlSurface.qlinks.AddInfiniteCCToQLink(ch, cc, q)` + CCs on Sidekick's own ALSA port | script + own MIDI port | exact, any of 16, no bank change | ✓ LCXL, OXI, SK |
 | | `qlinks[i].Twist(n)` | script | per-parameter scaling, drops remainders | ✓ SK (lossy) |
-| Set a Q-Link to a position | `AddAbsoluteCCToQLink` + absolute CC | script + port | 0–127 of the range | ? binding ✓ SK |
+| Set a Q-Link to a position | `AddAbsoluteCCToQLink` + absolute CC | script + own MIDI port | 0–127 of each parameter's range | ✓ SK |
 | | `qlinks[i].SetValue(v)` | script | units differ per parameter | ✓ SK (unusable generally) |
 | Q-Link bank: read | bank LEDs on the panel | add-in | exact | ✓ SK |
 | Q-Link bank: set | inject the Q-Link button | add-in | exact | ✓ SK |
@@ -53,21 +53,29 @@ When a route ships, its code comment names the source too.
 | Create a track | `tracks.CreateTrack()` | script | | ✗ SK |
 | Transport | `sequencer.*`, `controlSurface.play/stop` | script | | ? OMC |
 
-### The native CC route: what we found
+### The native CC route: verified (2026-12-09)
 
-- With the script bound to a MIDI port, `AddInfiniteCCToQLink(0, 20+i, i)` (dot form) and
-  `AddAbsoluteCCToQLink` register for all 16 Q-Links: `IsQLinkMappedInfinite` reports true.
-- The script only loads (`OnLoad`) once its `.ini` port connects. Port names in the `.ini`
-  are the MPC's device names; only the MPC's enabled virtual pair ("JUCE Virtual MIDI
-  Input/Output 2") loaded it here. Only the `.lua` is signed, so the port lines can be edited.
-- Sending CCs into the MPC's own JUCE virtual ports (ALSA 128:0, 128:1) did **not** reach
-  the bindings. Which ALSA port feeds which MPC device name is still unclear.
-- The likely clean route: Sidekick registers **its own ALSA sequencer port** ("MPC Sidekick")
-  and the script binds to it. The MPC only enumerates ports when it starts (OXI L6), so the
-  port must exist before the app does: the add-in's constructor or a small service creates
-  it, not the relay (which the script starts). Go can do it without cgo (raw `/dev/snd/seq`
-  ioctls), or the add-in in C.
-- If it works, knob turns stop needing the add-in, the firmware gate and the bank change.
+Prototype on the Live III (3.10.1): a Go program registered an ALSA sequencer client and port
+named **"MPC Sidekick"** (raw `/dev/snd/seq` ioctls, no cgo), and the script was built with
+`input=`/`output=MPC Sidekick`.
+
+- The MPC **subscribed to the new port by itself within a second**, without an app restart
+  (so OXI's L6, ports bound only at start, doesn't apply to new input ports here).
+- The script loaded on that port, and `AddInfiniteCCToQLink(0, 20+i, i)` /
+  `AddAbsoluteCCToQLink(1, 20+i, i)` (dot form, `(channel, cc, qlink)`) bound all 16 Q-Links.
+- **Relative CCs turned Q-Links exactly like the knob**, in any bank, with no bank change:
+  TIME CORRECT STRENGTH −5 (100 → 95), TIME DIVISION +10 ticks (1/16 → 1/16T), tempo +10 ticks
+  (88 → 89 bpm), while bank A stayed selected (these are in banks B and D).
+- **Absolute CCs set a position across each parameter's own range**: 0/64/127 gave
+  0/50/100 on TIME CORRECT STRENGTH and −INF/−5.90/+6.00 dB on METRONOME LEVEL.
+- The MPC's own JUCE virtual ports (ALSA 128:0, 128:1) did not deliver to the bindings; an
+  own port is the route.
+- The script only loads while its port exists. So the port's owner must start without the
+  script: today the script starts the relay, which would have to change (the add-in, which
+  the MPC always loads, can start it).
+
+Credit: the binding is fuzboxz's (mpc-launchcontrolxl-mk3) and JoeKays' (mpc-oxi-e16) route;
+the ALSA port is Sidekick's addition.
 
 ## The adapter
 
