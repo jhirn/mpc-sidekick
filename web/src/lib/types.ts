@@ -25,4 +25,5 @@ export interface Payload {
   age_ms: number | null;
   state: MpcState | null;
   panel?: Panel | null;
+  routes?: Record<string, string>; // capability -> route the relay uses
 }

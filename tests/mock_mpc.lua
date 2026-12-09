@@ -123,7 +123,29 @@ function M.new(opts)
 	}
 
 	local logs = {}
+	local bound = {} -- "ch:cc" -> qlink, for the native bindings
 	local device = {
+		mappings = {
+			controlSurface = {
+				qlinks = {
+					AddInfiniteCCToQLink = function(ch, cc, q)
+						bound["i" .. ch .. ":" .. cc] = q
+					end,
+					RemoveInfiniteCCToQLink = function(ch, cc)
+						bound["i" .. ch .. ":" .. cc] = nil
+					end,
+					AddAbsoluteCCToQLink = function(ch, cc, q)
+						bound["a" .. ch .. ":" .. cc] = q
+					end,
+					RemoveAbsoluteCCToQLink = function(ch, cc)
+						bound["a" .. ch .. ":" .. cc] = nil
+					end,
+					IsQLinkMappedInfinite = function(ch, cc)
+						return bound["i" .. ch .. ":" .. cc] ~= nil
+					end,
+				},
+			},
+		},
 		timer = {
 			Start = function(ms)
 				world.timerMs = ms
@@ -133,6 +155,10 @@ function M.new(opts)
 			end,
 		},
 	}
+	world.bound = bound
+	if opts and opts.noMappings then
+		device.mappings = nil
+	end
 	return { mpc = mpc, device = device, world = world, logs = logs }
 end
 

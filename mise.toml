@@ -17,6 +17,7 @@ SIDEKICK_PORT = "6740"
 MPC_DEVICES_DIR = "/nvme/MPC Documents/Devices"
 MPC_ADDIN_DIR = "/data/mpc-addins/sidekick" # where the addin installer puts it
 SIDEKICK_REPO = "jhirn/mpc-sidekick"   # the public repo releases are published from
+SIDEKICK_MIDI_PORT = "MPC Sidekick"    # the relay's own MIDI port; the script binds to it
 
 # ------------------------------------------------------------------ build ---
 

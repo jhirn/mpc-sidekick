@@ -15,6 +15,8 @@ class Live {
   // ---- what the page renders
   mpc = $state<MpcState | null>(null);
   panel = $state<Panel | null>(null);
+  /** The route the relay uses per capability, e.g. {"qlink.turn": "native"}. */
+  routes = $state<Record<string, string> | null>(null);
   dot = $state<Dot>("");
   status = $state("Connecting…");
   message = $state(""); // why the dot isn't green
@@ -81,9 +83,9 @@ class Live {
     }
   }
 
-  // ---- Q-Link values, turned like the MPC's own knobs: with the panel add-in, the page turns
-  // the real knob (selecting its bank first), so every parameter steps as it does on the MPC.
-  // Without it, the script's Twist, which steps some parameters coarsely or not at all.
+  // ---- Q-Link values, turned like the MPC's own knobs. The relay picks the route: its own
+  // MIDI port bound to the Q-Links, else the add-in turning the real knob (which needs the
+  // bank and knob for the current layout), else the script's Twist. See relay/server.go.
   // Turns go out one request at a time, in order; steps that pile up meanwhile are summed.
   private turnPending = new Map<number, number>();
   private turnBusy = false;
@@ -105,14 +107,11 @@ class Live {
         this.turnPending.clear();
         for (const [i, total] of turns) {
           const n = Math.max(-127, Math.min(127, total));
-          if (!this.canSelectBank) {
-            await this.send("qtwist", { q: String(i), n: String(n) });
-            continue;
-          }
           const bank = bankOf(this.layout, i);
           const knob = bankQLinks(this.layout, bank).indexOf(i) + 1;
-          this.bank = bank;
-          await this.send("knob", { bank: String(bank + 1), knob: String(knob), n: String(n) });
+          // Only the add-in's route selects the knob's bank on the MPC.
+          if (this.routes?.["qlink.turn"] === "panel") this.bank = bank;
+          await this.send("turn", { q: String(i), n: String(n), bank: String(bank + 1), knob: String(knob) });
         }
         const wait = TURN_MS - (Date.now() - started);
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -189,6 +188,7 @@ class Live {
     this.everConnected = true;
     this.lastMsg = Date.now();
     this.panel = j.panel ?? null;
+    this.routes = j.routes ?? null;
     if (this.pendingMode !== null && this.panel?.mode === this.pendingMode) this.pendingMode = null;
     if (j.state) this.render(j.state);
     if (!j.state)

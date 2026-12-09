@@ -30,8 +30,9 @@ func newTestServer(t *testing.T) (*Relay, *httptest.Server) {
 }
 
 type stateResp struct {
-	AgeMs *int64          `json:"age_ms"`
-	State json.RawMessage `json:"state"`
+	AgeMs  *int64          `json:"age_ms"`
+	State  json.RawMessage `json:"state"`
+	Routes json.RawMessage `json:"routes"`
 }
 
 func getState(t *testing.T, srv *httptest.Server) stateResp {
@@ -292,27 +293,89 @@ func TestQLinkEditsBecomeScriptCommands(t *testing.T) {
 	}
 }
 
-func TestKnobTurnsGoToPanelFile(t *testing.T) {
-	r, srv := newTestServer(t)
-	res, err := http.PostForm(srv.URL+"/cmd", url.Values{"a": {"knob"}, "bank": {"2"}, "knob": {"4"}, "n": {"-7"}})
-	if err != nil || res.StatusCode != http.StatusOK {
-		t.Fatalf("%v %v", err, res.Status)
+type fakeMidi struct{ sent [][3]byte }
+
+func (f *fakeMidi) CC(ch, cc, val byte) error {
+	f.sent = append(f.sent, [3]byte{ch, cc, val})
+	return nil
+}
+
+func postTurn(t *testing.T, srv *httptest.Server, f url.Values) (int, string) {
+	t.Helper()
+	f.Set("a", "turn")
+	res, err := http.PostForm(srv.URL+"/cmd", f)
+	if err != nil {
+		t.Fatal(err)
 	}
-	res.Body.Close()
-	b, _ := os.ReadFile(filepath.Join(r.Dir, "panel-cmd"))
-	if !strings.HasSuffix(strings.TrimSpace(string(b)), " qlink turn 2 4 -7") {
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	return res.StatusCode, string(b)
+}
+
+func TestTurnPicksTheBestRoute(t *testing.T) {
+	r, srv := newTestServer(t)
+	turn := url.Values{"q": {"7"}, "n": {"-70"}, "bank": {"2"}, "knob": {"4"}}
+
+	// Nothing available: the script's Twist.
+	if code, body := postTurn(t, srv, turn); code != 200 || body != `{"via":"twist"}` {
+		t.Fatalf("no routes: %d %s", code, body)
+	}
+	b, _ := os.ReadFile(filepath.Join(r.Dir, "cmd"))
+	if !strings.HasSuffix(strings.TrimSpace(string(b)), " qtwist 7 58") {
+		t.Fatalf("cmd = %q", b)
+	}
+
+	// The add-in can select banks: it turns the knob.
+	os.WriteFile(filepath.Join(r.Dir, "panel.json"), []byte(`{"bank":1,"can_select_bank":true}`), 0o644)
+	r.Refresh()
+	if code, body := postTurn(t, srv, turn); code != 200 || body != `{"via":"panel"}` {
+		t.Fatalf("panel: %d %s", code, body)
+	}
+	b, _ = os.ReadFile(filepath.Join(r.Dir, "panel-cmd"))
+	if !strings.HasSuffix(strings.TrimSpace(string(b)), " qlink turn 2 4 -70") {
 		t.Fatalf("panel-cmd = %q", b)
 	}
-	for _, f := range []url.Values{
-		{"a": {"knob"}, "bank": {"5"}, "knob": {"1"}, "n": {"1"}},
-		{"a": {"knob"}, "bank": {"1"}, "knob": {"0"}, "n": {"1"}},
-		{"a": {"knob"}, "bank": {"1"}, "knob": {"1"}, "n": {"0"}},
-		{"a": {"knob"}, "bank": {"1"}, "knob": {"1"}, "n": {"128"}},
-	} {
-		res, err := http.PostForm(srv.URL+"/cmd", f)
-		if err != nil || res.StatusCode != http.StatusBadRequest {
-			t.Fatalf("%v: want 400, got %v %v", f, err, res.Status)
+
+	// A MIDI port and the script's bindings: native, in chunks of at most 63.
+	m := &fakeMidi{}
+	r.Midi = m
+	os.WriteFile(filepath.Join(r.Dir, "state.json"), []byte(`{"qlinks":[],"caps":{"native_qlinks":true}}`), 0o644)
+	r.Refresh()
+	if code, body := postTurn(t, srv, turn); code != 200 || body != `{"via":"native"}` {
+		t.Fatalf("native: %d %s", code, body)
+	}
+	if want := [][3]byte{{0, 27, 65}, {0, 27, 121}}; fmt.Sprint(m.sent) != fmt.Sprint(want) {
+		t.Fatalf("sent %v, want %v", m.sent, want)
+	}
+	s := getState(t, srv)
+	if !strings.Contains(string(s.Routes), `"qlink.turn":"native"`) {
+		t.Fatalf("routes = %s", s.Routes)
+	}
+
+	// via forces a route; bad input is refused.
+	if code, body := postTurn(t, srv, url.Values{"q": {"7"}, "n": {"1"}, "via": {"twist"}}); code != 200 || body != `{"via":"twist"}` {
+		t.Fatalf("forced: %d %s", code, body)
+	}
+	for _, f := range []url.Values{{"q": {"16"}, "n": {"1"}}, {"q": {"1"}, "n": {"0"}}, {"q": {"1"}, "n": {"128"}}, {"q": {"1"}, "n": {"1"}, "via": {"x"}}} {
+		if code, _ := postTurn(t, srv, f); code != http.StatusBadRequest {
+			t.Fatalf("%v: want 400, got %d", f, code)
 		}
-		res.Body.Close()
+	}
+}
+
+func TestPosNeedsTheNativeRoute(t *testing.T) {
+	r, srv := newTestServer(t)
+	pos := url.Values{"a": {"pos"}, "q": {"3"}, "v": {"0.5"}}
+	res, _ := http.PostForm(srv.URL+"/cmd", pos)
+	if res.StatusCode != http.StatusConflict {
+		t.Fatalf("want 409 without the port, got %d", res.StatusCode)
+	}
+	m := &fakeMidi{}
+	r.Midi = m
+	os.WriteFile(filepath.Join(r.Dir, "state.json"), []byte(`{"caps":{"native_qlinks":true}}`), 0o644)
+	r.Refresh()
+	res, _ = http.PostForm(srv.URL+"/cmd", pos)
+	if res.StatusCode != 200 || fmt.Sprint(m.sent) != "[[1 23 64]]" {
+		t.Fatalf("got %d, sent %v", res.StatusCode, m.sent)
 	}
 }

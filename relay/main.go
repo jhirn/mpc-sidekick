@@ -38,6 +38,12 @@ func main() {
 	}
 
 	r := NewRelay(*dir)
+	if m, err := OpenMidiPort(); err != nil {
+		log.Printf("no MIDI port (%v): Q-Links turn through the add-in or the script", err)
+	} else {
+		r.Midi = m
+		log.Printf("MIDI port %q open", midiPortName)
+	}
 	go r.Watch(context.Background(), 10*time.Millisecond)
 	log.Printf("sidekick %s listening on %s, sharing %s", version, *addr, *dir)
 	log.Fatal(http.ListenAndServe(*addr, r.Handler(web)))

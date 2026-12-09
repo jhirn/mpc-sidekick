@@ -1146,6 +1146,10 @@ typedef struct {
 } dl_info;
 extern int dladdr(const void *, dl_info *);
 extern ssize readlink(const char *, char *, usize);
+extern int fork(void);
+extern int execv(const char *, char *const[]);
+extern int waitpid(int, int *, int);
+extern void _exit(int);
 
 // MPC looks for controller scripts in "<user root>/MPC Documents/Devices"; the user root is the
 // first of these the device has (mpc-controllers FINDINGS 1; /nvme on the Live III).
@@ -1211,6 +1215,41 @@ static void install_script(void) {
 	}
 }
 
+// Is the relay's MIDI port ("MPC Sidekick") registered with the ALSA sequencer?
+static int relay_port_up(void) {
+	static char b[16384];
+	int n = read_file("/proc/asound/seq/clients", b, sizeof b);
+	for (int i = 0; i + 15 <= n; i++)
+		if (prefix(b + i, "\"MPC Sidekick\"")) return 1;
+	return 0;
+}
+
+// Start the relay as the MPC app starts. The controller script only loads once the relay's
+// MIDI port ("MPC Sidekick") exists, so the script can't be the one to start it any more.
+// relay.sh start never starts a second relay.
+static void start_relay(void) {
+	char sh[300];
+	snprintf(sh, sizeof sh, "%s/relay.sh", addin_dir);
+	if (access(sh, 0) != 0) return;
+	// Detached (fork twice): relay.sh waits a second to check the start, and the MPC app
+	// shouldn't wait with it. Its result goes to the relay's log.
+	int pid = fork();
+	if (pid < 0) return;
+	if (pid == 0) {
+		if (fork() == 0) {
+			char *const argv[] = {"sh", sh, "start", 0};
+			execv("/bin/sh", argv);
+		}
+		_exit(0);
+	}
+	waitpid(pid, 0, 0);
+	// The MPC binds controller scripts to MIDI ports only while it starts up, so the relay's
+	// port must exist before the app looks. Wait for it (up to 3 s; at once when the relay
+	// was already running).
+	for (long t0 = now_ms(); !relay_port_up() && now_ms() - t0 < 3000;) sleep_ms(50);
+	if (!relay_port_up()) say("the relay's MIDI port didn't appear; Q-Links turn through the add-in");
+}
+
 __attribute__((constructor)) static void on_load(void) {
 	resolve();
 	char exe[256];
@@ -1227,4 +1266,5 @@ __attribute__((constructor)) static void on_load(void) {
 	}
 	addin_dir[last > 0 ? last : 0] = 0;
 	install_script();
+	start_relay();
 }

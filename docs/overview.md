@@ -23,13 +23,13 @@ across firmware updates and safe. It can:
 - read the 16 Q-Links (target names, values), the current screen, the current track and
   any open popup;
 - press the MPC's virtual buttons (`mpc.controlSurface.*`: the future Controls tab);
-- turn or set a Q-Link through the API (`Twist`, `SetValue`), the fallback for drags.
+- bind the 16 Q-Links to CCs on Sidekick's own MIDI port, so the MPC turns them exactly like
+  its own knobs, in any bank (the route drags use);
+- turn a Q-Link through the API (`Twist`), the fallback when that port is missing.
 
 It **cannot**:
 - see or change the Q-Link **bank** or **mode**: the API has no such state, and its
   virtual Q-Link button press does nothing;
-- turn a Q-Link the way the hardware knob does: `SetValue` and `Twist` behave differently per
-  parameter (see references.md);
 - read or write files (the MPC's Lua has no `io`), hence the bridge.
 
 **The panel add-in** (`panel.so`) is loaded into the MPC app with `LD_PRELOAD`. It sits between
@@ -40,8 +40,8 @@ gives it what the script can't have:
 - the **mode**, from the touch on the Q-Link mode overlay;
 - **switching** banks (a Q-Link button press) and modes (a mode button note, or a tap on the
   overlay);
-- **turning a Q-Link knob** exactly like a hand would (touch, relative turns), so every
-  parameter steps as on the MPC.
+- **turning the real Q-Link knob** (touch, relative turns): a fallback for drags, which
+  selects that knob's bank.
 
 The price: it depends on the panel's MIDI notes and the screen layout, which a firmware
 update could change. So everything that **acts** is gated: it only runs on the firmware build
@@ -50,7 +50,8 @@ Reading the bank keeps working everywhere. It wraps only libc functions, never a
 the MPC binary.
 
 Rule of thumb: if the MPC's API can do it, the script does it. The add-in is only for what
-lives below the API: Q-Link banks, modes and knob turns.
+lives below the API: Q-Link banks and modes (and a fallback for knob turns). It also starts
+the relay when the MPC app starts, because the script needs the relay's MIDI port.
 
 ## Components
 
@@ -63,13 +64,16 @@ updates come over Server-Sent Events. Works in any browser; built for an iPad.
 The only network-facing piece. Serves the page, `GET /state`, `GET /events` (live push) and
 `POST /cmd`. Merges the script's `state.json` and the add-in's `panel.json` into one state.
 Checks every command against an allow-list and routes it: script commands to `cmd`, add-in
-commands to `panel-cmd`. Listens on `bind:port` from `sidekick.conf` (device only by
+commands to `panel-cmd`, Q-Link turns to the best available route (`routes` in the state).
+Owns Sidekick's MIDI port, "MPC Sidekick" (an ALSA sequencer port), which the script's
+`.ini` names. Listens on `bind:port` from `sidekick.conf` (device only by
 default); no login of its own.
 
 **Controller script** (`script/MpcSidekick.lua`, signed by `MpcSidekick.ini`). Runs on a
-50 ms timer inside the MPC app. Each tick it reads the Q-Links, screen and track, writes
-`state.json` when something changed, and runs queued `cmd` commands. Leaves the project alone
-while a popup is open (some API calls can crash the MPC then). Starts the relay when it loads.
+50 ms timer inside the MPC app. Loads only while the relay's MIDI port exists, and then binds
+the Q-Links to it. Each tick it reads the Q-Links, screen and track, writes `state.json` when
+something changed, and runs queued `cmd` commands. Leaves the project alone while a popup is
+open (some API calls can crash the MPC then).
 
 **Bridge** (`bridge/bridge.c`, `bridge.so`). A small C library the script loads with
 `package.loadlib`, because the MPC's Lua has no file access and the MPC doesn't export the
@@ -77,8 +81,9 @@ Lua C API. It writes `state.json`, polls `cmd` (with up to four small numeric ar
 measures the script's CPU use, and starts the relay. It only reads Lua's memory, never
 writes it.
 
-**Panel add-in** (`addin/panel.c`, `panel.so`). Described above. Also copies the signed
-controller script into the MPC's `Devices` folder when the app starts. Writes `panel.json`
+**Panel add-in** (`addin/panel.c`, `panel.so`). Described above. When the app starts it also
+copies the signed controller script into the MPC's `Devices` folder and starts the relay,
+waiting for its MIDI port so the MPC finds it. Writes `panel.json`
 (bank, mode, what it may do) every second and reads `panel-cmd`.
 
 **Packaging** (`addin/addin.manifest`, `sidekick.conf`, `tools/mpc-relay.sh`). An Open MPC
@@ -87,9 +92,9 @@ addin: installed to `/data/mpc-addins/sidekick` with Open MPC's installer, which
 
 ## A command's path
 
-Dragging a Q-Link tile: page → `POST /cmd a=knob` → relay → `panel-cmd` → add-in → touch and
-turn the knob → the MPC changes the value → script reads it → `state.json` → relay → SSE →
-page. About 100 ms end to end.
+Dragging a Q-Link tile: page → `POST /cmd a=turn` → relay → CC on "MPC Sidekick" → the MPC
+turns the Q-Link as its own knob → script reads it → `state.json` → relay → SSE → page. About
+125–170 ms end to end over Wi-Fi.
 
-Without the add-in's control (untested firmware): page → `a=qtwist` → relay → `cmd` →
-bridge → script → `Twist()` → same way back.
+Fallbacks, chosen by the relay: the add-in turns the real knob (`panel-cmd`), or the script's
+`Twist()` (`cmd`).

@@ -50,20 +50,118 @@ func qlinkCommand(req *http.Request) (string, error) {
 	return fmt.Sprintf("qtwist %d %d", q, n+128), nil
 }
 
-// knobCommand turns a knob turn from the page into a panel add-in command, or "" if it isn't one.
+// midiPortName is Sidekick's own MIDI port's name; the script's .ini binds to it.
+const midiPortName = "MPC Sidekick"
+
+// MidiOut is Sidekick's own MIDI port (midi_linux.go); nil when there is none.
+type MidiOut interface {
+	CC(ch, cc, val byte) error
+}
+
+// The Q-Link bindings the script makes on that port (MpcSidekick.lua, nativeQlinks):
+// relative turns on channel 1, absolute positions on channel 2, CC 20+q for Q-Link q.
+const (
+	turnChannel = 0
+	posChannel  = 1
+	qlinkCC0    = 20
+)
+
+// Ways to turn a Q-Link, best first (docs/adapter-design.md):
 //
-//	a=knob&bank=<1-4>&knob=<1-4>&n=<-127-127, not 0> -> "qlink turn <bank> <knob> <n>"
-func knobCommand(req *http.Request) (string, error) {
-	if strings.TrimSpace(req.FormValue("a")) != "knob" {
-		return "", nil
+//	native: CCs on Sidekick's MIDI port, bound by the script: the MPC turns the Q-Link
+//	        exactly like its own knob, in any bank, without changing the bank.
+//	panel:  the add-in touches and turns the real knob, selecting its bank first.
+//	twist:  the script's Twist(), which steps some parameters coarsely or not at all.
+const (
+	routeNative = "native"
+	routePanel  = "panel"
+	routeTwist  = "twist"
+)
+
+// turnRoute picks the best route that is available now.
+func (r *Relay) turnRoute() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.turnRouteLocked()
+}
+
+func (r *Relay) turnRouteLocked() string {
+	if r.Midi != nil && r.nativeQlinks && time.Since(r.modTime) < panelStaleAfter {
+		return routeNative
 	}
-	bank, err1 := strconv.Atoi(req.FormValue("bank"))
-	knob, err2 := strconv.Atoi(req.FormValue("knob"))
-	n, err3 := strconv.Atoi(req.FormValue("n"))
-	if err1 != nil || err2 != nil || err3 != nil || bank < 1 || bank > 4 || knob < 1 || knob > 4 || n < -127 || n > 127 || n == 0 {
-		return "", errors.New("bank and knob must be 1-4, n -127-127 and not 0")
+	if r.panelCanTurn && time.Since(r.panelMod) < panelStaleAfter {
+		return routePanel
 	}
-	return fmt.Sprintf("qlink turn %d %d %d", bank, knob, n), nil
+	return routeTwist
+}
+
+// handleTurn: a=turn&q=<0-15>&n=<-127-127, not 0>[&bank=<1-4>&knob=<1-4>][&via=<route>].
+// bank and knob (where Q-Link q sits for the current layout) are needed for the panel route;
+// via forces a route (for measuring). Answers {"via":"<route used>"}.
+func (r *Relay) handleTurn(w http.ResponseWriter, req *http.Request) {
+	q, err1 := strconv.Atoi(req.FormValue("q"))
+	n, err2 := strconv.Atoi(req.FormValue("n"))
+	if err1 != nil || err2 != nil || q < 0 || q > 15 || n < -127 || n > 127 || n == 0 {
+		http.Error(w, "q must be 0-15, n -127-127 and not 0", http.StatusBadRequest)
+		return
+	}
+	bank, _ := strconv.Atoi(req.FormValue("bank"))
+	knob, _ := strconv.Atoi(req.FormValue("knob"))
+	via := req.FormValue("via")
+	if via == "" {
+		via = r.turnRoute()
+	}
+	if via == routePanel && (bank < 1 || bank > 4 || knob < 1 || knob > 4) {
+		via = routeTwist
+	}
+	var err error
+	switch via {
+	case routeNative:
+		if r.Midi == nil {
+			http.Error(w, "no MIDI port", http.StatusConflict)
+			return
+		}
+		// Relative CC: 1-63 clockwise, 65-127 counter-clockwise (two's complement), as many as needed.
+		for n != 0 && err == nil {
+			s := max(-63, min(63, n))
+			err = r.Midi.CC(turnChannel, byte(qlinkCC0+q), byte((s+128)%128))
+			n -= s
+		}
+	case routePanel:
+		_, err = r.EnqueuePanel(fmt.Sprintf("qlink turn %d %d %d", bank, knob, n))
+	case routeTwist:
+		_, err = r.Enqueue(fmt.Sprintf("qtwist %d %d", q, n+128))
+	default:
+		http.Error(w, "via must be native, panel or twist", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprintf(w, `{"via":%q}`, via)
+}
+
+// handlePos: a=pos&q=<0-15>&v=<0-1> sets Q-Link q to a position across its own range
+// (native route only: 0-127 on the absolute binding).
+func (r *Relay) handlePos(w http.ResponseWriter, req *http.Request) {
+	q, err1 := strconv.Atoi(req.FormValue("q"))
+	v, err2 := strconv.ParseFloat(req.FormValue("v"), 64)
+	if err1 != nil || err2 != nil || q < 0 || q > 15 || math.IsNaN(v) || v < 0 || v > 1 {
+		http.Error(w, "q must be 0-15, v 0-1", http.StatusBadRequest)
+		return
+	}
+	if r.turnRoute() != routeNative {
+		http.Error(w, "needs the native route", http.StatusConflict)
+		return
+	}
+	if err := r.Midi.CC(posChannel, byte(qlinkCC0+q), byte(math.Round(v*127))); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	fmt.Fprint(w, `{"via":"native"}`)
 }
 
 // Commands for the panel add-in (addin/panel.c): page action -> panel-cmd line.
@@ -122,19 +220,22 @@ const keepCommands = 32
 //	panel.json  its status (bank, what it can do), rewritten every second.
 //	panel-cmd   written here, in the same format as cmd.
 type Relay struct {
-	Dir string
+	Dir  string
+	Midi MidiOut // Sidekick's own MIDI port, or nil
 
-	mu        sync.Mutex
-	cmds      cmdFile
-	panelCmds cmdFile
-	panel     []byte    // filtered panel.json, or nil
-	panelMod  time.Time // its mtime
-	panelSeen time.Time
-	latest    []byte        // last valid state.json
-	modTime   time.Time     // its mtime
-	seenMod   time.Time     // mtime of the last read attempt
-	seenLen   int64         // size of the last read attempt
-	changed   chan struct{} // closed (and replaced) whenever latest changes
+	mu           sync.Mutex
+	cmds         cmdFile
+	panelCmds    cmdFile
+	panel        []byte    // filtered panel.json, or nil
+	panelMod     time.Time // its mtime
+	panelSeen    time.Time
+	panelCanTurn bool          // the add-in may select banks (and so turn knobs)
+	nativeQlinks bool          // the script bound the Q-Links to Sidekick's MIDI port
+	latest       []byte        // last valid state.json
+	modTime      time.Time     // its mtime
+	seenMod      time.Time     // mtime of the last read attempt
+	seenLen      int64         // size of the last read attempt
+	changed      chan struct{} // closed (and replaced) whenever latest changes
 }
 
 // NewRelay starts seq from wall-clock ms so a relay restart never reuses a
@@ -196,6 +297,7 @@ func (r *Relay) refreshPanel() bool {
 		return false
 	}
 	r.panelSeen, r.panelMod = fi.ModTime(), fi.ModTime()
+	r.panelCanTurn = p.CanSelectBank
 	out, _ := json.Marshal(p)
 	if string(out) == string(r.panel) {
 		return false
@@ -226,6 +328,13 @@ func (r *Relay) refreshState() bool {
 		return false // heartbeat rewrite, nothing new to push
 	}
 	r.latest = b
+	var caps struct {
+		Caps struct {
+			NativeQlinks bool `json:"native_qlinks"`
+		} `json:"caps"`
+	}
+	json.Unmarshal(b, &caps)
+	r.nativeQlinks = caps.Caps.NativeQlinks
 	return true
 }
 
@@ -251,11 +360,12 @@ func (r *Relay) snapshot() (payload []byte, changed <-chan struct{}) {
 	if r.panel != nil && time.Since(r.panelMod) < panelStaleAfter {
 		panel = r.panel
 	}
+	routes := fmt.Sprintf(`{"qlink.turn":%q}`, r.turnRouteLocked())
 	if r.latest == nil {
-		return fmt.Appendf(nil, `{"age_ms":null,"state":null,"panel":%s}`, panel), r.changed
+		return fmt.Appendf(nil, `{"age_ms":null,"state":null,"panel":%s,"routes":%s}`, panel, routes), r.changed
 	}
 	age := time.Since(r.modTime).Milliseconds()
-	return fmt.Appendf(nil, `{"age_ms":%d,"state":%s,"panel":%s}`, age, r.latest, panel), r.changed
+	return fmt.Appendf(nil, `{"age_ms":%d,"state":%s,"panel":%s,"routes":%s}`, age, r.latest, panel, routes), r.changed
 }
 
 // GET /state -> {"age_ms":N,"state":{...},"panel":{...}}; state and panel can be null.
@@ -327,18 +437,17 @@ func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	kcmd, err := knobCommand(req)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	switch action { // sent many times a second while dragging: not logged
+	case "turn":
+		r.handleTurn(w, req)
+		return
+	case "pos":
+		r.handlePos(w, req)
 		return
 	}
-	if qcmd != "" || kcmd != "" {
+	if qcmd != "" {
 		// Sent many times a second while dragging: not logged.
-		if kcmd != "" {
-			seq, err = r.EnqueuePanel(kcmd)
-		} else {
-			seq, err = r.Enqueue(qcmd)
-		}
+		seq, err = r.Enqueue(qcmd)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return

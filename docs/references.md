@@ -49,12 +49,13 @@ device. The active Q-Link bank/mode is **not** reachable from the controller-scr
   METRONOME LEVEL (device, 3.10.1.12, 2026-12-08):
   - `GetValue()` / `SetValue(v)` use **each parameter's own units**: 0-1 on METRONOME LEVEL,
     0-100 on TIME CORRECT STRENGTH (`SetValue(0.5)` rounds to 0 there). No way to read the range.
-  - `Twist(n)` scales per parameter and drops the remainder of each call: +n on TIME CORRECT
-    STRENGTH, but `Twist(1)` does nothing on tempo and TIME DIVISION, `Twist(10)` moves them
-    one step. Small twists never add up there.
+  - `Twist(n)` turns n knob ticks. Some parameters need several ticks per step (tempo and TIME
+    DIVISION: 10), and the MPC carries the remainder over to the next call, as with the real
+    knob: ten `Twist(1)` move tempo 1 bpm (measured 2026-12-09; an earlier note here said
+    remainders were dropped, which was wrong).
   - `SetPosition(n)` sets 0-127 and `GetPosition()` lags.
-  - So the page turns the **real knob** through the panel add-in instead (see
-    architecture.md, "Q-Link knobs"); `Twist` is only the fallback without the add-in.
+  - Best route: the native CC binding on Sidekick's own MIDI port (adapter-design.md); then the
+    add-in's real knob; then `Twist`.
 - `engineMode` exposes `CurrentMode`, `CurrentPopup`, `RequestModeChange` — engine mode
   only, nothing Q-Link.
 - No `currentQLinkMode`, `QLinkMode`, `CurrentBank` or similar on `controlSurface`,

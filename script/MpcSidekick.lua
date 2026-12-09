@@ -26,6 +26,7 @@ local HEARTBEAT_MS = 1000 -- rewrite at least this often so the page can detect 
 local H, lastLog = {}, {}
 local lastJson, ticks, loaded = nil, 0, false
 local lastTouchedQlink = nil
+local nativeQlinks = false -- the Q-Links are bound to this script's MIDI port
 local bridge = {} -- functions loaded from LIB
 
 -- Self-timing: measure how much THREAD CPU each tick costs (the bridge reads a
@@ -171,15 +172,53 @@ local function buildState()
 	local tidx = tonumber(H.prop(cur, "Index") or H.call(H.callable(cur, "GetIndex"))) or 0
 	local tcount = tonumber(H.call(H.callable(tracks, "SizeNormalTracks"))) or 0
 	return string.format(
-		'{"mode":%s,"track":{"name":%s,"index":%d,"count":%d},"touched_qlink":%s,"last_touched_qlink":%s,"qlinks":[%s]}',
+		'{"mode":%s,"track":{"name":%s,"index":%d,"count":%d},"touched_qlink":%s,"last_touched_qlink":%s,"qlinks":[%s],"caps":{"native_qlinks":%s}}',
 		jstr(mode),
 		jstr(tname),
 		math.floor(tidx),
 		math.floor(tcount),
 		touchedQlink and tostring(touchedQlink) or "null",
 		lastTouchedQlink and tostring(lastTouchedQlink) or "null",
-		table.concat(parts, ",")
+		table.concat(parts, ","),
+		nativeQlinks and "true" or "false"
 	)
+end
+
+-------------------------------------------------------------------- native Q-Links ---
+-- Bind the 16 Q-Links to CCs on this script's MIDI port ("MPC Sidekick", which the relay
+-- owns): the MPC then applies those CCs exactly like its own knobs, in any bank. Relative
+-- turns on channel 1, absolute positions on channel 2, CC 20+q for Q-Link q (relay/server.go).
+-- The binding is fuzboxz's (mpc-launchcontrolxl-mk3) and JoeKays' (mpc-oxi-e16); the
+-- functions are bound: call them without self, (channel, cc, qlink).
+local NATIVE_CC0, TURN_CH, POS_CH = 20, 0, 1
+local function qlinkMappings()
+	return H.safeIndex(H.safeIndex(H.safeIndex(dev, "mappings"), "controlSurface"), "qlinks")
+end
+local function bindNative(on)
+	local m = qlinkMappings()
+	local turn = H.callable(m, on and "AddInfiniteCCToQLink" or "RemoveInfiniteCCToQLink")
+	local pos = H.callable(m, on and "AddAbsoluteCCToQLink" or "RemoveAbsoluteCCToQLink")
+	local check = H.callable(m, "IsQLinkMappedInfinite")
+	if not (turn and pos and check) then
+		nativeQlinks = false
+		return H.logOnce("native", "no native Q-Link bindings (mappings.controlSurface.qlinks)")
+	end
+	local all = true
+	for i = 0, 15 do
+		if on then
+			pcall(turn, TURN_CH, NATIVE_CC0 + i, i)
+			pcall(pos, POS_CH, NATIVE_CC0 + i, i)
+			local ok, mapped = pcall(check, TURN_CH, NATIVE_CC0 + i)
+			all = all and ok and mapped == true
+		else
+			pcall(turn, TURN_CH, NATIVE_CC0 + i)
+			pcall(pos, POS_CH, NATIVE_CC0 + i)
+		end
+	end
+	nativeQlinks = on and all
+	if on then
+		H.log("native Q-Link bindings: " .. (all and "16 bound" or "not all bound"))
+	end
 end
 
 -- The bridge answers by how many values it returns (see bridge/bridge.c).
@@ -307,12 +346,14 @@ function dev.OnLoad()
 		end
 	end
 	bridge.skip(DIR) -- ignore anything queued before this load
+	bindNative(true)
 	loaded = true
 	H.call(dev.timer and dev.timer.Start, TICK_MS)
 end
 
 function dev.OnUnload()
 	H.call(dev.timer and dev.timer.Stop)
+	bindNative(false)
 	loaded = false
 	H.log("unloaded")
 end

@@ -77,6 +77,28 @@ named **"MPC Sidekick"** (raw `/dev/snd/seq` ioctls, no cgo), and the script was
 Credit: the binding is fuzboxz's (mpc-launchcontrolxl-mk3) and JoeKays' (mpc-oxi-e16) route;
 the ALSA port is Sidekick's addition.
 
+### Measured: three routes for `qlink.turn` (2026-12-09)
+
+Built into the relay (`a=turn`, with `via=` to force a route) and measured from a Mac over
+Wi-Fi, polling `/state` until the value changed. Latency includes the network and the poll.
+
+| Route | +10 ticks, median latency | Ten +1 ticks | Side effects |
+|---|---|---|---|
+| native (own MIDI port) | 125–170 ms | exact (TC STRENGTH +10, tempo +1 bpm, TIME DIVISION +1) | none |
+| panel (add-in, real knob) | 295–340 ms | exact | selects the Q-Link's bank |
+| twist (script `Twist`) | 210–250 ms | exact | none |
+
+All three gave the same values on these parameters; the MPC keeps a per-Q-Link remainder,
+like the knob. Native is the fastest and is the MPC's own knob handling (OXI found the
+software write paths inconsistent across parameter classes, L5), so it is the first choice;
+twist is a sound fallback that needs nothing; the add-in's route is last but one, for when
+neither the port nor the script is there.
+
+Startup: the MPC binds controller scripts to ports only while it starts, so the add-in starts
+the relay from its constructor and waits (up to 3 s) for the port. Verified after a redeploy
+and after a cold start with the relay stopped. The script now loads only while the relay's
+port exists.
+
 ## The adapter
 
 ### Shape
