@@ -22,7 +22,7 @@
 </script>
 
 <span
-  class="flex flex-col items-center gap-px text-[10px] leading-none text-dim tabular-nums phone:hidden short:hidden"
+  class="flex flex-col items-center gap-1 text-[10px] leading-none text-dim tabular-nums phone:hidden short:hidden"
   title={`Sidekick's overhead: the relay's CPU use, in % of one core. Graph: the last minute on a 0-${scale}% scale, peak ${peak.toFixed(1)}%.`}
 >
   <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">

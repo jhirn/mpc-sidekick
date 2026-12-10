@@ -166,3 +166,9 @@
     grid-template-rows: auto repeat(4, minmax(52px, 1fr));
   }
 }
+
+/* Home Screen app: a red line where the page starts, under the status bar's fade. Outside the
+   layers, so the header's own border utilities can't override its color. */
+[data-app="home"] header {
+  border-top: 2px solid var(--color-accent);
+}
