@@ -8,6 +8,7 @@ import { validQlinkIndex } from "./qlink";
 import type { MpcState, Panel, Payload } from "./types";
 
 export type Dot = "" | "ok" | "warn" | "bad";
+const CPU_HISTORY = 60; // seconds of overhead history the header graphs
 const TURN_MS = 40; // at most one batch of knob turns this often
 
 class Live {
@@ -18,6 +19,11 @@ class Live {
   routes = $state<Record<string, string> | null>(null);
   /** The MPC routes Sidekick's MIDI input to the current track (Preferences > MIDI, "Track"). */
   midiTrackOn = $state(false);
+  /** Sidekick's overhead: the relay's CPU use, % of one core over the last second; null until it has a figure. */
+  relayCpu = $state<number | null>(null);
+  /** The last minute of relayCpu, one figure a second, oldest first. */
+  cpuHistory = $state<number[]>([]);
+  private cpuAt = 0;
   /** The page version the relay served when this page connected. */
   private web = "";
   dot = $state<Dot>("");
@@ -158,6 +164,11 @@ class Live {
     this.panel = j.panel ?? null;
     this.routes = j.routes ?? null;
     this.midiTrackOn = j.midi?.track === "on";
+    this.relayCpu = j.cpu?.relay ?? null;
+    if (this.relayCpu !== null && Date.now() - this.cpuAt >= 900) {
+      this.cpuAt = Date.now();
+      this.cpuHistory = [...this.cpuHistory.slice(-(CPU_HISTORY - 1)), this.relayCpu];
+    }
     if (this.pendingMode !== null && this.panel?.mode === this.pendingMode) this.pendingMode = null;
     if (j.state) this.render(j.state);
     if (!j.state)
