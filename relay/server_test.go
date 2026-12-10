@@ -440,3 +440,17 @@ func TestWatchFilesSignalsOnReplace(t *testing.T) {
 		}
 	}
 }
+
+func TestCPUMeterAveragesAWindow(t *testing.T) {
+	var m cpuMeter
+	t0 := time.Unix(0, 0)
+	if _, ok := m.percent(t0, 0); ok {
+		t.Fatal("no figure before a full window")
+	}
+	if _, ok := m.percent(t0.Add(time.Second), 10*time.Millisecond); ok {
+		t.Fatal("no figure before a full window")
+	}
+	if p, ok := m.percent(t0.Add(cpuWindow), 50*time.Millisecond); !ok || p < 0.99 || p > 1.01 {
+		t.Fatalf("got %v %v, want 1%%", p, ok)
+	}
+}

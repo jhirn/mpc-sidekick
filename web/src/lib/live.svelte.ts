@@ -18,6 +18,8 @@ class Live {
   routes = $state<Record<string, string> | null>(null);
   /** The MPC routes Sidekick's MIDI input to the current track (Preferences > MIDI, "Track"). */
   midiTrackOn = $state(false);
+  /** The relay's CPU use, % of one core over the last 5 s; null until it has a figure. */
+  relayCpu = $state<number | null>(null);
   dot = $state<Dot>("");
   status = $state("Connecting…");
   message = $state(""); // why the dot isn't green
@@ -151,6 +153,7 @@ class Live {
     this.panel = j.panel ?? null;
     this.routes = j.routes ?? null;
     this.midiTrackOn = j.midi?.track === "on";
+    this.relayCpu = j.cpu?.relay ?? null;
     if (this.pendingMode !== null && this.panel?.mode === this.pendingMode) this.pendingMode = null;
     if (j.state) this.render(j.state);
     if (!j.state)

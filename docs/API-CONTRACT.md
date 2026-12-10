@@ -165,7 +165,7 @@ counters.
 | Request | Result |
 |---|---|
 | `GET /` | the page |
-| `GET /state` | `{"age_ms", "state", "panel", "routes", "midi"}`; `age_ms` > 3000 = stale; `panel` null when the add-in isn't reporting |
+| `GET /state` | `{"age_ms", "state", "panel", "routes", "midi", "cpu"}`; `age_ms` > 3000 = stale; `panel` null when the add-in isn't reporting; `cpu.relay` is the relay's CPU use in % of one core over the last 5 s (null for the first 5 s) |
 | `GET /events` | Server-Sent Events, one `/state` payload per change plus a 1 s heartbeat |
 | `POST /cmd a=turn&q=<0-15>&n=<±1-127>[&bank&knob][&via]` | turns Q-Link q through the best route (`native`, `panel`, `twist`; `via` forces one) → `{"via"}` |
 | `POST /cmd a=pos&q=<0-15>&v=<0-1>` | sets a position across the parameter's range (native route only; 409 otherwise) |

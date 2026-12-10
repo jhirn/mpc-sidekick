@@ -40,7 +40,14 @@
       {/each}
     </nav>
     <span class="flex-1 phone:hidden short:hidden"></span>
-    <span class="text-xs whitespace-nowrap text-dim phone:hidden short:hidden">{live.status}</span>
+    <span class="text-xs whitespace-nowrap text-dim phone:hidden short:hidden">
+      {live.status}
+      {#if live.relayCpu !== null}
+        <span class="ml-1.5 text-faint" title="The relay's CPU use, in percent of one core, over the last 5 seconds"
+          >· relay {live.relayCpu.toFixed(1)}% CPU</span
+        >
+      {/if}
+    </span>
   {/if}
   <button type="button" class="rounded-lg border border-line px-2.5 py-1.5 text-[13px] text-dim phone:px-2 phone:py-1 phone:text-xs short:px-2 short:py-[3px] short:text-[11px]" onclick={onsettings}>Settings</button>
 </header>
