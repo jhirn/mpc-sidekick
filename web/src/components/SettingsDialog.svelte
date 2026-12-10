@@ -1,5 +1,6 @@
 <script lang="ts">
   import { live } from "../lib/live.svelte";
+  import CertHelp from "./CertHelp.svelte";
   import { settings, type Theme } from "../lib/settings.svelte";
   const secure = location.protocol === "https:";
 
@@ -37,8 +38,7 @@
   <div class={row}>
     <span
       >Secure connection<small class="block text-xs text-dim"
-        >{secure ? "This page uses HTTPS." : "This page uses plain HTTP; HTTPS is needed to keep the screen awake."} Trust
-        this MPC's certificate to stop the browser's warning (see the README).</small
+        >{secure ? "This page uses HTTPS." : "This page uses plain HTTP; HTTPS is needed to keep the screen awake."}</small
       ></span
     >
     <div class="flex flex-col items-end gap-1.5 justify-self-end">
@@ -46,6 +46,7 @@
       <a class="rounded-lg border border-line px-3 py-1.5 text-[13px] text-fg" href="/ca.crt" download="mpc-sidekick-ca.crt">Install certificate</a>
     </div>
   </div>
+  <CertHelp />
   {/if}
   <p class="mt-4 border-t border-line pt-3 text-xs text-dim">
     Running {document.documentElement.dataset.app === "home" ? "as a Home Screen app" : "in the browser"}
