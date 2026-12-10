@@ -52,7 +52,12 @@ func main() {
 	go r.Watch(context.Background(), 10*time.Millisecond)
 	go r.WatchMidiSettings(mpcSettings, 5*time.Second)
 	go WatchUninstall(*dir, 2*time.Second)
-	handler := r.Handler(web)
+	auth := &authStore{path: authPath(*dir)}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/auth", auth.handle)
+	mux.HandleFunc("/auth/", auth.handle)
+	mux.Handle("/", r.Handler(web))
+	handler := auth.guard(mux)
 	if *tlsDir == "" {
 		log.Printf("sidekick %s listening on http://%s, sharing %s", version, *addr, *dir)
 		log.Fatal(http.ListenAndServe(*addr, handler))
@@ -62,15 +67,13 @@ func main() {
 	if err != nil {
 		log.Fatalf("certificate authority in %s: %v", *tlsDir, err)
 	}
-	mux := http.NewServeMux()
 	mux.HandleFunc("/ca.crt", ca.handleCA)
-	mux.Handle("/", handler)
 	plain := "plain HTTP too"
 	if *forceHTTPS {
 		plain = "plain HTTP redirects"
 	}
 	log.Printf("sidekick %s listening on https://%s (%s), sharing %s", version, *addr, plain, *dir)
-	log.Fatal(serveHTTPS(*addr, ca, mux, *forceHTTPS))
+	log.Fatal(serveHTTPS(*addr, ca, handler, *forceHTTPS))
 }
 
 // webVersion fingerprints the page the relay serves. /state carries it, and an open page

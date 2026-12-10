@@ -91,7 +91,7 @@ private key is made on the MPC and never leaves it, and uninstalling removes it.
 don't know it, so they warn once per device; tapping past the warning works. To make the
 warning go away, and for a Home Screen app on iOS, trust the certificate:
 
-1. Open **Settings > Install certificate** in the page (or `https://<mpc>:6740/ca.crt`), and
+1. Open **Settings > Security > Install certificate** in the page (or `https://<mpc>:6740/ca.crt`), and
    allow the download.
 2. iOS: **Settings > General > VPN & Device Management**, install "MPC Sidekick CA", then turn
    it on in **Settings > General > About > Certificate Trust Settings**.
@@ -109,9 +109,12 @@ they may also reach the armed track.
 - **No login of its own.** Anyone who can reach the page can see your Q-Links and send the
   MPC commands, like switching banks and modes. **Never use `bind=0.0.0.0` on a public or
   shared network** (venues, studios, hotels, school Wi-Fi).
-- **HTTPS, but no password.** The page is encrypted (above), but anyone on the network can
-  open it. **For a password, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway).**
-  It's an addin that puts one HTTPS address and one password in front of every addin's page.
+- **Optional password.** The page is encrypted (above), and **Settings > Security** sets a
+  password (over HTTPS only). Until then, anyone on the network can open it. Browsers stay
+  signed in for 30 days; changing the password signs the others out. Only a salted hash is
+  kept, in the addin folder. Lost it? `sh /data/mpc-addins/sidekick/relay.sh password reset`.
+- **One password for every addin:** [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway)
+  puts one HTTPS address and one password in front of every addin's page.
   Keep Sidekick at `bind=127.0.0.1` and open it through the gateway at `https://<mpc>:16740`.
   The gateway's default password is `mpc`: change it before opening the gateway to a network.
   (Not yet tested with Sidekick.)

@@ -39,7 +39,7 @@ func cleanUp(shmDir string) {
 		}
 		os.Remove(dev) // only if empty
 	}
-	for _, f := range []string{"state.json", "state.json.tmp", "cmd", "panel-cmd", "panel-dev-cmd", "panel.json", "panel.json.tmp", "panel-mode", "panel.trace"} {
+	for _, f := range []string{"state.json", "state.json.tmp", "cmd", "panel-cmd", "panel-dev-cmd", "panel.json", "panel.json.tmp", "panel-mode", "panel.trace", "auth.json", "auth.json.tmp"} {
 		os.Remove(filepath.Join(shmDir, f))
 	}
 	os.Remove(shmDir)

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status
+# Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status|password reset
 # Installed next to the binary as relay.sh in the addin folder (/data/mpc-addins/sidekick).
 # The panel add-in starts it when the MPC app starts. Address and port come from
 # sidekick.conf in the same folder (bind=, port=).
@@ -112,8 +112,17 @@ start) start ;;
 stop) stop ;;
 restart) stop && start ;;
 status) status ;;
+password)
+	# A lost page password: delete it (the relay notices; no restart needed).
+	if [ "${2:-}" = reset ]; then
+		rm -f "$DIR/auth.json" && echo "password removed: the page is open again"
+	else
+		echo "usage: $0 password reset" >&2
+		exit 2
+	fi
+	;;
 *)
-	echo "usage: $0 start|stop|restart|status" >&2
+	echo "usage: $0 start|stop|restart|status|password reset" >&2
 	exit 2
 	;;
 esac

@@ -4,6 +4,7 @@
   import Header from "./components/Header.svelte";
   import QLinksTab from "./components/QLinksTab.svelte";
   import SettingsDialog from "./components/SettingsDialog.svelte";
+  import SignIn from "./components/SignIn.svelte";
   import { live } from "./lib/live.svelte";
   import { settings } from "./lib/settings.svelte";
 
@@ -64,10 +65,12 @@
 <main
   class={[
     "flex min-h-0 flex-1 flex-col gap-2 px-3.5 pt-2 pb-3 narrow:gap-1.5 narrow:p-2 phone:gap-1 phone:overflow-y-auto phone:p-1 short:gap-[3px] short:overflow-y-auto short:p-[3px]",
-    !live.connected && "items-center justify-center p-6",
+    (!live.connected || live.needsSignIn) && "items-center justify-center p-6",
   ]}
 >
-  {#if !live.connected}
+  {#if live.needsSignIn}
+    <SignIn />
+  {:else if !live.connected}
     <section class="grid w-[min(440px,100%)] justify-items-center gap-2 rounded-[14px] border border-line bg-panel p-6 text-center" role="status" aria-live="polite">
       <span class="grid size-[42px] place-items-center rounded-full bg-banner-bg text-[22px] font-extrabold text-banner-fg" aria-hidden="true">!</span>
       <h1 class="text-xl font-semibold">{live.status === "Connecting…" ? live.status : "Disconnected"}</h1>
