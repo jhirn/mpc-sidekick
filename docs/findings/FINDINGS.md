@@ -259,3 +259,5 @@ No panel message or LED reports the mode, including for the mode buttons.
   named `STEP <n>\n<PARAM>`; with VELOCITY a step reads `OFF` (no note) or `0%`-`100%`.
 - Modes in the panel add-in's numbering run down the overlay's columns: 1 Volume, 2 Send 1, 3 Send 3,
   4 Project 1, 5 Track, 6 Pad Scene, 7 MIDI, 8 Step Seq, 9 Pan, 10 Send 2, …
+- Sends ("Drum 001 (Send 1)") follow another curve: dB = 20·log10(x), `-INF dB` at 0, -6.02 dB at
+  0.5, 0.00 dB at the top. They have no headroom above 0 dB.

@@ -30,6 +30,9 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 // the Live III, docs/findings/FINDINGS.md).
 const LEVEL_NAMES = /^(?:TRACK LEVEL|METRONOME LEVEL)$/;
 const levelPos = (db: number) => clamp01(10 ** ((db - 6) / 40));
+// Sends ("Drum 001 (Send 1)") follow dB = 20·log10(x): -INF to 0 dB, -6 dB half way.
+const SEND_NAME = /\(SEND [1-4]\)$/;
+const sendPos = (db: number) => clamp01(10 ** (db / 20));
 /** Where 0 dB sits on a level meter. */
 export const LEVEL_ZERO = levelPos(0);
 
@@ -48,13 +51,13 @@ const STEP_SEQ = /^STEP \d+\b/;
 /** The MPC step sequencer's velocity colors: yellow when soft, through orange, to red. */
 export const velocityColor = (x: number) => `hsl(${Math.round(50 * (1 - clamp01(x)))} 95% 52%)`;
 
-export type Meter = "none" | "bar" | "level" | "transpose" | "pan";
+export type Meter = "none" | "bar" | "level" | "send" | "transpose" | "pan";
 
 /**
  * Which tile renders a Q-Link (components/tiles/registry.ts maps each kind to a component).
  * Add a kind here, decide when it applies in tileKind(), and register its component.
  */
-export type TileKind = "value" | "toggle" | "bar" | "level" | "transpose" | "pan";
+export type TileKind = "value" | "toggle" | "bar" | "level" | "send" | "transpose" | "pan";
 
 export interface CellView {
   kind: TileKind;
@@ -92,8 +95,9 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
   const dbValue = db ? (/INF/i.test(db[1]) ? -Infinity : Number(db[1])) : null;
   // A level by name, or any dB value whose position follows the level curve (Volume mode,
   // where each Q-Link is named after its track).
+  const send = dbValue !== null && SEND_NAME.test(key);
   const level =
-    dbValue !== null && (LEVEL_NAMES.test(key) || (pos !== null && Math.abs(levelPos(dbValue) - pos) < 0.02));
+    dbValue !== null && !send && (LEVEL_NAMES.test(key) || (pos !== null && Math.abs(levelPos(dbValue) - pos) < 0.02));
   const discrete = DISCRETE.test(key) || (key.startsWith("METRONOME ") && key !== "METRONOME LEVEL");
   const num = /^([-+]?\d+(?:\.\d+)?)/.exec(v);
   // Pan: 50L … C … 50R.
@@ -114,13 +118,17 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
     !!num &&
     !discrete &&
     !level &&
+    !send &&
     !isBool &&
     (pos !== null || rangeProgress !== null) &&
     !(stepSeq && Number(num[1]) === 0); // an empty or silent step: no bar
 
   let meter: Meter = "none";
   let progress = 0;
-  if (pan) {
+  if (send) {
+    meter = "send";
+    progress = sendPos(dbValue!);
+  } else if (pan) {
     meter = "pan";
     progress = clamp01(panPos);
   } else if (level) {
@@ -148,8 +156,18 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
     left,
     width,
     // A level at -INF shows an empty meter, without its labels.
-    min: pan ? "L" : level ? (dbValue! > -Infinity ? "-∞" : "") : shown ? (range?.[0] ?? "") : "",
-    max: pan ? "R" : level ? (dbValue! > -Infinity ? "+6dB" : "") : shown ? (range?.[1] ?? "") : "",
+    min: pan ? "L" : level || send ? (dbValue! > -Infinity ? "-∞" : "") : shown ? (range?.[0] ?? "") : "",
+    max: pan
+      ? "R"
+      : level || send
+        ? dbValue! > -Infinity
+          ? level
+            ? "+6dB"
+            : "0dB"
+          : ""
+        : shown
+          ? (range?.[1] ?? "")
+          : "",
     steps,
     step,
     tone: (step >= 0 && stepSpec?.tones?.[step]) || "accent",

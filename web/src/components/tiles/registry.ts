@@ -10,6 +10,7 @@ export const TILES: Record<TileKind, Component<{ view: CellView }>> = {
   toggle: ToggleTile,
   bar: MeterTile,
   level: MeterTile,
+  send: MeterTile,
   transpose: MeterTile,
   pan: MeterTile,
 };

@@ -41,6 +41,15 @@ describe("viewQLink", () => {
     expect(viewQLink("SWING", "50%", 0).steps).toBe(0);
   });
 
+  test("sends: -INF to 0 dB on their own curve, empty without labels at -INF", () => {
+    const v = viewQLink("Drum 001 (Send 1)", "-6.02dB", 0.5);
+    expect([v.meter, v.min, v.max]).toEqual(["send", "-∞", "0dB"]);
+    expect(v.width).toBeCloseTo(0.5, 2);
+    expect(viewQLink("Drum 001 (Send 2)", "-12.04dB", 0.25).width).toBeCloseTo(0.25, 2);
+    const off = viewQLink("Audio 001 (Send 4)", "-INF dB", 0);
+    expect([off.meter, off.width, off.min, off.max]).toEqual(["send", 0, "", ""]);
+  });
+
   test("pan fills from the center, L to R, and keeps its meter at C", () => {
     const l = viewQLink("Drum 001 (Pan)", "50L", 0);
     expect([l.meter, l.left, l.width, l.min, l.max]).toEqual(["pan", 0, 0.5, "L", "R"]);
