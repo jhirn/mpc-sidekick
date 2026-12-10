@@ -90,7 +90,16 @@
   #app {
     display: flex;
     flex-direction: column;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    /* The whole screen. 100% alone falls short in a Home Screen app on iOS (by the status bar's height). */
+    height: 100dvh;
+    /* The bottom inset (the home indicator) overlaps the page's own bottom padding instead of adding to it. */
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) max(0px, calc(env(safe-area-inset-bottom) - 8px)) env(safe-area-inset-left);
+  }
+  /* Launched from the Home Screen: a little room below the status bar. */
+  @media (display-mode: standalone) {
+    #app {
+      padding-top: calc(env(safe-area-inset-top) + 6px);
+    }
   }
   button {
     touch-action: manipulation;
