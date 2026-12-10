@@ -4,7 +4,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"flag"
 	"io/fs"
 	"log"
@@ -38,6 +40,7 @@ func main() {
 	}
 
 	r := NewRelay(*dir)
+	r.WebVersion = webVersion(web)
 	if m, err := OpenMidiPort(); err != nil {
 		log.Printf("no MIDI port (%v): Q-Links turn through the add-in or the script", err)
 	} else {
@@ -49,4 +52,15 @@ func main() {
 	go WatchUninstall(*dir, 2*time.Second)
 	log.Printf("sidekick %s listening on %s, sharing %s", version, *addr, *dir)
 	log.Fatal(http.ListenAndServe(*addr, r.Handler(web)))
+}
+
+// webVersion fingerprints the page the relay serves. /state carries it, and an open page
+// reloads itself when it changes (after a deploy), so it never keeps running old code.
+func webVersion(web fs.FS) string {
+	b, err := fs.ReadFile(web, "index.html")
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:6])
 }

@@ -15,6 +15,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 )
 
@@ -452,5 +453,23 @@ func TestCPUMeterAveragesAWindow(t *testing.T) {
 	}
 	if p, ok := m.percent(t0.Add(cpuWindow), cpuWindow/100); !ok || p < 0.99 || p > 1.01 {
 		t.Fatalf("got %v %v, want 1%%", p, ok)
+	}
+}
+
+func TestStateCarriesThePageVersion(t *testing.T) {
+	r, srv := newTestServer(t)
+	r.WebVersion = "abc123"
+	res, err := http.Get(srv.URL + "/state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var s struct{ Web string }
+	json.NewDecoder(res.Body).Decode(&s)
+	if s.Web != "abc123" {
+		t.Fatalf("web %q", s.Web)
+	}
+	if v := webVersion(fstest.MapFS{"index.html": {Data: []byte("x")}}); len(v) != 12 {
+		t.Fatalf("webVersion %q", v)
 	}
 }

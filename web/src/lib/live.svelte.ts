@@ -18,6 +18,8 @@ class Live {
   routes = $state<Record<string, string> | null>(null);
   /** The MPC routes Sidekick's MIDI input to the current track (Preferences > MIDI, "Track"). */
   midiTrackOn = $state(false);
+  /** The page version the relay served when this page connected. */
+  private web = "";
   dot = $state<Dot>("");
   status = $state("Connecting…");
   message = $state(""); // why the dot isn't green
@@ -145,6 +147,11 @@ class Live {
     this.connected = connected;
   }
   private apply(j: Payload) {
+    // A deploy changed the page: load the new one (the relay serves it with no-store).
+    if (j.web) {
+      if (this.web && j.web !== this.web) return void location.reload();
+      this.web = j.web;
+    }
     this.failures = 0;
     this.everConnected = true;
     this.lastMsg = Date.now();
