@@ -11,4 +11,5 @@ export const TILES: Record<TileKind, Component<{ view: CellView }>> = {
   bar: MeterTile,
   level: MeterTile,
   transpose: MeterTile,
+  pan: MeterTile,
 };

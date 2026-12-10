@@ -39,13 +39,18 @@ const STEPS: Record<string, string[]> = {
   "TIME CORRECT": ["OFF", "ON"],
 };
 
-export type Meter = "none" | "bar" | "level" | "transpose";
+// Step sequencer Q-Links ("STEP 3\nVELOCITY"): OFF is an empty step, not a switch.
+const STEP_SEQ = /^STEP \d+\b/;
+/** The MPC step sequencer's velocity colors: yellow when soft, through orange, to red. */
+export const velocityColor = (x: number) => `hsl(${Math.round(50 * (1 - clamp01(x)))} 95% 52%)`;
+
+export type Meter = "none" | "bar" | "level" | "transpose" | "pan";
 
 /**
  * Which tile renders a Q-Link (components/tiles/registry.ts maps each kind to a component).
  * Add a kind here, decide when it applies in tileKind(), and register its component.
  */
-export type TileKind = "value" | "toggle" | "bar" | "level" | "transpose";
+export type TileKind = "value" | "toggle" | "bar" | "level" | "transpose" | "pan";
 
 export interface CellView {
   kind: TileKind;
@@ -63,14 +68,19 @@ export interface CellView {
   steps: number; // boxes for a target with a few named values (0: none)
   step: number; // the lit one
   light: "ok" | "bad"; // the on light's color (REC ARM is red, like a DAW's)
+  fill: string | null; // the bar's color when not the accent (step velocity)
 }
 
 export function viewQLink(name = "", val = "", p?: number | null): CellView {
   const key = name.trim().toUpperCase();
   const v = val.trim();
   const value = key === "TRACK TRANSPOSE" && /^off$/i.test(v) ? "0" : val;
+  const stepSeq = STEP_SEQ.test(key);
   const isBool =
-    key !== "METRONOME ENABLE" && key !== "TRACK TRANSPOSE" && /^(on|off|enabled|disabled|true|false)$/i.test(v);
+    !stepSeq &&
+    key !== "METRONOME ENABLE" &&
+    key !== "TRACK TRANSPOSE" &&
+    /^(on|off|enabled|disabled|true|false)$/i.test(v);
   const on = isBool && /^(on|enabled|true)$/i.test(v);
 
   const pos = typeof p === "number" ? clamp01(p) : null;
@@ -82,6 +92,10 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
     dbValue !== null && (LEVEL_NAMES.test(key) || (pos !== null && Math.abs(levelPos(dbValue) - pos) < 0.02));
   const discrete = DISCRETE.test(key) || (key.startsWith("METRONOME ") && key !== "METRONOME LEVEL");
   const num = /^([-+]?\d+(?:\.\d+)?)/.exec(v);
+  // Pan: 50L … C … 50R.
+  const panLR = /^(\d+)\s*([LR])$/i.exec(v);
+  const pan = /\bPAN\b/.test(key) && (panLR !== null || /^C$/i.test(v));
+  const panPos = pan ? (panLR ? 0.5 + (panLR[2].toUpperCase() === "R" ? 1 : -1) * (Number(panLR[1]) / 100) : 0.5) : 0;
   const stepNames = STEPS[key];
   const step = stepNames ? stepNames.indexOf(v.toUpperCase()) : -1;
   const range = METER_RANGES[key];
@@ -91,19 +105,30 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
       hi = Number.parseFloat(range[1]);
     if (hi > lo) rangeProgress = clamp01((Number(num[1]) - lo) / (hi - lo));
   }
-  const bar = !!num && !discrete && !level && !isBool && (pos !== null || rangeProgress !== null);
+  const bar =
+    !!num &&
+    !discrete &&
+    !level &&
+    !isBool &&
+    (pos !== null || rangeProgress !== null) &&
+    !(stepSeq && Number(num[1]) === 0); // an empty or silent step: no bar
 
   let meter: Meter = "none";
   let progress = 0;
-  if (level) {
+  if (pan) {
+    meter = "pan";
+    progress = clamp01(panPos);
+  } else if (level) {
     meter = "level";
     progress = levelPos(dbValue!);
   } else if (bar) {
     meter = key === "TRACK TRANSPOSE" ? "transpose" : "bar";
     progress = rangeProgress ?? pos ?? 0;
   }
-  const left = meter === "transpose" ? Math.min(progress, 0.5) : 0;
-  const width = meter === "transpose" ? Math.abs(progress - 0.5) * 2 : progress;
+  // Centered meters fill from the middle toward the value.
+  const centered = meter === "transpose" || meter === "pan";
+  const left = centered ? Math.min(progress, 0.5) : 0;
+  const width = centered ? Math.abs(progress - 0.5) : progress;
   const shown = meter !== "none";
 
   return {
@@ -118,11 +143,12 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
     left,
     width,
     // A level at -INF shows an empty meter, without its labels.
-    min: level ? (dbValue! > -Infinity ? "-∞" : "") : shown ? (range?.[0] ?? "") : "",
-    max: level ? (dbValue! > -Infinity ? "+6dB" : "") : shown ? (range?.[1] ?? "") : "",
+    min: pan ? "L" : level ? (dbValue! > -Infinity ? "-∞" : "") : shown ? (range?.[0] ?? "") : "",
+    max: pan ? "R" : level ? (dbValue! > -Infinity ? "+6dB" : "") : shown ? (range?.[1] ?? "") : "",
     steps: step >= 0 ? stepNames!.length : 0,
     step,
     light: key === "REC ARM" ? "bad" : "ok",
+    fill: stepSeq && /VELOCITY/.test(key) && meter === "bar" ? velocityColor(progress) : null,
   };
 }
 

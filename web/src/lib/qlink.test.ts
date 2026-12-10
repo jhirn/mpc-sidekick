@@ -41,6 +41,26 @@ describe("viewQLink", () => {
     expect(viewQLink("SWING", "50%", 0).steps).toBe(0);
   });
 
+  test("pan fills from the center, L to R, and keeps its meter at C", () => {
+    const l = viewQLink("Drum 001 (Pan)", "50L", 0);
+    expect([l.meter, l.left, l.width, l.min, l.max]).toEqual(["pan", 0, 0.5, "L", "R"]);
+    const r = viewQLink("Drum 001 (Pan)", "25R", 0.75);
+    expect([r.left, r.width]).toEqual([0.5, 0.25]);
+    const c = viewQLink("PAN", "C", 0.5);
+    expect([c.meter, c.width]).toEqual(["pan", 0]);
+    expect(viewQLink("Key", "C").meter).toBe("none");
+  });
+
+  test("step sequencer: OFF is no switch, silent steps have no bar, velocity is colored", () => {
+    const off = viewQLink("STEP 2\nVELOCITY", "OFF", 0);
+    expect([off.boolean, off.meter]).toEqual([false, "none"]);
+    expect(viewQLink("STEP 1\nVELOCITY", "0%", 0).meter).toBe("none");
+    const v = viewQLink("STEP 13\nVELOCITY", "100%", 1);
+    expect(v.meter).toBe("bar");
+    expect(v.fill).toBe("hsl(0 95% 52%)");
+    expect(viewQLink("STEP 3\nVELOCITY", "12%", 0.12).fill).toBe("hsl(44 95% 52%)");
+  });
+
   test("REC ARM's on light is red", () => {
     expect(viewQLink("REC ARM", "ON", 1).light).toBe("bad");
     expect(viewQLink("TIME CORRECT", "ON", 1).light).toBe("ok");
@@ -74,7 +94,7 @@ describe("viewQLink", () => {
     const up = viewQLink("TRACK TRANSPOSE", "+12", 0.75);
     expect(up.meter).toBe("transpose");
     expect(up.left).toBeCloseTo(0.5);
-    expect(up.width).toBeCloseTo(0.5);
+    expect(up.width).toBeCloseTo(0.25); // half way from the middle to the end
     const down = viewQLink("TRACK TRANSPOSE", "-12", 0.25);
     expect(down.left).toBeCloseTo(0.25);
     expect(viewQLink("TRACK TRANSPOSE", "Off").value).toBe("0");

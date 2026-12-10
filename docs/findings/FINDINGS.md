@@ -255,3 +255,7 @@ No panel message or LED reports the mode, including for the mode buttons.
   `-INF dB` at 0, -60 dB at 3.2%, 0 dB at 70.8%, +6 dB at 1. The page's level meter uses that curve.
 - METRONOME ENABLE has four values, in knob order: Off, Play, Record, PlayRecord. A step-by-one turn
   can leave it in place: it moves about every 6-8 knob steps.
+- Pan reads `50L` … `C` … `50R`, linear in the knob (position 0 to 1). Step sequencer Q-Links are
+  named `STEP <n>\n<PARAM>`; with VELOCITY a step reads `OFF` (no note) or `0%`-`100%`.
+- Modes in the panel add-in's numbering run down the overlay's columns: 1 Volume, 2 Send 1, 3 Send 3,
+  4 Project 1, 5 Track, 6 Pad Scene, 7 MIDI, 8 Step Seq, 9 Pan, 10 Send 2, …
