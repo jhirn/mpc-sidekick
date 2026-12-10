@@ -97,7 +97,7 @@
   /* Launched from the Home Screen: a little room below the status bar. */
   @media (display-mode: standalone) {
     #app {
-      padding-top: calc(env(safe-area-inset-top) + 6px);
+      padding-top: calc(env(safe-area-inset-top) + 20px);
     }
   }
   button {
