@@ -27,8 +27,4 @@
       <option value="black">Black</option>
     </select>
   </label>
-  <label class={row}>
-    <span>Show overhead<small class="block text-xs text-dim">Sidekick's CPU use on the MPC, with the last minute graphed</small></span>
-    <input type="checkbox" class="size-5 justify-self-start accent-accent" checked={settings.showOverhead} onchange={(e) => settings.setShowOverhead(e.currentTarget.checked)} />
-  </label>
 </dialog>

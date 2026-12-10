@@ -2,7 +2,6 @@
   import { live } from "../lib/live.svelte";
   import { settings, type Tab } from "../lib/settings.svelte";
   import FullscreenButton from "./FullscreenButton.svelte";
-  import Overhead from "./Overhead.svelte";
 
   let { onsettings, onstatus }: { onsettings: () => void; onstatus: () => void } = $props();
   const TABS: [Tab, string][] = [["qlinks", "Q-Links"], ["controls", "Controls"]];
@@ -42,8 +41,6 @@
       {/each}
     </nav>
     <span class="flex-1 phone:hidden short:hidden"></span>
-    {#if settings.showOverhead && live.relayCpu !== null}<Overhead />{/if}
-    <span class="text-xs whitespace-nowrap text-dim phone:hidden short:hidden">{live.status}</span>
   {/if}
   <FullscreenButton />
   <button type="button" class="grid size-[30px] flex-none place-items-center rounded-lg border border-line text-dim short:size-6" title="Settings" aria-label="Settings" onclick={onsettings}>
