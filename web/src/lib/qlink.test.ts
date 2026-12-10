@@ -61,9 +61,14 @@ describe("viewQLink", () => {
     expect(viewQLink("STEP 3\nVELOCITY", "12%", 0.12).fill).toBe("hsl(44 95% 52%)");
   });
 
-  test("REC ARM's on light is red", () => {
-    expect(viewQLink("REC ARM", "ON", 1).light).toBe("bad");
-    expect(viewQLink("TIME CORRECT", "ON", 1).light).toBe("ok");
+  test("REC ARM is one box, red when armed; TIME CORRECT lights OFF red, ON green", () => {
+    const armed = viewQLink("REC ARM", "ON", 1);
+    expect([armed.steps, armed.step, armed.tone]).toEqual([1, 0, "bad"]);
+    const off = viewQLink("REC ARM", "OFF", 0);
+    expect([off.steps, off.step]).toEqual([1, -1]);
+    expect(viewQLink("TIME CORRECT", "OFF", 0).tone).toBe("accent");
+    expect(viewQLink("TIME CORRECT", "ON", 1).tone).toBe("ok");
+    expect(viewQLink("Mute", "ON", 1).steps).toBe(0); // other switches keep their light
   });
 
   test("known range wins over the lagging position", () => {

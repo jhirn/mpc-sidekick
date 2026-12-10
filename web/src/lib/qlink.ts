@@ -33,10 +33,14 @@ const levelPos = (db: number) => clamp01(10 ** ((db - 6) / 40));
 /** Where 0 dB sits on a level meter. */
 export const LEVEL_ZERO = levelPos(0);
 
-// Targets with a few named values: a box per value, the current one lit.
-const STEPS: Record<string, string[]> = {
-  "METRONOME ENABLE": ["OFF", "PLAY", "RECORD", "PLAYRECORD"],
-  "TIME CORRECT": ["OFF", "ON"],
+// Targets with a few named values: a box per value, the current one lit in its color
+// (accent unless given). A single box is lit only for its value (REC ARM: red when armed,
+// like a DAW's).
+export type Tone = "accent" | "ok" | "bad";
+const STEPS: Record<string, { values: string[]; tones?: Tone[] }> = {
+  "METRONOME ENABLE": { values: ["OFF", "PLAY", "RECORD", "PLAYRECORD"] },
+  "TIME CORRECT": { values: ["OFF", "ON"], tones: ["accent", "ok"] },
+  "REC ARM": { values: ["ON"], tones: ["bad"] },
 };
 
 // Step sequencer Q-Links ("STEP 3\nVELOCITY"): OFF is an empty step, not a switch.
@@ -65,9 +69,9 @@ export interface CellView {
   width: number; // fill width, 0-1
   min: string; // range labels at the bar's ends
   max: string;
-  steps: number; // boxes for a target with a few named values (0: none)
-  step: number; // the lit one
-  light: "ok" | "bad"; // the on light's color (REC ARM is red, like a DAW's)
+  steps: number; // boxes for a target with a few named values (0: none); replaces the on light
+  step: number; // the lit one (-1: none)
+  tone: Tone; // its color
   fill: string | null; // the bar's color when not the accent (step velocity)
 }
 
@@ -96,8 +100,9 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
   const panLR = /^(\d+)\s*([LR])$/i.exec(v);
   const pan = /\bPAN\b/.test(key) && (panLR !== null || /^C$/i.test(v));
   const panPos = pan ? (panLR ? 0.5 + (panLR[2].toUpperCase() === "R" ? 1 : -1) * (Number(panLR[1]) / 100) : 0.5) : 0;
-  const stepNames = STEPS[key];
-  const step = stepNames ? stepNames.indexOf(v.toUpperCase()) : -1;
+  const stepSpec = STEPS[key];
+  const step = stepSpec ? stepSpec.values.indexOf(v.toUpperCase()) : -1;
+  const steps = stepSpec && (step >= 0 || stepSpec.values.length === 1) ? stepSpec.values.length : 0;
   const range = METER_RANGES[key];
   let rangeProgress: number | null = null;
   if (num && range) {
@@ -145,9 +150,9 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
     // A level at -INF shows an empty meter, without its labels.
     min: pan ? "L" : level ? (dbValue! > -Infinity ? "-∞" : "") : shown ? (range?.[0] ?? "") : "",
     max: pan ? "R" : level ? (dbValue! > -Infinity ? "+6dB" : "") : shown ? (range?.[1] ?? "") : "",
-    steps: step >= 0 ? stepNames!.length : 0,
+    steps,
     step,
-    light: key === "REC ARM" ? "bad" : "ok",
+    tone: (step >= 0 && stepSpec?.tones?.[step]) || "accent",
     fill: stepSeq && /VELOCITY/.test(key) && meter === "bar" ? velocityColor(progress) : null,
   };
 }
