@@ -17,8 +17,11 @@ CONF="$DIR/sidekick.conf"
 setting() { sed -n "s/^[[:space:]]*$1=\([^[:space:]#]*\).*/\1/p" "$CONF" 2>/dev/null | tail -n 1; }
 BIND=$(setting bind)
 PORT=$(setting port)
+HTTPS=$(setting https)
 BIND=${BIND:-127.0.0.1}
 PORT=${SIDEKICK_PORT:-${PORT:-6740}}
+TLS=""
+[ "${HTTPS:-1}" = 0 ] || TLS="$DIR/tls" # this MPC's certificate authority (removed with the addin)
 LOG=/tmp/sidekick.log      # only without systemd-run
 UNIT=mpc-sidekick-relay    # the relay's own transient systemd unit (in /run: nothing on disk)
 
@@ -70,9 +73,9 @@ start() {
 	if command -v systemd-run >/dev/null 2>&1; then
 		systemctl reset-failed "$UNIT" 2>/dev/null
 		systemd-run --quiet --collect --unit="$UNIT" --description="MPC Sidekick relay" \
-			"$BIN" -addr "$BIND:$PORT"
+			"$BIN" -addr "$BIND:$PORT" ${TLS:+-tls "$TLS"}
 	else
-		nohup "$BIN" -addr "$BIND:$PORT" >"$LOG" 2>&1 </dev/null &
+		nohup "$BIN" -addr "$BIND:$PORT" ${TLS:+-tls "$TLS"} >"$LOG" 2>&1 </dev/null &
 	fi
 	sleep 1
 	if [ -n "$(pids)" ]; then

@@ -5,7 +5,7 @@ Things only the real MPC can answer. Results below are from an **MPC Live III on
 
 | # | Question | How to check | Result |
 |---|---|---|---|
-| 1 | Does the relay run? | `mise run deploy:relay`, open `http://mpc-live-iii:6740` | **Yes** |
+| 1 | Does the relay run? | `mise run deploy:relay`, open `https://mpc-live-iii:6740` | **Yes** |
 | 2 | Is the salt right? | `mise run mpc:verify-salt` | **Yes** (from the 3.10.0.49 Gen2 image) |
 | 3 | Which port does the script bind to? | `mise run mpc:ports`, set `SIDEKICK_MIDI_PORT` | **None** — loads with no `input=`/`output=` lines |
 | 4 | Does the script load? | `mise run mpc:logs` shows `MpcSidekick: loaded` | **Yes**: `loaded; bridge=true qlinks=true` |

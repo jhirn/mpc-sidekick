@@ -23,6 +23,7 @@ var version = "dev" // set with -ldflags "-X main.version=…"
 func main() {
 	addr := flag.String("addr", ":6740", "listen address (LAN-visible by default; no auth)")
 	dir := flag.String("dir", "/dev/shm/mpc-sidekick", "tmpfs folder shared with MpcSidekick.lua")
+	tlsDir := flag.String("tls", "", "folder for this MPC's certificate authority; serve HTTPS (and redirect plain HTTP) when set")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
@@ -50,8 +51,20 @@ func main() {
 	go r.Watch(context.Background(), 10*time.Millisecond)
 	go r.WatchMidiSettings(mpcSettings, 5*time.Second)
 	go WatchUninstall(*dir, 2*time.Second)
-	log.Printf("sidekick %s listening on %s, sharing %s", version, *addr, *dir)
-	log.Fatal(http.ListenAndServe(*addr, r.Handler(web)))
+	handler := r.Handler(web)
+	if *tlsDir == "" {
+		log.Printf("sidekick %s listening on http://%s, sharing %s", version, *addr, *dir)
+		log.Fatal(http.ListenAndServe(*addr, handler))
+	}
+	ca, err := loadOrCreateCA(*tlsDir)
+	if err != nil {
+		log.Fatalf("certificate authority in %s: %v", *tlsDir, err)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ca.crt", ca.handleCA)
+	mux.Handle("/", handler)
+	log.Printf("sidekick %s listening on https://%s (plain HTTP redirects), sharing %s", version, *addr, *dir)
+	log.Fatal(serveHTTPS(*addr, ca, mux))
 }
 
 // webVersion fingerprints the page the relay serves. /state carries it, and an open page

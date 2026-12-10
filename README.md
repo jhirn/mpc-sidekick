@@ -58,7 +58,9 @@ MPC.
    ssh root@<mpc> 'cd /data && unzip -o MPC-Sidekick-*.zip && cd MPC-Sidekick-*/ && sh install.sh'
    ```
    The installer restarts the MPC app, so save your project first.
-3. Choose who can open the page (next section), then open `http://<mpc>:6740`.
+3. Choose who can open the page (next section), then open `https://<mpc>:6740`. The browser
+   warns that the connection isn't private until you trust this MPC's certificate (below);
+   you can tap past it.
 
 If the page says the script hasn't loaded, restart the MPC app once more. The first start
 copies the controller script into place.
@@ -73,11 +75,29 @@ Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades k
 | `port` | `6740` | The page's port. |
 | `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
 | `untested_firmware` | `0` | `1`: allow bank and mode switching on firmware it wasn't tested on, at your own risk. |
+| `https` | `1` | `1`: HTTPS with this MPC's own certificate; plain `http://` addresses redirect. `0`: plain HTTP. |
 
 After changing `bind` or `port`, restart the relay
 (`sh /data/mpc-addins/sidekick/relay.sh restart`) and then the MPC app: restarting the relay
 recreates its MIDI port, and the MPC only reconnects the controller script when it starts.
 `control` and `untested_firmware` take effect after the MPC app restarts.
+
+### HTTPS and this MPC's certificate
+
+The relay serves the page over HTTPS itself, without a proxy. The first time it starts, it
+makes a certificate authority for this MPC alone, in `/data/mpc-addins/sidekick/tls`: its
+private key is made on the MPC and never leaves it, and uninstalling removes it. Browsers
+don't know it, so they warn once per device; tapping past the warning works. To make the
+warning go away, and for a Home Screen app on iOS, trust the certificate:
+
+1. Open **Settings > Install certificate** in the page (or `https://<mpc>:6740/ca.crt`), and
+   allow the download.
+2. iOS: **Settings > General > VPN & Device Management**, install "MPC Sidekick CA", then turn
+   it on in **Settings > General > About > Certificate Trust Settings**.
+   macOS: open the file, then in Keychain Access set it to **Always Trust**.
+
+HTTPS also lets the page keep the screen awake (the cup in the header): browsers allow that
+only on secure pages.
 
 In the MPC's **Preferences > MIDI**, turn **Track** off for the "MPC Sidekick" input. The page
 shows a reminder while it's on: drags reach the MPC as MIDI from that input, and with Track on
@@ -88,7 +108,8 @@ they may also reach the armed track.
 - **No login of its own.** Anyone who can reach the page can see your Q-Links and send the
   MPC commands, like switching banks and modes. **Never use `bind=0.0.0.0` on a public or
   shared network** (venues, studios, hotels, school Wi-Fi).
-- **For a password and HTTPS, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway).**
+- **HTTPS, but no password.** The page is encrypted (above), but anyone on the network can
+  open it. **For a password, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway).**
   It's an addin that puts one HTTPS address and one password in front of every addin's page.
   Keep Sidekick at `bind=127.0.0.1` and open it through the gateway at `https://<mpc>:16740`.
   The gateway's default password is `mpc`: change it before opening the gateway to a network.

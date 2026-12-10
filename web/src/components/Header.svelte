@@ -1,6 +1,7 @@
 <script lang="ts">
   import { live } from "../lib/live.svelte";
   import { settings, type Tab } from "../lib/settings.svelte";
+  import AwakeButton from "./AwakeButton.svelte";
   import FullscreenButton from "./FullscreenButton.svelte";
   import Overhead from "./Overhead.svelte";
 
@@ -49,6 +50,7 @@
   {/if}
   <div class="flex items-center justify-end gap-2.5">
     {#if settings.showOverhead && live.connected && live.relayCpu !== null}<Overhead />{/if}
+    <AwakeButton />
     <FullscreenButton />
     <button type="button" class="grid size-[30px] flex-none place-items-center rounded-lg border border-line text-dim short:size-6" title="Settings" aria-label="Settings" onclick={onsettings}>
       <!-- Feather "settings" icon (MIT) -->

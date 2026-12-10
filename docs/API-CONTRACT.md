@@ -160,7 +160,9 @@ commands: `new`, `qset <q> <hi> <lo>`, `qtwist <q> <n+128>` (the bridge passes u
 `control`, `bank` (1-4|null), `can_select_bank`, `mode` (1-15|null), `can_select_mode`,
 counters.
 
-**HTTP** (relay, `bind:port` from `sidekick.conf`, default `127.0.0.1:6740`, no login):
+**HTTPS** (relay, `bind:port` from `sidekick.conf`, default `127.0.0.1:6740`, no login). With
+`https=1` (the default) the port speaks TLS with this MPC's own certificate and redirects plain
+HTTP (308); `GET /ca.crt` returns the MPC's CA certificate to trust. With `https=0` it is plain HTTP.
 
 | Request | Result |
 |---|---|
