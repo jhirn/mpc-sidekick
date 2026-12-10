@@ -3,6 +3,8 @@
 // Patterns measured on a Live III, 3.10.1 (docs/qlink-layouts.md). Modes as in modes.ts.
 
 const SEND_MODE = [2, 10, 3, 11]; // Send 1-4
+// Modes whose Q-Links can all be empty: Pad Scene, MIDI, Project 2, Track FX, Pad Param, Screen.
+const CAN_BE_EMPTY = [6, 7, 12, 13, 14, 15];
 const PAD = /^([A-H]\d\d) \((.+)\)$/; // "A15 (Level)"
 const PAREN = /^(.*) \(([^()]+)\)$/; // "Drum 001 (Send 1)"
 
@@ -13,8 +15,8 @@ const PAREN = /^(.*) \(([^()]+)\)$/; // "Drum 001 (Send 1)"
 export function modeCandidates(names: string[], trackName = ""): number[] {
   const all = names.map((n) => n.replace(/\s+/g, " ").trim());
   const set = all.filter((n) => n);
-  if (!set.length) return [12, 13, 15];
-  if (/^STEP 1 VELOCITY$/i.test(set[0])) return [8];
+  if (!set.length) return CAN_BE_EMPTY;
+  if (/^STEP \d+ /i.test(set[0])) return [8]; // any page: STEP 1-16, 17-32, …
   if (set.some((n) => /^Snd Control \d+$|^Sustain On\/Off$/.test(n))) return [7];
   if (set.some((n) => /^(USB )?Out \d+\/\d+ \(Volume\)$/.test(n))) return [4];
   if (all[0] === "Volume" && all[4] === "Pan" && all[8] === "Solo" && all[12] === "Mute") return [5];
@@ -45,12 +47,14 @@ export function modeCandidates(names: string[], trackName = ""): number[] {
 }
 
 /**
- * The mode to show: the add-in's when the names agree with it, else the names' best guess;
- * null when the names can't tell (all Q-Links empty) and the add-in's mode doesn't fit.
+ * The mode to show: the add-in's when the names agree with it, else the names' best guess.
+ * All-empty names fit many modes (Pad Scene, MIDI, Project 2, Track FX, Pad Param on a track
+ * without pads or plug-ins, the Q-Link screen in Screen mode), so then the add-in decides.
  */
 export function resolveMode(names: string[] | undefined, trackName: string, panelMode: number | null): number | null {
   if (!names?.length) return panelMode;
   const c = modeCandidates(names, trackName);
   if (!c.length || (panelMode !== null && c.includes(panelMode))) return panelMode;
-  return c.length === 3 ? null : c[0];
+  if (names.every((n) => !n.trim())) return panelMode !== null && CAN_BE_EMPTY.includes(panelMode) ? panelMode : null;
+  return c[0];
 }

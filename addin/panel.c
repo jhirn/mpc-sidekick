@@ -299,6 +299,7 @@ static int tile_at(int x, int y) {
 }
 
 static int qlink_held, tapped_in_hold;
+static int overlay(void); // below
 static long qlink_released_at; // ms, last time the button went up (real or injected)
 
 // Q-Link button state from what the app reads from the panel (real and injected).
@@ -314,7 +315,7 @@ static void watch_panel_in(const u8 *b, ssize n) {
 	}
 }
 
-// Touches the app reads (real and injected): the first touch while the button is held
+// Touches the app reads (real and injected): a tap on a mode tile of the Q-Link overlay
 // picks the mode.
 static int touch_x, touch_y, touch_down;
 static void watch_touch(const u8 *b, ssize n) {
@@ -326,7 +327,9 @@ static void watch_touch(const u8 *b, ssize n) {
 		else if (type == 1 && code == 0x14a) touch_down = v;
 		else if (type == 0 && touch_down == 1) {
 			touch_down = 2; // handled
-			if (qlink_held && !tapped_in_hold) {
+			// The first tap of a hold, or any tap while the overlay is open (opened without
+			// holding, or a second mode picked in one hold).
+			if ((qlink_held && !tapped_in_hold) || overlay() > 0) {
 				tapped_in_hold = 1;
 				int m = tile_at(touch_x, touch_y);
 				if (m) __atomic_store_n(&st.mode, m, __ATOMIC_RELEASE);

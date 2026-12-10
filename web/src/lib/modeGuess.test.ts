@@ -45,8 +45,17 @@ test("each mode is recognised from its names", () => {
   for (const [mode, names] of Object.entries(NAMES)) expect(modeCandidates(names, "Drum 001")[0]).toBe(Number(mode));
 });
 
-test("empty Q-Links fit Project 2, Track FX and Screen", () => {
-  expect(modeCandidates(Array(16).fill(""), "Drum 001")).toEqual([12, 13, 15]);
+test("empty Q-Links fit Pad Scene, MIDI, Project 2, Track FX, Pad Param and Screen", () => {
+  expect(modeCandidates(Array(16).fill(""), "Drum 001")).toEqual([6, 7, 12, 13, 14, 15]);
+});
+
+test("any step sequencer page means Step Seq", () => {
+  expect(
+    modeCandidates(
+      pad16((i) => `STEP ${i + 17}\nVELOCITY`),
+      "Drum 001",
+    ),
+  ).toEqual([8]);
 });
 
 test("insert-effect parameters mean Track FX; other screens mean Screen", () => {
@@ -59,6 +68,7 @@ test("the add-in's mode wins when the names agree, the names win when they don't
   expect(resolveMode(NAMES[8], "Drum 001", 15)).toBe(8); // changed on the Q-Links screen
   expect(resolveMode(NAMES[14], "Drum 001", 14)).toBe(14);
   expect(resolveMode(Array(16).fill(""), "Drum 001", 13)).toBe(13); // empty: trust the add-in
+  for (const m of [6, 7, 12, 14, 15]) expect(resolveMode(Array(16).fill(""), "Audio 001", m)).toBe(m);
   expect(resolveMode(Array(16).fill(""), "Drum 001", 8)).toBe(null); // empty and it can't be 8
   expect(resolveMode(undefined, "", 7)).toBe(7);
 });
