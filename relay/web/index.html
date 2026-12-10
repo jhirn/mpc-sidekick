@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- "black", not "black-translucent": a solid bar the page starts below. Translucent draws the page
+         under the status bar, and iOS 26 dims the top of it with a fade no page can turn off. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="theme-color" content="#000000" />
     <title>MPC Sidekick</title>
     <script>
       // Before first paint, so the saved theme never flashes.
