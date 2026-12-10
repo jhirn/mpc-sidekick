@@ -50,7 +50,7 @@
   {/if}
   <div class="flex items-center justify-end gap-2.5">
     {#if settings.showOverhead && live.connected && live.relayCpu !== null}<Overhead />{/if}
-    <AwakeButton />
+    {#if live.https}<AwakeButton />{/if}
     <FullscreenButton />
     <button type="button" class="grid size-[30px] flex-none place-items-center rounded-lg border border-line text-dim short:size-6" title="Settings" aria-label="Settings" onclick={onsettings}>
       <!-- Feather "settings" icon (MIT) -->

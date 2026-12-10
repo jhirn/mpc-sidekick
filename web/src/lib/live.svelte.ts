@@ -24,6 +24,8 @@ class Live {
   /** The last minute of relayCpu, one figure a second, oldest first. */
   cpuHistory = $state<number[]>([]);
   private cpuAt = 0;
+  /** The relay serves HTTPS too (needed to keep the screen awake). */
+  https = $state(false);
   /** The page version the relay served when this page connected. */
   private web = "";
   dot = $state<Dot>("");
@@ -164,6 +166,7 @@ class Live {
     this.panel = j.panel ?? null;
     this.routes = j.routes ?? null;
     this.midiTrackOn = j.midi?.track === "on";
+    this.https = !!j.https || location.protocol === "https:";
     this.relayCpu = j.cpu?.relay ?? null;
     if (this.relayCpu !== null && Date.now() - this.cpuAt >= 900) {
       this.cpuAt = Date.now();

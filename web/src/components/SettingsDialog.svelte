@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { live } from "../lib/live.svelte";
   import { settings, type Theme } from "../lib/settings.svelte";
+  const secure = location.protocol === "https:";
 
   let dialog: HTMLDialogElement;
   export function open() {
@@ -31,17 +33,19 @@
     <span>Show overhead<small class="block text-xs text-dim">Sidekick's CPU use on the MPC, with the last minute graphed</small></span>
     <input type="checkbox" class="size-5 justify-self-end accent-accent" checked={settings.showOverhead} onchange={(e) => settings.setShowOverhead(e.currentTarget.checked)} />
   </label>
-  {#if location.protocol === "https:"}
-    <div class={row}>
-      <span
-        >This MPC's certificate<small class="block text-xs text-dim"
-          >Trust it to stop the browser's warning and to use the page as a Home Screen app (see the README).</small
-        ></span
-      >
-      <a class="justify-self-end rounded-lg border border-line px-3 py-1.5 text-[13px] text-fg" href="/ca.crt" download="mpc-sidekick-ca.crt"
-        >Install certificate</a
-      >
+  {#if live.https}
+  <div class={row}>
+    <span
+      >Secure connection<small class="block text-xs text-dim"
+        >{secure ? "This page uses HTTPS." : "This page uses plain HTTP; HTTPS is needed to keep the screen awake."} Trust
+        this MPC's certificate to stop the browser's warning (see the README).</small
+      ></span
+    >
+    <div class="flex flex-col items-end gap-1.5 justify-self-end">
+      {#if !secure}<a class="rounded-lg border border-line px-3 py-1.5 text-[13px] text-fg" href={`https://${location.host}/`}>Open over HTTPS</a>{/if}
+      <a class="rounded-lg border border-line px-3 py-1.5 text-[13px] text-fg" href="/ca.crt" download="mpc-sidekick-ca.crt">Install certificate</a>
     </div>
+  </div>
   {/if}
   <p class="mt-4 border-t border-line pt-3 text-xs text-dim">
     Running {document.documentElement.dataset.app === "home" ? "as a Home Screen app" : "in the browser"}

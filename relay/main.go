@@ -57,6 +57,7 @@ func main() {
 		log.Printf("sidekick %s listening on http://%s, sharing %s", version, *addr, *dir)
 		log.Fatal(http.ListenAndServe(*addr, handler))
 	}
+	r.HTTPS = true
 	ca, err := loadOrCreateCA(*tlsDir)
 	if err != nil {
 		log.Fatalf("certificate authority in %s: %v", *tlsDir, err)
