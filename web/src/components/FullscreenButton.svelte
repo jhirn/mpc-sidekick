@@ -32,8 +32,12 @@
     aria-pressed={active}
     onclick={toggle}
   >
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-      {#if active}<path d="M5 1v4H1M9 1v4h4M5 13V9H1M9 13V9h4" />{:else}<path d="M1 5V1h4M13 5V1H9M1 9v4h4M13 9v4H9" />{/if}
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      {#if active}
+        <path d="M1.5 14.5l5-5M6.5 13V9.5H3M14.5 1.5l-5 5M9.5 3v3.5H13" />
+      {:else}
+        <path d="M9.5 6.5l5-5M10.5 1.5h4v4M6.5 9.5l-5 5M5.5 14.5h-4v-4" />
+      {/if}
     </svg>
   </button>
 {/if}

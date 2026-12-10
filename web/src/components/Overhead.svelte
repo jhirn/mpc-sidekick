@@ -4,7 +4,7 @@
   import { live } from "../lib/live.svelte";
 
   const W = 48;
-  const H = 14;
+  const H = 10;
   const N = 60;
   let hist = $derived(live.cpuHistory);
   let peak = $derived(Math.max(0, ...hist));
@@ -16,12 +16,12 @@
 </script>
 
 <span
-  class="flex items-center gap-1 text-[11px] whitespace-nowrap text-faint tabular-nums phone:hidden short:hidden"
+  class="flex flex-col items-center text-[9px] leading-[10px] text-faint tabular-nums phone:hidden short:hidden"
   title={`Sidekick's overhead: the relay's CPU use, in % of one core. Graph: the last minute, peak ${peak.toFixed(1)}%.`}
 >
-  overhead
+  <span class="tracking-[.08em] uppercase">overhead</span>
   <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} class="text-dim" aria-hidden="true">
     {#if hist.length > 1}<polyline {points} fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round" />{/if}
   </svg>
-  {live.relayCpu?.toFixed(1)}%
+  <span>{live.relayCpu?.toFixed(1)}%</span>
 </span>
