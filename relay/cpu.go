@@ -8,6 +8,7 @@ import (
 
 // cpuMeter reports the relay's own CPU use, in percent of one core, averaged over cpuWindow.
 // It samples lazily when asked (the /events heartbeat asks every second), so it adds no timer.
+// One-second windows, so the page's history shows short spikes.
 type cpuMeter struct {
 	mu   sync.Mutex
 	t0   time.Time
@@ -16,7 +17,7 @@ type cpuMeter struct {
 	have bool
 }
 
-const cpuWindow = 5 * time.Second
+const cpuWindow = time.Second
 
 func cpuTime() time.Duration {
 	var ru syscall.Rusage

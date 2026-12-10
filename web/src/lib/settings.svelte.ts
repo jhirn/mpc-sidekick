@@ -19,11 +19,16 @@ const save = (k: string, v: string) => {
 class Settings {
   theme = $state<Theme>(get("theme", "black") === "retro" ? "retro" : "black");
   tab = $state<Tab>(get("tab", "qlinks") === "controls" ? "controls" : "qlinks");
+  showOverhead = $state(get("overhead", "1") === "1");
 
   setTheme(t: Theme) {
     this.theme = t;
     save("theme", t);
     document.documentElement.dataset.theme = t;
+  }
+  setShowOverhead(on: boolean) {
+    this.showOverhead = on;
+    save("overhead", on ? "1" : "0");
   }
   setTab(t: Tab) {
     this.tab = t;

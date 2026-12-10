@@ -447,10 +447,10 @@ func TestCPUMeterAveragesAWindow(t *testing.T) {
 	if _, ok := m.percent(t0, 0); ok {
 		t.Fatal("no figure before a full window")
 	}
-	if _, ok := m.percent(t0.Add(time.Second), 10*time.Millisecond); ok {
+	if _, ok := m.percent(t0.Add(cpuWindow/2), 10*time.Millisecond); ok {
 		t.Fatal("no figure before a full window")
 	}
-	if p, ok := m.percent(t0.Add(cpuWindow), 50*time.Millisecond); !ok || p < 0.99 || p > 1.01 {
+	if p, ok := m.percent(t0.Add(cpuWindow), cpuWindow/100); !ok || p < 0.99 || p > 1.01 {
 		t.Fatalf("got %v %v, want 1%%", p, ok)
 	}
 }

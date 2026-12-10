@@ -27,5 +27,5 @@ export interface Payload {
   panel?: Panel | null;
   routes?: Record<string, string>; // capability -> route the relay uses
   midi?: { track: "on" | "off" } | null; // the MPC's Track setting for Sidekick's MIDI input
-  cpu?: { relay: number } | null; // the relay's CPU use, % of one core over the last 5 s
+  cpu?: { relay: number } | null; // the relay's CPU use, % of one core over the last second
 }
