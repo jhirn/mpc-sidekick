@@ -26,4 +26,5 @@ export interface Payload {
   state: MpcState | null;
   panel?: Panel | null;
   routes?: Record<string, string>; // capability -> route the relay uses
+  midi?: { track: "on" | "off" } | null; // the MPC's Track setting for Sidekick's MIDI input
 }

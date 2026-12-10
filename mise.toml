@@ -238,10 +238,10 @@ description = "Stop the relay on the MPC (it starts again with the MPC app)"
 run = "ssh $MPC_HOST \"sh '$MPC_ADDIN_DIR/relay.sh' stop\""
 
 [tasks."mpc:uninstall"]
-description = "Remove sidekick from the MPC (the addin's own uninstaller, then the copied controller script)"
+description = "Remove sidekick from the MPC with the addin's own uninstaller (the relay then cleans up after itself)"
 confirm = "Remove MPC Sidekick from the MPC? This restarts the MPC app."
 run = '''
-ssh $MPC_HOST "sh '$MPC_ADDIN_DIR/relay.sh' stop; sh '$MPC_ADDIN_DIR/uninstall.sh' -y && rm -rf '$MPC_DEVICES_DIR/MpcSidekick'"
+ssh $MPC_HOST "sh '$MPC_ADDIN_DIR/uninstall.sh' -y"
 '''
 
 [tasks."mpc:migrate"]

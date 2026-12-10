@@ -74,9 +74,14 @@ Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades k
 | `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
 | `untested_firmware` | `0` | `1`: allow bank and mode switching on firmware it wasn't tested on, at your own risk. |
 
-`bind` and `port` take effect after a relay restart:
-`sh /data/mpc-addins/sidekick/relay.sh restart`. `control` and `untested_firmware` take
-effect after the MPC app restarts.
+After changing `bind` or `port`, restart the relay
+(`sh /data/mpc-addins/sidekick/relay.sh restart`) and then the MPC app: restarting the relay
+recreates its MIDI port, and the MPC only reconnects the controller script when it starts.
+`control` and `untested_firmware` take effect after the MPC app restarts.
+
+In the MPC's **Preferences > MIDI**, turn **Track** off for the "MPC Sidekick" input. The page
+shows a reminder while it's on: drags reach the MPC as MIDI from that input, and with Track on
+they may also reach the armed track.
 
 ## Safety
 
@@ -93,8 +98,10 @@ effect after the MPC app restarts.
   everywhere.
 - **Nothing touches the system image.** Everything lives in `/data/mpc-addins/sidekick` and
   the MPC's `Devices` folder.
-- **Uninstall:** run `sh uninstall.sh` from the release folder. The copied controller script
-  (`MPC Documents/Devices/MpcSidekick`) stays behind; delete it to remove everything.
+- **Uninstall:** `sh /data/mpc-addins/sidekick/uninstall.sh`. It removes the addin and its
+  settings; the relay then removes the controller script it copied to the Devices folder and
+  its runtime files, and stops. Only the MPC's own memory of the "MPC Sidekick" MIDI input
+  remains in its MIDI preferences, as with any device it has seen.
 
 ## Roadmap
 

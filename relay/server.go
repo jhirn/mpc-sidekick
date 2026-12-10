@@ -231,6 +231,7 @@ type Relay struct {
 	panelSeen    time.Time
 	panelCanTurn bool          // the add-in may select banks (and so turn knobs)
 	nativeQlinks bool          // the script bound the Q-Links to Sidekick's MIDI port
+	midiTrack    string        // "on"/"off": the MPC routes Sidekick's MIDI input to the track; "" unknown
 	latest       []byte        // last valid state.json
 	modTime      time.Time     // its mtime
 	seenMod      time.Time     // mtime of the last read attempt
@@ -361,11 +362,15 @@ func (r *Relay) snapshot() (payload []byte, changed <-chan struct{}) {
 		panel = r.panel
 	}
 	routes := fmt.Sprintf(`{"qlink.turn":%q}`, r.turnRouteLocked())
+	midi := "null"
+	if r.midiTrack != "" {
+		midi = fmt.Sprintf(`{"track":%q}`, r.midiTrack)
+	}
 	if r.latest == nil {
-		return fmt.Appendf(nil, `{"age_ms":null,"state":null,"panel":%s,"routes":%s}`, panel, routes), r.changed
+		return fmt.Appendf(nil, `{"age_ms":null,"state":null,"panel":%s,"routes":%s,"midi":%s}`, panel, routes, midi), r.changed
 	}
 	age := time.Since(r.modTime).Milliseconds()
-	return fmt.Appendf(nil, `{"age_ms":%d,"state":%s,"panel":%s,"routes":%s}`, age, r.latest, panel, routes), r.changed
+	return fmt.Appendf(nil, `{"age_ms":%d,"state":%s,"panel":%s,"routes":%s,"midi":%s}`, age, r.latest, panel, routes, midi), r.changed
 }
 
 // GET /state -> {"age_ms":N,"state":{...},"panel":{...}}; state and panel can be null.

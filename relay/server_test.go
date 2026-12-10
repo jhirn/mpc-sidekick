@@ -379,3 +379,47 @@ func TestPosNeedsTheNativeRoute(t *testing.T) {
 		t.Fatalf("got %d, sent %v", res.StatusCode, m.sent)
 	}
 }
+
+func TestTrackSetting(t *testing.T) {
+	esc := func(s string) string {
+		return strings.NewReplacer(`"`, "&quot;", "\n", "&#10;").Replace(s)
+	}
+	entry := func(name string, typ int, track bool) string {
+		return fmt.Sprintf("{\n \"type\": %d,\n \"deviceName\": \"%s\",\n \"deviceId\": \"129-0\",\n \"track\": %t,\n \"global\": false\n}", typ, name, track)
+	}
+	settings := func(entries ...string) []byte {
+		return []byte(`<VALUE name="Devices" val="` + esc("{\"value0\": ["+strings.Join(entries, ",")+"]}") + `"/>`)
+	}
+	cases := []struct {
+		in   []byte
+		want string
+	}{
+		{settings(entry("MPC Sidekick", 0, false)), "off"},
+		{settings(entry("MPC Sidekick", 0, true)), "on"},
+		{settings(entry("Other", 0, false)), "on"},        // no entry: the MPC's default
+		{settings(entry("MPC Sidekick", 1, false)), "on"}, // an output entry doesn't count
+		{settings(entry("MPC Sidekick", 1, true), entry("MPC Sidekick", 0, false)), "off"},
+	}
+	for i, c := range cases {
+		if got := trackSetting(c.in); got != c.want {
+			t.Errorf("case %d: got %q, want %q", i, got, c.want)
+		}
+	}
+}
+
+func TestUninstalledNeedsBothGone(t *testing.T) {
+	d := t.TempDir()
+	os.WriteFile(filepath.Join(d, "addin.manifest"), nil, 0o644)
+	os.WriteFile(filepath.Join(d, "sidekick"), nil, 0o755)
+	if uninstalled(d) {
+		t.Fatal("installed folder read as uninstalled")
+	}
+	os.Remove(filepath.Join(d, "sidekick")) // mid-upgrade: binary replaced
+	if uninstalled(d) {
+		t.Fatal("upgrade read as uninstall")
+	}
+	os.Remove(filepath.Join(d, "addin.manifest"))
+	if !uninstalled(d) {
+		t.Fatal("uninstall not seen")
+	}
+}

@@ -118,6 +118,14 @@ libc wrappers) sees or injects panel MIDI. **[dv]**
   APPLICATION). The MPC subscribes to it by itself. **[dv]**
 - The add-in starts the relay from its constructor and waits up to 3 s for the port, so it
   exists when the MPC binds scripts. **[dv]**
+- The relay runs as its own transient systemd unit, `mpc-sidekick-relay` (`systemd-run`, in
+  `/run`), so the MPC service's restarts (KillMode=control-group) don't kill it. **[dv]**
+- Restarting the relay recreates the port; the script unloads and returns only when the MPC
+  app restarts. **[dv]**
+- The relay reads the "MPC Sidekick" input's Track option from `MPC.settings` (read only)
+  and reports it as `midi.track` in `/state`. **[dv]**
+- After an uninstall (the addin's manifest and binary both gone, twice 2 s apart) the relay
+  removes the script copy in Devices, its tmpfs files and log, and exits. **[dv]**
 
 ## 7. Sidekick's interfaces
 
@@ -157,7 +165,7 @@ counters.
 | Request | Result |
 |---|---|
 | `GET /` | the page |
-| `GET /state` | `{"age_ms", "state", "panel", "routes"}`; `age_ms` > 3000 = stale; `panel` null when the add-in isn't reporting |
+| `GET /state` | `{"age_ms", "state", "panel", "routes", "midi"}`; `age_ms` > 3000 = stale; `panel` null when the add-in isn't reporting |
 | `GET /events` | Server-Sent Events, one `/state` payload per change plus a 1 s heartbeat |
 | `POST /cmd a=turn&q=<0-15>&n=<±1-127>[&bank&knob][&via]` | turns Q-Link q through the best route (`native`, `panel`, `twist`; `via` forces one) → `{"via"}` |
 | `POST /cmd a=pos&q=<0-15>&v=<0-1>` | sets a position across the parameter's range (native route only; 409 otherwise) |

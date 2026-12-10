@@ -45,6 +45,8 @@ func main() {
 		log.Printf("MIDI port %q open", midiPortName)
 	}
 	go r.Watch(context.Background(), 10*time.Millisecond)
+	go r.WatchMidiSettings(mpcSettings, 5*time.Second)
+	go WatchUninstall(*dir, 2*time.Second)
 	log.Printf("sidekick %s listening on %s, sharing %s", version, *addr, *dir)
 	log.Fatal(http.ListenAndServe(*addr, r.Handler(web)))
 }

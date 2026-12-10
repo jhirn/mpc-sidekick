@@ -8,6 +8,7 @@
   import { settings } from "./lib/settings.svelte";
 
   let settingsDialog: SettingsDialog;
+  let trackWarningClosed = $state(false);
   let toast = $state(false);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -38,6 +39,17 @@
 </script>
 
 <Header onsettings={() => settingsDialog.open()} onstatus={showStatus} />
+
+{#if live.connected && live.midiTrackOn && !trackWarningClosed}
+  <div class="flex items-start gap-3 border-b border-banner-line bg-banner-bg px-3.5 py-2 text-[13px] text-banner-fg" role="note">
+    <p class="flex-1">
+      <b>Turn off Track for "MPC Sidekick"</b> in the MPC's Preferences &gt; MIDI. Q-Link drags reach the MPC as MIDI from
+      that input, and with Track on they may also go to the armed track (recorded as CC events, or moving MIDI-learned
+      plugin controls). The Q-Links work either way.
+    </p>
+    <button type="button" class="text-lg leading-none" aria-label="Hide this warning" onclick={() => (trackWarningClosed = true)}>&times;</button>
+  </div>
+{/if}
 
 {#if toast && live.message}
   <div

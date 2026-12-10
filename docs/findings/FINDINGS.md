@@ -206,3 +206,15 @@ No panel message or LED reports the mode, including for the mode buttons.
 - "MPC Sidekick" defaults to Track on. With its saved entry's `deviceId` changed to a bogus
   value (Track off), the MPC still showed Track off: entries are matched by `deviceName`.
 - With the add-in starting the relay first, Sidekick's client number is 129 each start.
+
+## F: Uninstall and the relay's lifetime (device, 2026-12-10)
+
+- Open MPC's `uninstall.sh` removes the addin's files (settings included) and its LD_PRELOAD
+  entry (in `/run` on the Live III; nothing under `/etc`), then restarts the MPC. It has no hook
+  for files elsewhere.
+- A relay started from inside the MPC app lives in `acvs.service`'s cgroup, and the service's
+  `KillMode=control-group` kills it on every app restart, including the uninstall's. Started
+  with `systemd-run` as its own unit, it survives and could clean up: after an uninstall
+  nothing of Sidekick remained but the MPC's own MIDI-settings entry.
+- Restarting the relay recreates its MIDI port; the script logged "unloaded" and stayed so
+  until the app restarted.

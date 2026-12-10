@@ -16,6 +16,8 @@ class Live {
   panel = $state<Panel | null>(null);
   /** The route the relay uses per capability, e.g. {"qlink.turn": "native"}. */
   routes = $state<Record<string, string> | null>(null);
+  /** The MPC routes Sidekick's MIDI input to the current track (Preferences > MIDI, "Track"). */
+  midiTrackOn = $state(false);
   dot = $state<Dot>("");
   status = $state("Connecting…");
   message = $state(""); // why the dot isn't green
@@ -148,6 +150,7 @@ class Live {
     this.lastMsg = Date.now();
     this.panel = j.panel ?? null;
     this.routes = j.routes ?? null;
+    this.midiTrackOn = j.midi?.track === "on";
     if (this.pendingMode !== null && this.panel?.mode === this.pendingMode) this.pendingMode = null;
     if (j.state) this.render(j.state);
     if (!j.state)

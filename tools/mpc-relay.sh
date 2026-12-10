@@ -1,7 +1,7 @@
 #!/bin/sh
 # Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status
 # Installed next to the binary as relay.sh in the addin folder (/data/mpc-addins/sidekick).
-# The controller script starts it when MPC loads the script. Address and port come from
+# The panel add-in starts it when the MPC app starts. Address and port come from
 # sidekick.conf in the same folder (bind=, port=).
 #
 # The MPC's shell has no pkill/pgrep (and pidof isn't guaranteed), so processes
@@ -19,7 +19,8 @@ BIND=$(setting bind)
 PORT=$(setting port)
 BIND=${BIND:-127.0.0.1}
 PORT=${SIDEKICK_PORT:-${PORT:-6740}}
-LOG=/tmp/sidekick.log
+LOG=/tmp/sidekick.log      # only without systemd-run
+UNIT=mpc-sidekick-relay    # the relay's own transient systemd unit (in /run: nothing on disk)
 
 pids() {
 	for d in /proc/[0-9]*; do
@@ -30,9 +31,10 @@ pids() {
 }
 
 stop() {
+	systemctl stop "$UNIT" 2>/dev/null
 	p=$(pids)
 	if [ -z "$p" ]; then
-		echo "relay not running"
+		echo "relay stopped"
 		return 0
 	fi
 	kill $p 2>/dev/null
@@ -63,14 +65,30 @@ start() {
 		echo "relay already running (pid $(echo $(pids)))"
 		return 0
 	fi
-	nohup "$BIN" -addr "$BIND:$PORT" >"$LOG" 2>&1 </dev/null &
+	# Its own unit, outside the MPC app's service: the app's restarts (and an uninstall's)
+	# would otherwise kill it, and it has to outlive an uninstall to clean up after it.
+	if command -v systemd-run >/dev/null 2>&1; then
+		systemctl reset-failed "$UNIT" 2>/dev/null
+		systemd-run --quiet --collect --unit="$UNIT" --description="MPC Sidekick relay" \
+			"$BIN" -addr "$BIND:$PORT"
+	else
+		nohup "$BIN" -addr "$BIND:$PORT" >"$LOG" 2>&1 </dev/null &
+	fi
 	sleep 1
 	if [ -n "$(pids)" ]; then
 		echo "relay running on $BIND:$PORT (pid $(echo $(pids)))"
 	else
 		echo "relay failed to start:"
-		cat "$LOG"
+		logs
 		return 1
+	fi
+}
+
+logs() {
+	if command -v journalctl >/dev/null 2>&1 && command -v systemd-run >/dev/null 2>&1; then
+		journalctl -u "$UNIT" -o cat --no-pager -n 20 2>/dev/null
+	elif [ -f "$LOG" ]; then
+		tail -n 20 "$LOG"
 	fi
 }
 
@@ -80,7 +98,7 @@ status() {
 	else
 		echo "relay not running"
 	fi
-	[ -f "$LOG" ] && tail -n 20 "$LOG"
+	logs
 }
 
 case "${1:-status}" in

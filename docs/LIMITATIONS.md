@@ -10,7 +10,7 @@ Target: MPC Live III, MPC OS 3.10.1.12. Each limit has its source (tags as in
 | No Q-Link bank or mode in the API; `controlSurface.qlink.Press()` does nothing **[dv]** | The script can't show or change the bank or mode | Panel add-in: bank from the LEDs, mode from overlay touches; switching by injected presses and taps |
 | `SetValue` / `GetValue` use each parameter's own units; ranges unreadable **[dv]** | No generic "set to 50 %" through the API | Native absolute binding (`a=pos`), which spans each parameter's range |
 | `GetPosition` lags; values can lag 1-2 changes on fast turns **[dv]** [xv: OXI L1] | A value read right after a write may be the old one | Read again on the next tick; the page shows what the MPC reports |
-| Scripts bind to MIDI ports only while the app starts **[dv]** | The script needs the relay's port before the app looks | The add-in starts the relay and waits for its port; if the relay is down, the script doesn't load |
+| Scripts bind to MIDI ports only while the app starts **[dv]** | The script needs the relay's port before the app looks; a relay restart unloads the script until the app restarts | The add-in starts the relay and waits for its port; the relay runs as its own systemd unit, so app restarts don't touch it; after `relay.sh restart`, restart the app |
 | Native calls under a popup can abort the MPC **[xv: OXI L8]** | Edits during a popup are unsafe | Script edits and `new` refuse while a popup is open |
 | `tracks.CreateTrack()` fails **[dv]** | No New Track button | Removed; revisit with `controlSurface` buttons |
 | No metering in the API [xv: OXI L11] | No level meters on the page | None yet |
@@ -35,7 +35,8 @@ Target: MPC Live III, MPC OS 3.10.1.12. Each limit has its source (tags as in
 
 | Limit | Consequence | Workaround |
 |---|---|---|
-| The MPC lists "MPC Sidekick" as a MIDI input with Track on **[dv]** | Its CCs might reach the armed track **[p0]** | Untick Track for it in Preferences > MIDI if stray CCs appear |
+| The MPC lists "MPC Sidekick" as a MIDI input with Track on by default **[dv]** | Its CCs might reach the armed track **[p0]** | The relay reads the setting from `MPC.settings` (read only) and the page asks the user to turn Track off; Sidekick never writes Akai's settings |
+| Open MPC's uninstaller has no hook for files outside the addin folder | The script copy and runtime files would stay | The relay (its own unit) notices the uninstall and removes them, then exits |
 | The relay has no login | Anyone who reaches the port can see and control the Q-Links | `bind=127.0.0.1` by default; MPC Gateway for a password and HTTPS |
 
 ## Sidekick's own limits
