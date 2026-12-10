@@ -21,14 +21,18 @@
     lastKey = key;
   });
 
-  // Tap: select the bank. Drag up/down: turn the Q-Link like its knob, STEP_PX per step,
-  // more per pixel the faster you drag (the knob accelerates too); Shift: slow and exact.
-  // Mouse wheel: the same, WHEEL_STEP of wheel delta per step.
+  // Tap: select the bank. Drag to turn the Q-Link like its knob; the first movement picks
+  // the axis for the whole drag:
+  //   up/down:    coarse. STEP_PX per step, more per pixel the faster you drag (the knob
+  //               accelerates too). Shift: slow and exact.
+  //   right/left: fine. FINE_STEP_PX per step, no acceleration. Right turns up.
+  // Mouse wheel: WHEEL_STEP of wheel delta per step.
   const STEP_PX = 4;
   const FINE_STEP_PX = 12;
   const START_PX = 6; // movement before a press becomes a drag
   const WHEEL_STEP = 40;
-  let drag: { id: number; y: number; t: number; acc: number; moved: boolean } | null = null;
+  type Drag = { id: number; x: number; y: number; t: number; acc: number; axis: "x" | "y" | null };
+  let drag: Drag | null = null;
   let dragging = $state(false);
   let wheelAcc = 0;
 
@@ -36,24 +40,31 @@
 
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
-    drag = { id: e.pointerId, y: e.clientY, t: e.timeStamp, acc: 0, moved: false };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, acc: 0, axis: null };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id || !adjustable) return;
+    const dx = e.clientX - drag.x;
     const dy = drag.y - e.clientY;
-    if (!drag.moved) {
-      if (Math.abs(dy) < START_PX) return;
+    if (!drag.axis) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < START_PX) return;
       // Count from here, so crossing START_PX doesn't jump the value.
-      drag.moved = true;
+      drag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
       dragging = true;
+      drag.x = e.clientX;
       drag.y = e.clientY;
       drag.t = e.timeStamp;
       return;
     }
-    const speed = Math.abs(dy) / Math.max(1, e.timeStamp - drag.t); // px per ms
-    const accel = e.shiftKey ? 1 : Math.min(8, 1 + Math.max(0, speed - 0.3) * 4);
-    drag.acc += (dy / (e.shiftKey ? FINE_STEP_PX : STEP_PX)) * accel;
+    if (drag.axis === "x") {
+      drag.acc += dx / FINE_STEP_PX;
+    } else {
+      const speed = Math.abs(dy) / Math.max(1, e.timeStamp - drag.t); // px per ms
+      const accel = e.shiftKey ? 1 : Math.min(8, 1 + Math.max(0, speed - 0.3) * 4);
+      drag.acc += (dy / (e.shiftKey ? FINE_STEP_PX : STEP_PX)) * accel;
+    }
+    drag.x = e.clientX;
     drag.y = e.clientY;
     drag.t = e.timeStamp;
     const steps = Math.trunc(drag.acc);
@@ -64,7 +75,7 @@
   }
   function up(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
-    const moved = drag.moved;
+    const moved = drag.axis !== null;
     drag = null;
     dragging = false;
     if (!moved) onselect();
@@ -99,7 +110,7 @@
     "relative flex min-h-0 min-w-0 cursor-pointer touch-none items-center justify-center overflow-hidden rounded-lg border p-0 text-fg select-none [container-type:size] [-webkit-touch-callout:none] phone:rounded-md short:rounded-md",
     flash ? "bg-cell-hi" : "bg-cell transition-[background] duration-[350ms]",
     dragging ? "border-accent" : "border-transparent",
-    adjustable && "cursor-ns-resize",
+    adjustable && "cursor-move",
   ]}
   onpointerdown={down}
   onpointermove={move}

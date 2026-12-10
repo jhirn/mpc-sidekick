@@ -34,9 +34,9 @@ surface you can extend.
 - **Q-Link view:** all 16 Q-Links in a 4x4 grid with their live values: meters for levels,
   on/off indicators for switches. The active bank is highlighted and laid out as a row or a
   column, matching the MPC for the current mode.
-- **Adjust Q-Links from the page:** drag a tile up or down, or use the mouse wheel, to turn it
-  exactly like the MPC's own knob (a faster drag turns further; hold Shift for slow, exact
-  steps). The page selects the knob's bank for you. Tap a tile to select its bank. On
+- **Adjust Q-Links from the page:** drag a tile to turn it exactly like the MPC's own knob.
+  Up/down for big moves (a faster drag turns further), right/left for fine, one-step-at-a-time
+  moves; the mouse wheel works too. The page selects the knob's bank for you. Tap a tile to select its bank. On
   untested firmware, without the panel add-in's control, some parameters step coarsely.
 - **Bank and mode switching:** pick the Q-Link bank (A–D) and any of the 15 Q-Link modes from
   the page. Project 1/2, Track, Pad Scene, Pad Param and Screen switch instantly. The other
@@ -111,8 +111,6 @@ they may also reach the armed track.
   editing `sidekick.conf`.
 - **Screen-mode layouts:** in Screen mode the Q-Link layout depends on the MPC screen. Only
   Main and Track Edit are cataloged so far (see [docs/qlink-layouts.md](docs/qlink-layouts.md)).
-- **Finer Q-Link drags:** drags are a bit fast for fine-tuning wide-range parameters like
-  level, tempo and track velocity. Tune the sensitivity and acceleration, maybe per parameter.
 - **Faster switching for the remaining modes:** Volume, Pan, Sends, MIDI, Step Seq and
   Track FX still switch through the overlay.
 - **MPC XL buttons for the Live and One:** a Controls tab with the extra buttons only the
