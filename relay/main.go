@@ -23,7 +23,8 @@ var version = "dev" // set with -ldflags "-X main.version=…"
 func main() {
 	addr := flag.String("addr", ":6740", "listen address (LAN-visible by default; no auth)")
 	dir := flag.String("dir", "/dev/shm/mpc-sidekick", "tmpfs folder shared with MpcSidekick.lua")
-	tlsDir := flag.String("tls", "", "folder for this MPC's certificate authority; serve HTTPS (and redirect plain HTTP) when set")
+	tlsDir := flag.String("tls", "", "folder for this MPC's certificate authority; serve HTTPS too when set")
+	forceHTTPS := flag.Bool("force-https", false, "with -tls: redirect plain HTTP to HTTPS instead of serving it")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
@@ -63,8 +64,12 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ca.crt", ca.handleCA)
 	mux.Handle("/", handler)
-	log.Printf("sidekick %s listening on https://%s (plain HTTP redirects), sharing %s", version, *addr, *dir)
-	log.Fatal(serveHTTPS(*addr, ca, mux))
+	plain := "plain HTTP too"
+	if *forceHTTPS {
+		plain = "plain HTTP redirects"
+	}
+	log.Printf("sidekick %s listening on https://%s (%s), sharing %s", version, *addr, plain, *dir)
+	log.Fatal(serveHTTPS(*addr, ca, mux, *forceHTTPS))
 }
 
 // webVersion fingerprints the page the relay serves. /state carries it, and an open page

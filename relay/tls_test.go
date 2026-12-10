@@ -28,7 +28,7 @@ func TestHTTPSWithItsOwnCAAndAPlainRedirect(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ca.crt", ca.handleCA)
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "page") })
-	go serveHTTPSOn(ln, ca, mux)
+	go serveHTTPSOn(ln, ca, mux, true)
 	addr := ln.Addr().String()
 
 	pool := x509.NewCertPool()
@@ -62,5 +62,27 @@ func TestHTTPSWithItsOwnCAAndAPlainRedirect(t *testing.T) {
 	res.Body.Close()
 	if res.Header.Get("Content-Type") != "application/x-x509-ca-cert" || !bytes.Equal(der, ca.pem) {
 		t.Fatalf("/ca.crt: %q", res.Header.Get("Content-Type"))
+	}
+}
+
+func TestPlainHTTPIsServedUnlessForced(t *testing.T) {
+	ca, err := loadOrCreateCA(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go serveHTTPSOn(ln, ca, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "page") }), false)
+	res, err := http.Get("http://" + ln.Addr().String() + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != 200 || string(body) != "page" {
+		t.Fatalf("plain HTTP: %d %q", res.StatusCode, body)
 	}
 }

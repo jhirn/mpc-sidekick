@@ -4,7 +4,7 @@ package main
 // private key never leaves the device) and signs a server certificate for its current names
 // and addresses with it. Browsers warn until the CA is installed, and the page still works
 // after "visit anyway"; installing it (GET /ca.crt) makes the warning go away. HTTPS and plain
-// HTTP share one port: a plain request gets a redirect to the https:// address.
+// HTTP share one port; plain HTTP is served too, or redirected to https:// with -force-https.
 
 import (
 	"bufio"
@@ -184,16 +184,17 @@ func (ca *certAuthority) handleCA(w http.ResponseWriter, _ *http.Request) {
 	w.Write(ca.pem)
 }
 
-// serveHTTPS serves handler over TLS on addr, and redirects plain HTTP on the same port.
-func serveHTTPS(addr string, ca *certAuthority, handler http.Handler) error {
+// serveHTTPS serves handler over TLS on addr. Plain HTTP on the same port gets the same
+// handler, or a redirect to https:// when force is set.
+func serveHTTPS(addr string, ca *certAuthority, handler http.Handler, force bool) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
 	}
-	return serveHTTPSOn(ln, ca, handler)
+	return serveHTTPSOn(ln, ca, handler, force)
 }
 
-func serveHTTPSOn(ln net.Listener, ca *certAuthority, handler http.Handler) error {
+func serveHTTPSOn(ln net.Listener, ca *certAuthority, handler http.Handler, force bool) error {
 	tlsLn := &chanListener{addr: ln.Addr(), conns: make(chan net.Conn), done: make(chan struct{})}
 	plainLn := &chanListener{addr: ln.Addr(), conns: make(chan net.Conn), done: make(chan struct{})}
 	go func() {
@@ -207,10 +208,13 @@ func serveHTTPSOn(ln net.Listener, ca *certAuthority, handler http.Handler) erro
 			go sniff(c, tlsLn, plainLn)
 		}
 	}()
-	redirect := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "https://"+r.Host+r.URL.RequestURI(), http.StatusPermanentRedirect)
-	})
-	go (&http.Server{Handler: redirect, ReadHeaderTimeout: 10 * time.Second}).Serve(plainLn)
+	plain := handler
+	if force {
+		plain = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "https://"+r.Host+r.URL.RequestURI(), http.StatusPermanentRedirect)
+		})
+	}
+	go (&http.Server{Handler: plain, ReadHeaderTimeout: 10 * time.Second}).Serve(plainLn)
 	srv := &http.Server{
 		ErrorLog:          log.New(quietTLS{}, "", log.LstdFlags),
 		Handler:           handler,
@@ -220,8 +224,8 @@ func serveHTTPSOn(ln net.Listener, ca *certAuthority, handler http.Handler) erro
 	return srv.ServeTLS(tlsLn, "", "")
 }
 
-// sniff hands a connection to TLS when it starts with a handshake record (0x16), else to the
-// plain-HTTP redirect.
+// sniff hands a connection to TLS when it starts with a handshake record (0x16), else to
+// plain HTTP.
 func sniff(c net.Conn, tlsLn, plainLn *chanListener) {
 	c.SetReadDeadline(time.Now().Add(10 * time.Second))
 	br := bufio.NewReader(c)

@@ -60,7 +60,7 @@ MPC.
    The installer restarts the MPC app, so save your project first.
 3. Choose who can open the page (next section), then open `https://<mpc>:6740`. The browser
    warns that the connection isn't private until you trust this MPC's certificate (below);
-   you can tap past it.
+   you can tap past it. `http://<mpc>:6740` works too, without the cup (keep awake).
 
 If the page says the script hasn't loaded, restart the MPC app once more. The first start
 copies the controller script into place.
@@ -75,7 +75,8 @@ Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades k
 | `port` | `6740` | The page's port. |
 | `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
 | `untested_firmware` | `0` | `1`: allow bank and mode switching on firmware it wasn't tested on, at your own risk. |
-| `https` | `1` | `1`: HTTPS with this MPC's own certificate; plain `http://` addresses redirect. `0`: plain HTTP. |
+| `https` | `1` | `1`: HTTPS too, with this MPC's own certificate. `0`: plain HTTP only. |
+| `force_https` | `0` | With `https=1`. `1`: plain `http://` addresses redirect to `https://`. `0`: both work. |
 
 After changing `bind` or `port`, restart the relay
 (`sh /data/mpc-addins/sidekick/relay.sh restart`) and then the MPC app: restarting the relay
