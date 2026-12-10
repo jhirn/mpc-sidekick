@@ -29,7 +29,7 @@
   </label>
   <label class={row}>
     <span>Show overhead<small class="block text-xs text-dim">Sidekick's CPU use on the MPC, with the last minute graphed</small></span>
-    <input type="checkbox" class="size-5 justify-self-start accent-accent" checked={settings.showOverhead} onchange={(e) => settings.setShowOverhead(e.currentTarget.checked)} />
+    <input type="checkbox" class="size-5 justify-self-end accent-accent" checked={settings.showOverhead} onchange={(e) => settings.setShowOverhead(e.currentTarget.checked)} />
   </label>
   <p class="mt-4 border-t border-line pt-3 text-xs text-dim">
     Running {document.documentElement.dataset.app === "home" ? "as a Home Screen app" : "in the browser"}
