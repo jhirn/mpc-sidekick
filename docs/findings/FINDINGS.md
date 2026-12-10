@@ -197,3 +197,12 @@ No panel message or LED reports the mode, including for the mode buttons.
 - The script stopped writing state under popups, so holding the Q-Link button made the page
   say "disconnected". It now rewrites the last state every 0.5 s under a popup (the timer
   slows there: a 1 s beat came out at 2.4 s).
+
+## F: MIDI device settings are matched by name (device, 2026-12-10)
+
+- The MPC saves per-device MIDI options in `/data/Settings/MPC/MPC.settings` (escaped JSON
+  inside the XML): `deviceName`, `deviceId` (ALSA `client-port`), `displayName`, `track`,
+  `global`, `sync`, `control`, `ignoreAuto`, …
+- "MPC Sidekick" defaults to Track on. With its saved entry's `deviceId` changed to a bogus
+  value (Track off), the MPC still showed Track off: entries are matched by `deviceName`.
+- With the add-in starting the relay first, Sidekick's client number is 129 each start.

@@ -20,8 +20,9 @@ this file records the subset Sidekick uses and what it found beyond it.
 - `input=`/`output=` name an ALSA sequencer port; the script loads (`OnLoad`) only when that
   port exists **while the MPC app starts**. A port that appears later is subscribed by the
   MPC (within a second) but the script isn't loaded. **[dv]**
-- Sidekick's `.ini` names `MPC Sidekick` (the relay's port, §5). The MPC lists it in
-  Preferences > MIDI as an input, Track on by default. **[dv]** Whether Track routing passes
+- Sidekick's `.ini` names `MPC Sidekick` (the relay's port, §6). The MPC lists it in
+  Preferences > MIDI as an input, Track on by default; the options are saved in
+  `/data/Settings/MPC/MPC.settings` and matched by device **name**, not ALSA ID. **[dv]** Whether Track routing passes
   the CCs to the armed track while the script holds the port: **[p0]**.
 - Lua 5.4 (sol2); no `io`/`os`; `package.loadlib` works (the bridge). **[dv]**
 - Device table `MpcSidekick`: `OnLoad`, `OnUnload`, `HandleTimer` (`timer.Start(ms)`),
