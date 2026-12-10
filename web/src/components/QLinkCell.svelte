@@ -21,8 +21,9 @@
     lastKey = key;
   });
 
-  // Tap: select the bank. Drag to turn the Q-Link like its knob; the first movement picks
-  // the axis for the whole drag:
+  // Tap: select the bank. Drag to turn the Q-Link like its knob, on whichever axis the
+  // finger is mostly moving along now (so up for a big move, then sideways to fine-tune,
+  // in one drag):
   //   up/down:    coarse. STEP_PX per step, more per pixel the faster you drag (the knob
   //               accelerates too). Shift: slow and exact.
   //   right/left: fine. FINE_STEP_PX per step, no acceleration. Right turns up.
@@ -31,7 +32,11 @@
   const FINE_STEP_PX = 12;
   const START_PX = 6; // movement before a press becomes a drag
   const WHEEL_STEP = 40;
-  type Drag = { id: number; x: number; y: number; t: number; acc: number; axis: "x" | "y" | null };
+  // The axis follows the recent movement (an average of each axis's distance per event) and
+  // switches only when the other one clearly leads, so a wobbly swipe doesn't flip it.
+  const SMOOTH = 0.3;
+  const SWITCH = 1.5;
+  type Drag = { id: number; x: number; y: number; t: number; acc: number; axis: "x" | "y" | null; mx: number; my: number };
   let drag: Drag | null = null;
   let dragging = $state(false);
   let wheelAcc = 0;
@@ -40,8 +45,10 @@
 
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, acc: 0, axis: null };
-    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, acc: 0, axis: null, mx: 0, my: 0 };
+    try {
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    } catch {}
   }
   function move(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id || !adjustable) return;
@@ -51,12 +58,18 @@
       if (Math.max(Math.abs(dx), Math.abs(dy)) < START_PX) return;
       // Count from here, so crossing START_PX doesn't jump the value.
       drag.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      drag.mx = Math.abs(dx);
+      drag.my = Math.abs(dy);
       dragging = true;
       drag.x = e.clientX;
       drag.y = e.clientY;
       drag.t = e.timeStamp;
       return;
     }
+    drag.mx += (Math.abs(dx) - drag.mx) * SMOOTH;
+    drag.my += (Math.abs(dy) - drag.my) * SMOOTH;
+    if (drag.axis === "y" && drag.mx > drag.my * SWITCH) drag.axis = "x";
+    else if (drag.axis === "x" && drag.my > drag.mx * SWITCH) drag.axis = "y";
     if (drag.axis === "x") {
       drag.acc += dx / FINE_STEP_PX;
     } else {

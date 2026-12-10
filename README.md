@@ -36,7 +36,7 @@ surface you can extend.
   column, matching the MPC for the current mode.
 - **Adjust Q-Links from the page:** drag a tile to turn it exactly like the MPC's own knob.
   Up/down for big moves (a faster drag turns further), right/left for fine, one-step-at-a-time
-  moves; the mouse wheel works too. The page selects the knob's bank for you. Tap a tile to select its bank. On
+  moves, switching as you go: drag up, then slide sideways to fine-tune. The mouse wheel works too. The page selects the knob's bank for you. Tap a tile to select its bank. On
   untested firmware, without the panel add-in's control, some parameters step coarsely.
 - **Bank and mode switching:** pick the Q-Link bank (A–D) and any of the 15 Q-Link modes from
   the page. Project 1/2, Track, Pad Scene, Pad Param and Screen switch instantly. The other
