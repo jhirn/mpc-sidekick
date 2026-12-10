@@ -1149,6 +1149,7 @@ extern ssize readlink(const char *, char *, usize);
 extern int fork(void);
 extern int execv(const char *, char *const[]);
 extern int waitpid(int, int *, int);
+#define WAIT_NOHANG 1 // WNOHANG
 extern void _exit(int);
 
 // MPC looks for controller scripts in "<user root>/MPC Documents/Devices"; the user root is the
@@ -1231,21 +1232,21 @@ static void start_relay(void) {
 	char sh[300];
 	snprintf(sh, sizeof sh, "%s/relay.sh", addin_dir);
 	if (access(sh, 0) != 0) return;
-	// Detached (fork twice): relay.sh waits a second to check the start, and the MPC app
-	// shouldn't wait with it. Its result goes to the relay's log.
 	int pid = fork();
 	if (pid < 0) return;
 	if (pid == 0) {
-		if (fork() == 0) {
-			char *const argv[] = {"sh", sh, "start", 0};
-			execv("/bin/sh", argv);
-		}
-		_exit(0);
+		char *const argv[] = {"sh", sh, "start", 0};
+		execv("/bin/sh", argv);
+		_exit(127);
 	}
-	waitpid(pid, 0, 0);
+	// Wait for relay.sh to finish before looking for the port: after an upgrade it restarts the
+	// relay still running the old binary, and the old relay's port must not pass for the new
+	// one (the script would bind to it and unload when it goes). relay.sh returns at once when
+	// the relay is already running, and in about a second when it starts one. Past 10 s, stop
+	// waiting: the app shouldn't hang on it.
+	for (long t0 = now_ms(); waitpid(pid, 0, WAIT_NOHANG) == 0 && now_ms() - t0 < 10000;) sleep_ms(50);
 	// The MPC binds controller scripts to MIDI ports only while it starts up, so the relay's
-	// port must exist before the app looks. Wait for it (up to 3 s; at once when the relay
-	// was already running).
+	// port must exist before the app looks.
 	for (long t0 = now_ms(); !relay_port_up() && now_ms() - t0 < 3000;) sleep_ms(50);
 	if (!relay_port_up()) say("the relay's MIDI port didn't appear; Q-Links turn through the add-in");
 }

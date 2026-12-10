@@ -231,3 +231,11 @@ No panel message or LED reports the mode, including for the mode buttons.
 - Two writes within one kernel clock tick share an mtime, so the relay compares contents.
 - Measured: page update 113–133 ms after a native turn (was 125–170 ms with the 10 ms poll); the
   idle relay wakes ~20 times a second (Go runtime and the script's heartbeat) instead of 100+.
+
+## F: Upgrades and the relay's port (device, 2026-12-10)
+
+- After an upgrade the old relay is still running when the app starts. `relay.sh start` replaces it,
+  but the add-in used to look for the port without waiting for `relay.sh`: the old relay's port
+  passed, the script bound to it, and unloaded when that relay stopped a second later. The add-in now
+  waits for `relay.sh` (at once when the relay is current, about a second when it starts one, at
+  most 10 s) before it looks. Two deploys in a row came back on the native route with no extra restart.
