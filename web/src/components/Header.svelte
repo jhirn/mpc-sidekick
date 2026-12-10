@@ -1,6 +1,7 @@
 <script lang="ts">
   import { live } from "../lib/live.svelte";
   import { settings, type Tab } from "../lib/settings.svelte";
+  import FullscreenButton from "./FullscreenButton.svelte";
   import Overhead from "./Overhead.svelte";
 
   let { onsettings, onstatus }: { onsettings: () => void; onstatus: () => void } = $props();
@@ -44,5 +45,6 @@
     {#if settings.showOverhead && live.relayCpu !== null}<Overhead />{/if}
     <span class="text-xs whitespace-nowrap text-dim phone:hidden short:hidden">{live.status}</span>
   {/if}
+  <FullscreenButton />
   <button type="button" class="rounded-lg border border-line px-2.5 py-1.5 text-[13px] text-dim phone:px-2 phone:py-1 phone:text-xs short:px-2 short:py-[3px] short:text-[11px]" onclick={onsettings}>Settings</button>
 </header>
