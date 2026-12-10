@@ -123,7 +123,11 @@ read, so the add-in hands out injected bytes one message per `read()`.
 Tile numbers, as the page names them: 1 Volume, 2 Send 1, 3 Send 3, 4 Project 1, 5 Track,
 6 Pad Scene, 7 MIDI, 8 Step Seq, 9 Pan, 10 Send 2, 11 Send 4, 12 Project 2, 13 Track FX,
 14 Pad Param, 15 Screen. The mode is unknown (`null`) until one is picked, unless a value
-was remembered. A mode changed some other way than the overlay isn't seen.
+was remembered. A mode changed some other way than the overlay (the Q-Links screen, a mode
+button) isn't seen by the add-in; the page then recognises the mode from the Q-Link names
+(`web/src/lib/modeGuess.ts`, patterns measured per mode). Project 2, Track FX and Screen can
+all be empty: then the add-in's mode is kept if it is one of those three, else nothing is
+highlighted.
 
 Gating, so a firmware update can't make it press the wrong button:
 

@@ -3,6 +3,7 @@
 
 import { Demo } from "./demo";
 import { bankLayout } from "./modes";
+import { resolveMode } from "./modeGuess";
 import { bankOf, bankQLinks, LIVE_ONE } from "./qlinkLayout";
 import { validQlinkIndex } from "./qlink";
 import { settings } from "./settings.svelte";
@@ -31,10 +32,14 @@ class Live {
   hwBank = $derived(!this.demo && this.panel && Number.isInteger(this.panel.bank) ? this.panel.bank! - 1 : null);
   canSelectBank = $derived(!this.demo && !!this.panel?.can_select_bank);
   canSelectMode = $derived(!this.demo && !!this.panel?.can_select_mode);
-  /** The mode to highlight: one just picked here until the MPC confirms it, else the MPC's. */
+  /** The mode to highlight: one just picked here until the MPC confirms it, else the MPC's:
+   *  the add-in's, checked against the Q-Link names (a mode changed off the overlay, e.g. on
+   *  the Q-Links screen, only shows in the names; see modeGuess.ts). */
   mode = $derived.by(() => {
     if (this.demo || !this.panel) return null;
-    return this.pendingMode ?? this.panel.mode;
+    if (this.pendingMode !== null) return this.pendingMode;
+    const names = this.mpc?.qlinks?.map((q) => q.n ?? "");
+    return resolveMode(names, this.mpc?.track?.name ?? "", this.panel.mode);
   });
   /** The current mode's bank layout (in Screen mode, the MPC screen's). */
   layout = $derived(bankLayout(this.mode, this.mpc?.mode));

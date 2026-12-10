@@ -1,0 +1,56 @@
+// The Q-Link mode, recognised from the Q-Link names. The panel add-in only sees mode changes
+// made on the Q-Link overlay; this catches the rest (the Q-Links screen, mode buttons).
+// Patterns measured on a Live III, 3.10.1 (docs/qlink-layouts.md). Modes as in modes.ts.
+
+const SEND_MODE = [2, 10, 3, 11]; // Send 1-4
+const PAD = /^([A-H]\d\d) \((.+)\)$/; // "A15 (Level)"
+const PAREN = /^(.*) \(([^()]+)\)$/; // "Drum 001 (Send 1)"
+
+/**
+ * The modes these names fit, most likely first; [] when they fit none we know (the caller
+ * then trusts the add-in). Empty Q-Links fit Project 2, Track FX and Screen alike.
+ */
+export function modeCandidates(names: string[], trackName = ""): number[] {
+  const all = names.map((n) => n.replace(/\s+/g, " ").trim());
+  const set = all.filter((n) => n);
+  if (!set.length) return [12, 13, 15];
+  if (/^STEP 1 VELOCITY$/i.test(set[0])) return [8];
+  if (set.some((n) => /^Snd Control \d+$|^Sustain On\/Off$/.test(n))) return [7];
+  if (set.some((n) => /^(USB )?Out \d+\/\d+ \(Volume\)$/.test(n))) return [4];
+  if (all[0] === "Volume" && all[4] === "Pan" && all[8] === "Solo" && all[12] === "Mute") return [5];
+
+  const pads = set.map((n) => PAD.exec(n));
+  if (pads.every((m) => m)) {
+    const samePad = pads.every((m) => m![1] === pads[0]![1]);
+    const sameParam = pads.every((m) => m![2] === pads[0]![2]);
+    if (samePad && set.length > 1) return [6];
+    if (sameParam) return [14];
+  }
+
+  const parts = set.map((n) => PAREN.exec(n));
+  if (parts.every((m) => m)) {
+    const param = parts[0]![2];
+    if (parts.every((m) => m![2] === param)) {
+      const send = /^Send ([1-4])$/.exec(param);
+      if (send) return [SEND_MODE[Number(send[1]) - 1]];
+      if (param === "Pan") return [9];
+    }
+    // An insert effect's parameters carry the current track's name: "Audio 004 (Model)".
+    if (trackName && parts.every((m) => m![1] === trackName)) return [13];
+  }
+
+  // Volume: one Q-Link per track, named after it.
+  if (set.every((n) => !n.includes("(")) && trackName && set.includes(trackName)) return [1];
+  return [15, 12];
+}
+
+/**
+ * The mode to show: the add-in's when the names agree with it, else the names' best guess;
+ * null when the names can't tell (all Q-Links empty) and the add-in's mode doesn't fit.
+ */
+export function resolveMode(names: string[] | undefined, trackName: string, panelMode: number | null): number | null {
+  if (!names?.length) return panelMode;
+  const c = modeCandidates(names, trackName);
+  if (!c.length || (panelMode !== null && c.includes(panelMode))) return panelMode;
+  return c.length === 3 ? null : c[0];
+}
