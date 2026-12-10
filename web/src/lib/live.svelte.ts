@@ -1,12 +1,10 @@
-// Live data from the relay: Server-Sent Events (/events), polling /state as a fallback,
-// demo data when no relay answers. Also the Q-Link bank and mode the page shows.
+// Live data from the relay: Server-Sent Events (/events), polling /state as a fallback.
+// Also the Q-Link bank and mode the page shows.
 
-import { Demo } from "./demo";
 import { bankLayout } from "./modes";
 import { resolveMode } from "./modeGuess";
 import { bankOf, bankQLinks, LIVE_ONE } from "./qlinkLayout";
 import { validQlinkIndex } from "./qlink";
-import { settings } from "./settings.svelte";
 import type { MpcState, Panel, Payload } from "./types";
 
 export type Dot = "" | "ok" | "warn" | "bad";
@@ -22,28 +20,27 @@ class Live {
   status = $state("Connecting…");
   message = $state(""); // why the dot isn't green
   connected = $state(false);
-  demo = $state(false);
 
   // ---- Q-Link bank (0-3) and mode (1-15)
   bank = $state<number | null>(null);
   private pendingMode = $state<number | null>(null);
 
   /** The MPC's real bank, when the panel add-in reports one. */
-  hwBank = $derived(!this.demo && this.panel && Number.isInteger(this.panel.bank) ? this.panel.bank! - 1 : null);
-  canSelectBank = $derived(!this.demo && !!this.panel?.can_select_bank);
-  canSelectMode = $derived(!this.demo && !!this.panel?.can_select_mode);
+  hwBank = $derived(this.panel && Number.isInteger(this.panel.bank) ? this.panel.bank! - 1 : null);
+  canSelectBank = $derived(!!this.panel?.can_select_bank);
+  canSelectMode = $derived(!!this.panel?.can_select_mode);
   /** The mode to highlight: one just picked here until the MPC confirms it, else the MPC's:
    *  the add-in's, checked against the Q-Link names (a mode changed off the overlay, e.g. on
    *  the Q-Links screen, only shows in the names; see modeGuess.ts). */
   mode = $derived.by(() => {
-    if (this.demo || !this.panel) return null;
+    if (!this.panel) return null;
     if (this.pendingMode !== null) return this.pendingMode;
     const names = this.mpc?.qlinks?.map((q) => q.n ?? "");
     return resolveMode(names, this.mpc?.track?.name ?? "", this.panel.mode);
   });
   /** The current mode's bank layout (in Screen mode, the MPC screen's). */
   layout = $derived(bankLayout(this.mode, this.mpc?.mode));
-  showModes = $derived(!this.demo && !!this.panel && (this.panel.can_select_mode || Number.isInteger(this.panel.mode)));
+  showModes = $derived(!!this.panel && (this.panel.can_select_mode || Number.isInteger(this.panel.mode)));
 
   // ---- connection internals
   private es: EventSource | null = null;
@@ -51,19 +48,13 @@ class Live {
   private failures = 0;
   private everConnected = false;
   private lastMsg = 0;
-  private autoDemo = false;
-  private demoData = new Demo((s) => this.render(s));
   // bank guessing without the add-in
   private initialBankLoaded = false;
   private touched: number | null = null;
   private lastValues: (string | null)[] = Array(16).fill(null);
 
   start() {
-    const params = new URLSearchParams(location.search);
-    const fromUrl = params.has("demo") ? params.get("demo") !== "0" : null;
-    this.autoDemo = fromUrl === null && settings.demo === "auto";
-    if (fromUrl ?? settings.demo === "1") this.startDemo(false);
-    else this.connect();
+    this.connect();
     // A stream that silently stalls (iPad sleep, Wi-Fi hop) shows up as missing heartbeats.
     setInterval(() => {
       if (this.es && this.everConnected && Date.now() - this.lastMsg > 3500) {
@@ -75,7 +66,6 @@ class Live {
 
   // ---------------------------------------------------------------- commands
   async send(action: string, args: Record<string, string> = {}) {
-    if (this.demo) return this.demoData.command(action);
     try {
       const r = await fetch("/cmd", {
         method: "POST",
@@ -98,7 +88,6 @@ class Live {
   turnQlink(i: number, n: number) {
     n = Math.round(n);
     if (!n) return;
-    if (this.demo) return this.demoData.twist(i, Math.max(-127, Math.min(127, n)));
     this.turnPending.set(i, (this.turnPending.get(i) ?? 0) + n);
     void this.flushTurns();
   }
@@ -146,41 +135,6 @@ class Live {
     this.send("mode-" + m);
   }
 
-  // ------------------------------------------------------------------ demo
-  setDemo(on: boolean) {
-    if (on === this.demo) return;
-    this.autoDemo = false;
-    settings.setDemo(on ? "1" : "0");
-    if (on) this.startDemo(false);
-    else {
-      this.stopLive();
-      this.stopDemo();
-    }
-  }
-  private startDemo(auto: boolean) {
-    this.demo = true;
-    this.stopLive();
-    this.demoData.start();
-    this.setStatus(
-      "warn",
-      "Demo",
-      auto
-        ? "No MPC relay found, so this is demo data. Run the relay on the MPC and open this page from it."
-        : "Demo mode — data is simulated.",
-      true,
-    );
-  }
-  private stopDemo() {
-    this.demo = false;
-    this.demoData.stop();
-    this.failures = 0;
-    this.everConnected = false;
-    this.initialBankLoaded = false;
-    this.touched = null;
-    this.setStatus("", "Connecting…");
-    this.connect();
-  }
-
   // ------------------------------------------------------------ connection
   private setStatus(dot: Dot, text: string, message = "", connected = false) {
     this.dot = dot;
@@ -212,16 +166,9 @@ class Live {
   }
   private offline() {
     this.failures++;
-    if (this.autoDemo && !this.everConnected && this.failures >= 2) {
-      this.stopLive();
-      this.startDemo(true);
-      return true;
-    }
     this.setStatus("bad", "Offline", "Can't reach the MPC relay. Check the connection and try again.");
-    return false;
   }
   private connect() {
-    if (this.demo) return;
     if (!window.EventSource) return void this.poll();
     const es = (this.es = new EventSource("/events"));
     es.onmessage = (e) => {
@@ -234,18 +181,18 @@ class Live {
       if (!this.everConnected) {
         es.close();
         this.es = null;
-        if (!this.offline()) this.poll();
+        this.offline();
+        this.poll();
       } else this.setStatus("bad", "Reconnecting…", "The connection to the relay was interrupted. Reconnecting…");
     };
   }
   private async poll() {
-    if (this.demo) return;
     try {
       const r = await fetch("/state", { cache: "no-store" });
       if (!r.ok) throw new Error("HTTP " + r.status);
       this.apply(await r.json());
     } catch {
-      if (this.offline()) return;
+      this.offline();
     }
     this.pollTimer = setTimeout(() => this.poll(), 120);
   }

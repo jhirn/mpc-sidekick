@@ -24,13 +24,14 @@ MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──
 - **`web/`:** the page: Svelte 5 and Tailwind v4, built with Vite+ into one inlined
   `relay/web/index.html`.
 
-More detail:
-- [docs/overview.md](docs/overview.md): the components in brief, and what the controller script vs. the panel add-in can do.
-- [docs/architecture.md](docs/architecture.md): the contracts between the pieces and the panel add-in's internals.
-- [docs/qlink-layouts.md](docs/qlink-layouts.md): how the Q-Link layout works and its catalog.
-- [docs/signing.md](docs/signing.md): signing the controller script.
-- [docs/references.md](docs/references.md): MPC API references.
-- [docs/hardware-checklist.md](docs/hardware-checklist.md): what to check on hardware.
+More detail: [docs/](docs/README.md), in particular
+- [docs/overview.md](docs/overview.md): the components in brief, and what the controller script vs. the panel add-in can do;
+- [docs/API-CONTRACT.md](docs/API-CONTRACT.md): every interface Sidekick relies on and provides, tagged by evidence;
+- [docs/LIMITATIONS.md](docs/LIMITATIONS.md): the walls and their workarounds;
+- [docs/findings/](docs/findings/README.md): the research log and credited community findings.
+
+When you find something on a device, add a dated entry to `docs/findings/FINDINGS.md`, then
+update the contract or limitations with its tag. Credit other projects in `COMMUNITY.md`.
 
 ## Requirements
 
@@ -126,7 +127,7 @@ script/    MpcSidekick.lua and its .ini template (signed at build time)
 web/       the page source
 tests/     mock_mpc.lua (fake MPC API) and run.lua (script tests)
 tools/     signer, simulator, relay launcher, Open MPC tooling, Q-Link probe
-docs/      overview, architecture, Q-Link layouts, signing, references, hardware checklist, screenshots
+docs/      overview, API contract, limitations, findings, architecture, Q-Link layouts, signing, hardware checklist, screenshots
 ```
 
 ## Commits

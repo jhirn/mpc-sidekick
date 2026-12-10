@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { live } from "../lib/live.svelte";
   import { settings, type Theme } from "../lib/settings.svelte";
 
   let dialog: HTMLDialogElement;
@@ -21,10 +20,6 @@
     </div>
     <button type="button" class="grid size-8 flex-none place-items-center rounded-lg border border-line bg-cell text-[22px] leading-none text-dim" aria-label="Close settings" onclick={() => dialog.close()}>&times;</button>
   </div>
-  <label class={row}>
-    Demo mode
-    <input type="checkbox" class="size-5 justify-self-end accent-accent phone:justify-self-start" checked={live.demo} onchange={(e) => live.setDemo(e.currentTarget.checked)} />
-  </label>
   <label class={row}>
     Color theme
     <select class={select} value={settings.theme} onchange={(e) => settings.setTheme(e.currentTarget.value as Theme)}>

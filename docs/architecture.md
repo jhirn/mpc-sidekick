@@ -7,60 +7,20 @@
 | `script/MpcSidekick.lua` | MPC app (Lua 5.4, controller-script loader) | Reads MPC state, runs commands |
 | `relay/` (`sidekick`) | MPC Linux, as root | HTTP server: page, state, commands |
 | `web/` → `relay/web/index.html` | Browser (iPad Safari) | Svelte page, built into one file the relay embeds. Tabs: Q-Links (grid, banks, modes) and Controls; live via `/events` |
-| `addin/panel.c` (`panel.so`, optional) | Inside the MPC app (LD_PRELOAD) | Active Q-Link bank and mode; switches them by injecting Q-Link presses and touchscreen taps |
+| `addin/panel.c` (`panel.so`) | Inside the MPC app (LD_PRELOAD) | Starts the relay; active Q-Link bank and mode, switched by injected presses and taps; fallback knob turns |
 
 Why a relay at all: iPad Safari has no Web MIDI, and a controller script can only talk
 MIDI or, through a native library, files. The relay turns that into plain HTTP.
 
-## Script ↔ relay contract
+## Contracts
 
-Both sides share `/dev/shm/mpc-sidekick/` (tmpfs, so nothing wears the flash).
+The files and HTTP API between the pieces, and everything they rely on in the MPC, are in
+[API-CONTRACT.md](API-CONTRACT.md). This document covers how the pieces work inside.
 
-**`state.json`** is written by the script whenever something changes (checked every 50 ms), and at
-least once a second as a heartbeat. The script writes `state.json.tmp` and then renames it, so readers
-never see a half-written file. The relay also falls back to the last valid copy.
-
-```json
-{
-  "mode": "Main",
-  "track": { "name": "Drums", "index": 0, "count": 3 },
-  "touched_qlink": null,
-  "last_touched_qlink": 5,
-  "qlinks": [ { "n": "Vol T1", "v": "-6.0 dB", "p": 0.42 }, … 16 entries, index 0–15 ]
-}
-```
-
-`p` is `GetPosition()` clamped to 0–1, or `null`. It lags one change (known MPC behaviour)
-and is used as the normalized position for control bars. Track Level and Metronome Level use
-their displayed dB values for a green-to-red bar on a -60 to +6 dB visual scale, with a 0 dB
-marker. Known parameter ranges are shown at bar endpoints; transpose is centered at zero.
-`touched_qlink` is the index of a currently touched Q-Link, or
-`null`; `last_touched_qlink` is the most recently touched Q-Link index and the script retains
-it after release. The MPC API doesn't expose the selected Q-Link bank; the panel add-in (below) does. Without
-it, tapping a grid cell selects its bank in the browser only. The page defaults to displaying each Q-Link bank as a column; the Settings dialog can
-instead display banks as rows. Banks always group sequential Q-Link indices (1–4, 5–8, 9–12,
-13–16). In column mode, Bank A is leftmost; in row mode, Bank A is at the bottom. The selected
-orientation and color theme are saved in the browser's local storage. The page has two tabs, Q-Links and
-Controls (extra buttons, meant to grow into the MPC XL's buttons for smaller MPCs). On the
-Q-Links tab the grid and the bank buttons sit in their own container; beside it (landscape)
-or below it (portrait) is the Q-Link mode panel, styled after the MPC's own mode overlay
-(colored icons, the active mode highlighted). It shows while the panel add-in reports a mode
-or can switch it; on phone landscape it shows icons only. The available themes are
-Retro and Black; both use Akai-red highlights, with Black as the default. Each bank is a
-labeled lane containing its four Q-Link cells. Settings apply immediately; boolean Q-Link
-values such as On/Off use an indicator light instead of a position meter. At phone widths
-(430px and below) and short landscape screens (500px tall and below), header details and track
-buttons are hidden, Q-Link labels are shortened, and tiles keep a usable minimum size; the page
-has a 320px minimum width.
-When relay data is unavailable or stale, the Q-Link grid and track controls are hidden and a
-centered disconnected message is shown; the header connection icon also opens the status message
-on tap.
-
-**`cmd`** is written by the relay: one `<seq> <action>` per line, newest last, with the last
-32 kept. The script remembers the highest `seq` it has run, and on load it skips
-everything already in the file. Only one writer ever touches each file, so there are no
-lock or truncation races. `seq` starts at the relay's start time in milliseconds, so a
-relay restart never reuses a number.
+The page (`web/`) renders `state.json`'s Q-Links in the MPC's layout for the current mode
+([qlink-layouts.md](qlink-layouts.md)), shows the mode panel while the add-in reports a mode,
+recognises a mode changed off the overlay from the Q-Link names (`web/src/lib/modeGuess.ts`),
+and hides the grid behind a "disconnected" message when the relay or the script is stale.
 
 ## File bridge
 
@@ -71,9 +31,8 @@ It answers by how many values it returns. It reads through `process_vm_readv`, s
 is an error, not a crash of the MPC app. It also exposes a thread-CPU clock the script
 uses to time its own ticks (Lua has none), so the self-throttle reacts to real CPU cost
 rather than to scheduling latency. The script refuses to use it on any Lua but 5.4 (5.5 lays
-strings out differently). On `OnLoad`, it also runs the duplicate-safe relay launcher so the
-relay starts whenever MPC loads the script, including after a reboot. This avoids changing the
-read-only system image. Measured on the Live III: 55 µs per write.
+strings out differently). It can also start the relay; since the script now loads only
+once the relay's MIDI port exists, the add-in starts the relay instead. Measured on the Live III: 55 µs per write.
 
 ## Panel add-in
 
@@ -154,16 +113,6 @@ from mpc-vst-plugins, fetched by `tools/openmpc.sh`); it installs to
 `/data/mpc-addins/sidekick` and adds `panel.so` to the shared LD_PRELOAD drop-in next to other addins. The
 drop-in is in `/run`, so Addin Restore re-applies it after a reboot.
 
-## HTTP API (port 6740)
-
-| Method | Path | Notes |
-|---|---|---|
-| GET | `/` | The page (embedded) |
-| GET | `/events` | Server-Sent Events: one `data: <same JSON as /state>` per change, plus a 1 s heartbeat |
-| GET | `/state` | `{"age_ms": N, "state": {…}}`; polling fallback. `age_ms` > 3000 means the script is stale |
-| POST | `/cmd` | form field `a` = `new` (script), or `bank-next`, `bank-prev`, `bank-1`…`bank-4`, `mode-1`…`mode-15` (panel add-in) → `{"seq": N}` |
-| POST | `/cmd` | `a=knob&bank=<1-4>&knob=<1-4>&n=<±1-127>` turns a Q-Link knob (panel add-in); `a=qtwist&q=<0-15>&n=<±1-127>` and `a=qset&q=<0-15>&v=<0-1>` use the script's `Twist` / `SetValue` (units per parameter, see references.md) |
-
 ## Latency
 
 The relay stats `state.json` every 10 ms (tmpfs, so it's practically free) and pushes each change to
@@ -178,20 +127,5 @@ EventSource fails, and reconnects if heartbeats stop arriving (iPad sleep, Wi-Fi
 
 Measured end to end against the fake MPC in headless Chromium: **median 21 ms, max 70 ms**
 (previously ~120–220 ms with plain polling).
-
-## MPC API used
-
-All calls are guarded (`pcall`, plus a log line the first time something is missing).
-
-| Need | Call | Verified on device? |
-|---|---|---|
-| Q-Link name / value / position | `mpc.controlSurface.qlinks[i].GetTargetName/GetValueString/GetPosition` | yes (LCXL3 project) |
-| Q-Link touch state | `mpc.controlSurface.qlinks[i].IsTouched` | **no**, guarded; verify on device |
-| Mode | `mpc.engineMode.CurrentMode.value` | yes |
-| Popup guard | `mpc.engineMode.CurrentPopup.value` | yes |
-| Current track | `mpc.tracks.currentTrack.Name/Index`, `SizeNormalTracks()` | yes |
-| Q-Link bank selection | No API; done by the panel add-in | yes, with the add-in (3.10.1.12) |
-| New track | `mpc.tracks.CreateTrack()` | **no**: fails on the Live III (3.10.1); removed from the page |
-| File bridge | `package.loadlib` | yes (Addin Restore); our library only in its own process |
 
 Future work is on the roadmap in the [README](../README.md#roadmap).

@@ -1,24 +1,10 @@
-# MPC controller-script references
+# Findings
 
-We link to the upstream research rather than copying the full repository. This keeps
-technical claims attributed and avoids a stale duplicate. The upstream skill is written
-for Claude; use it as a reading guide, not as a drop-in Copilot skill.
+Sidekick's research log, in the order things were found, on an MPC Live III (MPC OS 3.10.1.12,
+build `20261106132031`) unless noted. Entries are kept as written; later corrections are noted
+under the entry they correct. The settled facts are in [../API-CONTRACT.md](../API-CONTRACT.md).
 
-## Core references
-
-- [mpc-controllers](https://github.com/open-mpc/mpc-controllers)
-- [Capabilities by task](https://github.com/open-mpc/mpc-controllers/blob/main/docs/capabilities.md)
-- [Lua API reference](https://github.com/open-mpc/mpc-controllers/blob/main/docs/api-reference.md)
-- [Known limitations](https://github.com/open-mpc/mpc-controllers/blob/main/docs/limitations.md)
-- [Dated findings](https://github.com/open-mpc/mpc-controllers/blob/main/docs/findings/FINDINGS.md)
-- [Community findings](https://github.com/open-mpc/mpc-controllers/blob/main/docs/findings/COMMUNITY.md)
-- [Recipes index](https://github.com/open-mpc/mpc-controllers/blob/main/docs/recipes/README.md)
-- [Upstream controller-script skill](https://github.com/open-mpc/mpc-controllers/blob/main/skill/SKILL.md)
-
-The API reference and skill focus on MPC 3.10.1.8. Sidekick's hardware is on 3.10.1.12,
-so treat unverified API behavior as a hypothesis and test it on the device.
-
-## Q-Link bank investigation
+## F: Q-Link bank investigation
 
 - The MPC API dump lists `mpc.controlSurface.qlink` and `shift` virtual buttons, but
   upstream reports that Q-Link `Press`/`Hold` can be no-ops.
@@ -34,7 +20,7 @@ so treat unverified API behavior as a hypothesis and test it on the device.
 Keep the hardware result in [the hardware checklist](./hardware-checklist.md) separate
 from API presence or successful command delivery.
 
-## Q-Link bank/mode: live API enumeration (device, 3.10.1.12, 2026-12-07)
+## F: Q-Link bank/mode: live API enumeration (device, 3.10.1.12, 2026-12-07)
 
 `pairs()` works on the sol2 objects, so the exposed API can be listed directly on the
 device. The active Q-Link bank/mode is **not** reachable from the controller-script Lua:
@@ -72,7 +58,7 @@ remaining script-side routes are speculative:
 - **Detect**: read the bank variable from MPC's C++ memory via the native bridge
   (`process_vm_readv`) — needs reverse-engineering its address per firmware build.
 
-## Hybrid LD_PRELOAD add-in route (device findings, 2026-12-07)
+## F: Hybrid LD_PRELOAD add-in route (device findings, 2026-12-07)
 
 Idea: keep the controller script for efficient Q-Link data, add an LD_PRELOAD add-in for
 the hardware-level bank control the Lua sandbox can't reach.
@@ -94,7 +80,7 @@ the hardware-level bank control the Lua sandbox can't reach.
 - **Next experiment:** sniff `hw:0,1` input while pressing the Q-Link button and cycling
   banks to capture the button note (and whether injected notes switch the bank).
 
-## Panel MIDI sniff result (device, 2026-12-07)
+## F: Panel MIDI sniff result (device, 2026-12-07)
 
 Sniffed the panel ports with `amidi` (correct form `hw:0,0,N`):
 
@@ -112,7 +98,7 @@ Sniffed the panel ports with `amidi` (correct form `hw:0,0,N`):
   read button notes, inject a Q-Link press to switch, and watch LED writes to detect the
   active bank — stable across firmware.
 
-## Panel add-in result (device, 2026-12-07)
+## F: Panel add-in result (device, 2026-12-07)
 
 Built the interposition add-in (`addin/panel.c`). Confirmed on the Live III, firmware build
 `20261106132031`:
@@ -129,7 +115,7 @@ Built the interposition add-in (`addin/panel.c`). Confirmed on the Live III, fir
   and the choice is a touchscreen tap (evdev `event2`, not panel MIDI).
 - The two panel output fds swap order between app starts; the add-in watches every output fd.
 
-## Q-Link modes (device, 2026-12-07)
+## F: Q-Link modes (device, 2026-12-07)
 
 - Holding the Q-Link button opens an overlay of 15 mode tiles; the choice is a touchscreen
   tap. No panel LED or MIDI message reports the mode.
@@ -144,7 +130,7 @@ Built the interposition add-in (`addin/panel.c`). Confirmed on the Live III, fir
 - The framebuffer (`/dev/fb0`) is blank; the MPC draws through DRM, so screen capture isn't
   a cheap way to read the overlay.
 
-## Mode switching pitfalls (device, 2026-12-07)
+## F: Mode switching pitfalls (device, 2026-12-07)
 
 - `engineMode.CurrentPopup` reads `Q-Links` while the mode overlay is open; it opens 0.5–0.8 s
   into a held press. A fixed 300 ms wait tapped too early under load.
@@ -157,3 +143,57 @@ Built the interposition add-in (`addin/panel.c`). Confirmed on the Live III, fir
 - The add-in sees its own injected taps, so its mode is what it sent, not proof the app took it.
   The Q-Link target names in state.json are the ground truth (Screen: `TRACK LEVEL`,
   Volume: `<track>`, Pan: `<track> (Pan)`, Send n: `<track> (Send n)`).
+
+## F: Q-Link writes (device, 2026-12-08)
+
+- The Q-Link functions are bound: `q.SetValue(v)` works, `q:SetValue(v)` passes `q` as the value.
+- `SetValue`/`GetValue` use each parameter's own units: METRONOME LEVEL 0-1, TIME CORRECT
+  STRENGTH 0-100. A 0-1 drag via `SetValue` only ever set TIME CORRECT STRENGTH to 0 or 1.
+- `Twist(1)` didn't move tempo or TIME DIVISION; `Twist(10)` moved one step.
+  *Correction (2026-12-09):* the remainder carries over; ten `Twist(1)` move tempo 1 bpm.
+
+## F: Q-Link knobs on the panel (device, 2026-12-08)
+
+- A real turn: touch note `0x54+k`, then CC `0x10+k` every ~10 ms, `01`-`03` clockwise,
+  `7f`/`7e` counter-clockwise. (MPC Remote's map, measured on 3.9.1, has the same numbers.)
+- Injected turns were ignored until the touch had registered: touch, wait ~120 ms, turn.
+- Injected bursts counted as one tick: the app handles only the first message of a `read()`.
+  Fixed by delivering one message per read.
+- One message carries several steps: `0a` = +10, `76` = −10.
+
+## F: The Q-Link mode from its names (device, 2026-12-10)
+
+Names per mode in a 4-track project: Volume = track names; Pan/Send n = `<track> (Pan)`,
+`<track> (Send n)`; Project 1 = `Out 1/2 (Volume)`…; Track = `Volume`, `Send 4`, …, `Solo`,
+`Mute` in fixed slots; Pad Scene = one pad, many parameters (`A15 (Level)`, `A15 (Pan)`);
+Pad Param = many pads, one parameter (`A01 (Level)`…); MIDI = `Snd Control n`,
+`Sustain On/Off`; Step Seq = `STEP n\nVELOCITY`. Project 2, Track FX and Screen were empty.
+No panel message or LED reports the mode, including for the mode buttons.
+
+## F: Native Q-Link bindings through an own MIDI port (device, 2026-12-09)
+
+- `AddInfiniteCCToQLink(0, 20+i, i)` and `AddAbsoluteCCToQLink(1, 20+i, i)` (dot form) bind;
+  `IsQLinkMappedInfinite(0, 20+i)` reports true.
+- The script loads only when its `.ini` port exists at app start. The MPC's own JUCE virtual
+  ports (ALSA 128:0/128:1) loaded it (port pair 2, enabled in its MIDI settings) but CCs sent
+  into them didn't reach the bindings.
+- A raw ALSA sequencer client/port "MPC Sidekick" was subscribed by the MPC within a second
+  (hot), but the script loaded only after an app restart with the port present.
+- Through it: relative CCs turned TIME CORRECT STRENGTH −5, TIME DIVISION +10 ticks, tempo
+  +10 ticks, in banks B/D while bank A stayed selected; absolute 0/64/127 gave 0/50/100 and
+  −INF/−5.90/+6.00 dB.
+- Measured from a Mac over Wi-Fi (median to a visible change): native 125-170 ms, add-in
+  knob 295-340 ms, `Twist` 210-250 ms; all three exact on ten +1 ticks.
+- The MPC lists "MPC Sidekick" in Preferences > MIDI as an input, Track on.
+
+## F: Mode buttons and other panels (device, 2026-12-08)
+
+- The MPC One Gen 2's Q-Link mode notes (`0x3b`-`0x3f`, from QEngine's mpcsurface) work on
+  the Live III. Project opens Project 1, again toggles to 2. Shift adds nothing. Notes
+  `0x38`-`0x3a`, `0x40`-`0x45` do nothing.
+
+## F: Popups (device, 2026-12-08)
+
+- The script stopped writing state under popups, so holding the Q-Link button made the page
+  say "disconnected". It now rewrites the last state every 0.5 s under a popup (the timer
+  slows there: a 1 s beat came out at 2.4 s).
