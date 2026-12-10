@@ -226,16 +226,13 @@ type Relay struct {
 	mu           sync.Mutex
 	cmds         cmdFile
 	panelCmds    cmdFile
-	panel        []byte    // filtered panel.json, or nil
-	panelMod     time.Time // its mtime
-	panelSeen    time.Time
+	panel        []byte        // filtered panel.json, or nil
+	panelMod     time.Time     // its mtime
 	panelCanTurn bool          // the add-in may select banks (and so turn knobs)
 	nativeQlinks bool          // the script bound the Q-Links to Sidekick's MIDI port
 	midiTrack    string        // "on"/"off": the MPC routes Sidekick's MIDI input to the track; "" unknown
 	latest       []byte        // last valid state.json
 	modTime      time.Time     // its mtime
-	seenMod      time.Time     // mtime of the last read attempt
-	seenLen      int64         // size of the last read attempt
 	changed      chan struct{} // closed (and replaced) whenever latest changes
 }
 
@@ -287,17 +284,14 @@ func (r *Relay) refreshPanel() bool {
 	if err != nil {
 		return false
 	}
+	b, err := os.ReadFile(r.panelPath())
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if fi.ModTime().Equal(r.panelSeen) {
-		return false
-	}
-	b, err := os.ReadFile(r.panelPath())
 	var p panelStatus
 	if err != nil || json.Unmarshal(b, &p) != nil {
 		return false
 	}
-	r.panelSeen, r.panelMod = fi.ModTime(), fi.ModTime()
+	r.panelMod = fi.ModTime()
 	r.panelCanTurn = p.CanSelectBank
 	out, _ := json.Marshal(p)
 	if string(out) == string(r.panel) {
@@ -307,23 +301,20 @@ func (r *Relay) refreshPanel() bool {
 	return true
 }
 
-// refreshState re-reads state.json if its mtime or size moved. A torn or invalid
-// read keeps the previous good copy.
+// refreshState re-reads state.json and keeps it if it is new. A torn or invalid read
+// keeps the previous good copy. Contents, not mtime, decide: two writes within one
+// kernel clock tick share an mtime.
 func (r *Relay) refreshState() bool {
 	fi, err := os.Stat(r.statePath())
 	if err != nil {
 		return false
 	}
+	b, err := os.ReadFile(r.statePath())
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if fi.ModTime().Equal(r.seenMod) && fi.Size() == r.seenLen {
-		return false
-	}
-	b, err := os.ReadFile(r.statePath())
 	if err != nil || !json.Valid(b) {
-		return false // retry on the next look; seen* stays put
+		return false // retry on the next change
 	}
-	r.seenMod, r.seenLen = fi.ModTime(), fi.Size()
 	r.modTime = fi.ModTime()
 	if string(b) == string(r.latest) {
 		return false // heartbeat rewrite, nothing new to push
@@ -339,18 +330,13 @@ func (r *Relay) refreshState() bool {
 	return true
 }
 
-// Watch polls state.json's metadata (tmpfs, so a stat is cheap) and wakes
-// /events subscribers on every change.
-func (r *Relay) Watch(ctx context.Context, every time.Duration) {
-	t := time.NewTicker(every)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			r.Refresh()
-		}
+// Watch re-reads state.json and panel.json whenever one is replaced, and wakes /events
+// subscribers on every change. `fallback` is the poll interval where inotify is unavailable.
+func (r *Relay) Watch(ctx context.Context, fallback time.Duration) {
+	ch := watchFiles(ctx, r.Dir, []string{"state.json", "panel.json"}, fallback)
+	r.Refresh()
+	for range ch {
+		r.Refresh()
 	}
 }
 

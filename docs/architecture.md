@@ -115,14 +115,16 @@ drop-in is in `/run`, so Addin Restore re-applies it after a reboot.
 
 ## Latency
 
-The relay stats `state.json` every 10 ms (tmpfs, so it's practically free) and pushes each change to
-every open `/events` stream at once. The page falls back to polling `/state` every 120 ms if
+The relay sleeps until inotify reports that `state.json` or `panel.json` was replaced, then pushes
+the change to every open `/events` stream at once. It watches `MPC.settings` (the Track warning) and
+its addin folder (uninstall) the same way, so nothing in it polls. Where inotify is unavailable (the
+simulator on macOS) it falls back to checking every 10 ms. The page falls back to polling `/state` every 120 ms if
 EventSource fails, and reconnects if heartbeats stop arriving (iPad sleep, Wi-Fi hop).
 
 | Stage | Worst case |
 |---|---|
 | Q-Link turned → script writes (50 ms tick) | 50 ms |
-| File change → relay notices | 10 ms |
+| File change → relay notices | immediate (inotify) |
 | Relay → browser (LAN) | a few ms |
 
 Measured end to end against the fake MPC in headless Chromium: **median 21 ms, max 70 ms**

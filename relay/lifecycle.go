@@ -6,6 +6,7 @@ package main
 // and this process with its MIDI port. The relay outlives the uninstall, so it does it.
 
 import (
+	"context"
 	"log"
 	"os"
 	"path/filepath"
@@ -45,10 +46,10 @@ func cleanUp(shmDir string) {
 	os.Remove(relayLog)
 }
 
-// WatchUninstall checks every few seconds whether the addin was uninstalled (twice in a row,
-// to be sure) and then cleans up and exits. It does nothing unless the relay runs from an
+// WatchUninstall waits for the addin folder to lose its files, confirms the uninstall twice
+// `settle` apart, then cleans up and exits. It does nothing unless the relay runs from an
 // installed addin folder (the manifest is there when it starts).
-func WatchUninstall(shmDir string, every time.Duration) {
+func WatchUninstall(shmDir string, settle time.Duration) {
 	exe, err := os.Executable()
 	if err != nil {
 		return
@@ -57,17 +58,25 @@ func WatchUninstall(shmDir string, every time.Duration) {
 	if _, err := os.Stat(filepath.Join(addinDir, "addin.manifest")); err != nil {
 		return
 	}
-	seen := 0
-	for range time.Tick(every) {
-		if !uninstalled(addinDir) {
-			seen = 0
-			continue
+	ch := watchFiles(context.Background(), addinDir, []string{"addin.manifest", "sidekick"}, settle)
+	for {
+		_, open := <-ch
+		if confirmed(addinDir, settle) {
+			log.Printf("the addin was uninstalled: removing the controller script and runtime files, and exiting")
+			cleanUp(shmDir)
+			os.Exit(0)
 		}
-		if seen++; seen < 2 {
-			continue
+		if !open { // the folder was replaced (an upgrade): watch the new one
+			ch = watchFiles(context.Background(), addinDir, []string{"addin.manifest", "sidekick"}, settle)
 		}
-		log.Printf("the addin was uninstalled: removing the controller script and runtime files, and exiting")
-		cleanUp(shmDir)
-		os.Exit(0)
 	}
+}
+
+// confirmed: uninstalled now and still `settle` later.
+func confirmed(addinDir string, settle time.Duration) bool {
+	if !uninstalled(addinDir) {
+		return false
+	}
+	time.Sleep(settle)
+	return uninstalled(addinDir)
 }

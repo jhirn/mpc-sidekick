@@ -6,7 +6,9 @@ package main
 // Akai's settings; the page asks the user to turn Track off instead.
 
 import (
+	"context"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -39,9 +41,11 @@ func trackSetting(settings []byte) string {
 	return "on"
 }
 
-// WatchMidiSettings re-reads the setting every `every` while the relay has its MIDI port.
-func (r *Relay) WatchMidiSettings(path string, every time.Duration) {
-	for ; ; time.Sleep(every) {
+// WatchMidiSettings re-reads the setting whenever the MPC saves its settings, while the
+// relay has its MIDI port. `fallback` is the poll interval where inotify is unavailable.
+func (r *Relay) WatchMidiSettings(path string, fallback time.Duration) {
+	ch := watchFiles(context.Background(), filepath.Dir(path), []string{filepath.Base(path)}, fallback)
+	for ok := true; ok; _, ok = <-ch {
 		state := ""
 		if b, err := os.ReadFile(path); err == nil && r.Midi != nil {
 			state = trackSetting(b)

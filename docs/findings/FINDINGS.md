@@ -218,3 +218,16 @@ No panel message or LED reports the mode, including for the mode buttons.
   nothing of Sidekick remained but the MPC's own MIDI-settings entry.
 - Restarting the relay recreates its MIDI port; the script logged "unloaded" and stayed so
   until the app restarted.
+
+## F: Watching files with inotify (device, 2026-12-10)
+
+- inotify works on the MPC's tmpfs (`/dev/shm`) and data partition. The relay watches folders, not
+  files, because the script and the add-in replace their files by rename.
+- In Go, read inotify through a non-blocking fd wrapped in `os.NewFile`: closing a raw fd does not
+  wake a goroutine blocked in `read`, and the reused fd number hands the next watcher's events to the
+  stale reader.
+- Use `syscall.SizeofInotifyEvent` (16): `unsafe.Sizeof(syscall.InotifyEvent{})` is 20, because Go
+  pads the trailing zero-length name field.
+- Two writes within one kernel clock tick share an mtime, so the relay compares contents.
+- Measured: page update 113–133 ms after a native turn (was 125–170 ms with the 10 ms poll); the
+  idle relay wakes ~20 times a second (Go runtime and the script's heartbeat) instead of 100+.

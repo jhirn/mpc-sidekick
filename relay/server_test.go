@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -421,5 +422,21 @@ func TestUninstalledNeedsBothGone(t *testing.T) {
 	os.Remove(filepath.Join(d, "addin.manifest"))
 	if !uninstalled(d) {
 		t.Fatal("uninstall not seen")
+	}
+}
+
+func TestWatchFilesSignalsOnReplace(t *testing.T) {
+	dir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ch := watchFiles(ctx, dir, []string{"state.json"}, time.Hour)
+	os.WriteFile(filepath.Join(dir, "state.json.tmp"), []byte("{}"), 0o644)
+	os.Rename(filepath.Join(dir, "state.json.tmp"), filepath.Join(dir, "state.json"))
+	select {
+	case <-ch:
+	case <-time.After(2 * time.Second):
+		if runtime.GOOS == "linux" {
+			t.Fatal("no signal after replacing state.json")
+		}
 	}
 }
