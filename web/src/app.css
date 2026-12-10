@@ -94,11 +94,9 @@
     padding: env(safe-area-inset-top) env(safe-area-inset-right) max(0px, calc(env(safe-area-inset-bottom) - 8px))
       env(safe-area-inset-left);
   }
-  /* Launched from the Home Screen: a little room below the status bar. */
-  @media (display-mode: standalone) {
-    #app {
-      padding-top: calc(env(safe-area-inset-top) + 20px);
-    }
+  /* Launched from the Home Screen (index.html sets data-app): room below the status bar. */
+  [data-app="home"] #app {
+    padding-top: calc(env(safe-area-inset-top) + 20px);
   }
   button {
     touch-action: manipulation;

@@ -10,7 +10,10 @@
     <meta name="theme-color" content="#000000" />
     <title>MPC Sidekick</title>
     <script>
-      // Before first paint, so the saved theme never flashes.
+      // Before first paint, so the saved theme never flashes and the layout knows where it runs.
+      // Home Screen app: iOS sets navigator.standalone; others match the display-mode query.
+      if (navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches)
+        document.documentElement.dataset.app = "home";
       try {
         if (localStorage.getItem("mpc-sidekick.theme") === "retro") document.documentElement.dataset.theme = "retro";
       } catch {}
