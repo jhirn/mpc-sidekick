@@ -1,8 +1,6 @@
 // How one Q-Link cell displays its target: names, value, and which meter (if any).
 
 const METER_RANGES: Record<string, [string, string]> = {
-  "TRACK LEVEL": ["-60dB", "+6dB"],
-  "METRONOME LEVEL": ["-60dB", "+6dB"],
   SWING: ["50", "75"],
   "TIME CORRECT STRENGTH": ["0", "100"],
   "TRACK VELOCITY": ["0", "200"],
@@ -25,6 +23,22 @@ const SHORT_NAMES: Record<string, string> = {
 const DISCRETE =
   /(?:ENABLE|MODE|DIVISION|REC ARM|CURRENT TRACK|SEQUENCE LENGTH|LOOP START|LOOP END|PLAYHEAD|TIME CORRECT)$/;
 
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+
+// MPC levels (track, metronome, Volume mode): the knob's position x (0-1, 128 steps) maps to
+// dB = 6 + 40·log10(x): -INF at the bottom, 0 dB at 70.8%, +6 dB at the top (measured on
+// the Live III, docs/findings/FINDINGS.md).
+const LEVEL_NAMES = /^(?:TRACK LEVEL|METRONOME LEVEL)$/;
+const levelPos = (db: number) => clamp01(10 ** ((db - 6) / 40));
+/** Where 0 dB sits on a level meter. */
+export const LEVEL_ZERO = levelPos(0);
+
+// Targets with a few named values: a box per value, the current one lit.
+const STEPS: Record<string, string[]> = {
+  "METRONOME ENABLE": ["OFF", "PLAY", "RECORD", "PLAYRECORD"],
+  "TIME CORRECT": ["OFF", "ON"],
+};
+
 export type Meter = "none" | "bar" | "level" | "transpose";
 
 /**
@@ -46,9 +60,10 @@ export interface CellView {
   width: number; // fill width, 0-1
   min: string; // range labels at the bar's ends
   max: string;
+  steps: number; // boxes for a target with a few named values (0: none)
+  step: number; // the lit one
+  light: "ok" | "bad"; // the on light's color (REC ARM is red, like a DAW's)
 }
-
-const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 
 export function viewQLink(name = "", val = "", p?: number | null): CellView {
   const key = name.trim().toUpperCase();
@@ -59,10 +74,16 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
   const on = isBool && /^(on|enabled|true)$/i.test(v);
 
   const pos = typeof p === "number" ? clamp01(p) : null;
-  const db = /^([-+]?\d+(?:\.\d+)?)\s*dB$/i.exec(v);
-  const level = /^(?:TRACK LEVEL|METRONOME LEVEL)$/.test(key) && db !== null;
+  const db = /^([-+]?\d+(?:\.\d+)?|-INF)\s*dB$/i.exec(v);
+  const dbValue = db ? (/INF/i.test(db[1]) ? -Infinity : Number(db[1])) : null;
+  // A level by name, or any dB value whose position follows the level curve (Volume mode,
+  // where each Q-Link is named after its track).
+  const level =
+    dbValue !== null && (LEVEL_NAMES.test(key) || (pos !== null && Math.abs(levelPos(dbValue) - pos) < 0.02));
   const discrete = DISCRETE.test(key) || (key.startsWith("METRONOME ") && key !== "METRONOME LEVEL");
   const num = /^([-+]?\d+(?:\.\d+)?)/.exec(v);
+  const stepNames = STEPS[key];
+  const step = stepNames ? stepNames.indexOf(v.toUpperCase()) : -1;
   const range = METER_RANGES[key];
   let rangeProgress: number | null = null;
   if (num && range) {
@@ -76,7 +97,7 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
   let progress = 0;
   if (level) {
     meter = "level";
-    progress = clamp01((Number(db![1]) + 60) / 66);
+    progress = levelPos(dbValue!);
   } else if (bar) {
     meter = key === "TRACK TRANSPOSE" ? "transpose" : "bar";
     progress = rangeProgress ?? pos ?? 0;
@@ -96,8 +117,12 @@ export function viewQLink(name = "", val = "", p?: number | null): CellView {
     meter,
     left,
     width,
-    min: shown ? (range?.[0] ?? "") : "",
-    max: shown ? (range?.[1] ?? "") : "",
+    // A level at -INF shows an empty meter, without its labels.
+    min: level ? (dbValue! > -Infinity ? "-∞" : "") : shown ? (range?.[0] ?? "") : "",
+    max: level ? (dbValue! > -Infinity ? "+6dB" : "") : shown ? (range?.[1] ?? "") : "",
+    steps: step >= 0 ? stepNames!.length : 0,
+    step,
+    light: key === "REC ARM" ? "bad" : "ok",
   };
 }
 

@@ -10,11 +10,40 @@ describe("viewQLink", () => {
     expect(v.meter).toBe("none");
   });
 
-  test("track level is a dB meter on a -60..+6 scale", () => {
+  test("levels follow the MPC's curve: -INF to +6 dB, 0 dB at 70.8%", () => {
     const v = viewQLink("TRACK LEVEL", "0.00dB", 0.9);
     expect(v.meter).toBe("level");
-    expect(v.width).toBeCloseTo(60 / 66);
-    expect([v.min, v.max]).toEqual(["-60dB", "+6dB"]);
+    expect(v.width).toBeCloseTo(0.708, 3);
+    expect([v.min, v.max]).toEqual(["-∞", "+6dB"]);
+    expect(viewQLink("METRONOME LEVEL", "-6.04dB").width).toBeCloseTo(0.5, 2);
+    expect(viewQLink("METRONOME LEVEL", "+6.00dB").width).toBeCloseTo(1);
+  });
+
+  test("a level at -INF is an empty meter without labels", () => {
+    const v = viewQLink("TRACK LEVEL", "-INF dB", 0);
+    expect(v.meter).toBe("level");
+    expect(v.width).toBe(0);
+    expect([v.min, v.max]).toEqual(["", ""]);
+  });
+
+  test("Volume mode: a track-named dB value on the level curve is a level", () => {
+    expect(viewQLink("Drum 001", "-1.75dB", 0.64).meter).toBe("level");
+    expect(viewQLink("Drum 001", "-INF dB", 0).meter).toBe("level");
+    expect(viewQLink("EQ Gain", "-1.75dB", 0.2).meter).not.toBe("level");
+  });
+
+  test("a few named values get a box each, the current one lit", () => {
+    const m = viewQLink("METRONOME ENABLE", "Record", 1);
+    expect([m.steps, m.step]).toEqual([4, 2]);
+    expect(m.meter).toBe("none");
+    const t = viewQLink("TIME CORRECT", "ON", 1);
+    expect([t.steps, t.step, t.boolean]).toEqual([2, 1, true]);
+    expect(viewQLink("SWING", "50%", 0).steps).toBe(0);
+  });
+
+  test("REC ARM's on light is red", () => {
+    expect(viewQLink("REC ARM", "ON", 1).light).toBe("bad");
+    expect(viewQLink("TIME CORRECT", "ON", 1).light).toBe("ok");
   });
 
   test("known range wins over the lagging position", () => {

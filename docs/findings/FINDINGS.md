@@ -247,3 +247,11 @@ No panel message or LED reports the mode, including for the mode buttons.
 - Asking for less than 50 ms made the page slower: a native turn reached the page in a median of
   ~218 ms at 15 or 25 ms, against ~122 ms at 50 ms (16 turns each). So the script stays at 50 ms,
   and an Update rate setting was tried and dropped.
+
+## F: Level curve and named values (device, 2026-12-10)
+
+- Levels (TRACK LEVEL, METRONOME LEVEL, and each track in Volume mode, where the Q-Link is named
+  after the track) report a position x from 0 to 1 in 128 knob steps, and dB = 6 + 40·log10(x):
+  `-INF dB` at 0, -60 dB at 3.2%, 0 dB at 70.8%, +6 dB at 1. The page's level meter uses that curve.
+- METRONOME ENABLE has four values, in knob order: Off, Play, Record, PlayRecord. A step-by-one turn
+  can leave it in place: it moves about every 6-8 knob steps.
