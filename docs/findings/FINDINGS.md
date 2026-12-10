@@ -239,3 +239,11 @@ No panel message or LED reports the mode, including for the mode buttons.
   passed, the script bound to it, and unloaded when that relay stopped a second later. The add-in now
   waits for `relay.sh` (at once when the relay is current, about a second when it starts one, at
   most 10 s) before it looks. Two deploys in a row came back on the native route with no extra restart.
+
+## F: The script timer's floor (device, 2026-12-10)
+
+- `dev.timer.Start(ms)` does not fire faster than about every 50 ms: asked for 15 or 25 ms, the
+  script still ran about every 55 ms (200 ticks took ~11 s, as at 50 ms). 100 ms is honored.
+- Asking for less than 50 ms made the page slower: a native turn reached the page in a median of
+  ~218 ms at 15 or 25 ms, against ~122 ms at 50 ms (16 turns each). So the script stays at 50 ms,
+  and an Update rate setting was tried and dropped.
