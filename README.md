@@ -12,27 +12,13 @@ bank or Q-Link mode with a tap.
 
 ## What it does
 
-- **See all 16 Q-Links at once.** Names and live values, updated as you play, laid out the way
-  the MPC's screen lays them out, or as a 1x4 column per bank to match the Live III's knobs.
-- **Meters that read like the MPC.** Levels on the MPC's own curve (-∞ to +6 dB, 0 dB marked),
-  sends to 0 dB, pan from the center, transpose, step velocity in the MPC's yellow-to-red, a box
-  per value for switches like Metronome Enable, and Rec Arm red when armed.
-- **Turn them from the page.** Drag a tile up or down for big moves (faster drags go further),
-  slide sideways for single steps, and switch between the two mid-drag. Turns reach the MPC as
-  MIDI on Sidekick's own port, exactly like the knob, on any bank.
-- **Every bank and every mode, one tap away.** Jump to bank A-D and any of the 15 Q-Link modes
-  without holding the Q-Link button and hunting through the overlay.
-- **Optional pairing, like a controller.** Turn it on and a device must enter a code shown on
-  the MPC's own screen before it can connect: once per device, or again after every reboot.
-- **Made for touch.** Full screen in Safari, an iPad Home Screen app, a phone layout, two
-  themes. One small page (about 40 KB over the wire) that updates itself; open it on as many
-  devices as you like.
-- **Light on the MPC.** The relay idles at well under 1% of one core, and a meter in the page
-  shows its use live.
-- **Leaves no trace.** An [Open MPC](https://open-mpc.github.io) addin: nothing touches the
-  system, and uninstalling removes everything Sidekick put on the MPC.
-- **Open for your own ideas.** The relay serves a plain JSON/SSE API
-  ([docs/API-CONTRACT.md](docs/API-CONTRACT.md)) to build your own workflows on.
+- **View Q-Link status.** All 16 Q-Links with their names and live values, with meters for
+  levels, sends and pan.
+- **Choose the Q-Link bank directly.** Tap a row or column to select that bank.
+- **Switch the Q-Link mode directly.** No holding the Q-Link button and hunting through the
+  overlay.
+- **Click and drag to adjust Q-Links.** Up and down for coarse moves, left and right for fine
+  moves. Multi-touch works on tablets (tested on an iPad).
 
 <table>
 <tr>
