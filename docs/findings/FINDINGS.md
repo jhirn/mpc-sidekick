@@ -261,3 +261,16 @@ No panel message or LED reports the mode, including for the mode buttons.
   4 Project 1, 5 Track, 6 Pad Scene, 7 MIDI, 8 Step Seq, 9 Pan, 10 Send 2, …
 - Sends ("Drum 001 (Send 1)") follow another curve: dB = 20·log10(x), `-INF dB` at 0, -6.02 dB at
   0.5, 0.00 dB at the top. They have no headroom above 0 dB.
+
+## F: The restart after a cold boot (device, 2026-12-14)
+
+- After a cold boot the MPC app starts, then about 23 s later it stops and starts again. That is
+  Open MPC's Addin Restore (a port-less controller script): add-ins load through an LD_PRELOAD
+  drop-in in `/run` (the root is read-only), a reboot clears `/run`, and Addin Restore writes the
+  drop-in back and restarts the app. Every Open MPC add-in waits for that second start; Sidekick
+  can't avoid it.
+- A controller script whose `.ini` names no port loads on every start (Addin Restore's has none).
+  Sidekick's startup notice (`MpcSidekickBoot`) is such a script: when `LD_PRELOAD` lacks its
+  add-in, it calls `mpc.ui.popups.ShowInfoPopup(text)` to say the restart is coming.
+- Deleting the drop-in and restarting the app does not replay a cold boot: Addin Restore then
+  didn't restore it (it seems to remember it already ran this boot).

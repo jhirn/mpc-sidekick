@@ -105,6 +105,11 @@ they may also reach the armed track.
 
 ## Roadmap
 
+- **Idle CPU check:** the MPC showed 5-7% CPU at idle with one drum program loaded. Compare
+  with Sidekick removed (add-in, script, relay) to see what part, if any, is Sidekick's.
+- **HTTPS, page password, keep screen awake:** built and parked on branch
+  `feature/https-password-awake`. iOS didn't keep trusting the certificate, didn't reload past
+  the warning, and the Home Screen app failed. Waiting for a better option from Akai.
 - **On-device settings app:** an MPC MENU tile, like the Open MPC Plugin Manager's, to turn
   the relay on and off, show its CPU use and change settings without SSH.
 - **Settings in the page:** network access, switching on/off and a relay restart, without

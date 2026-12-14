@@ -110,6 +110,7 @@ struct epoll_event { // aarch64: not packed, data at offset 8
 #define MODE_FILE DIR "/panel-mode" // last Q-Link mode seen, kept across MPC app restarts
 #define CONF_NAME "sidekick.conf"     // next to this library: the addin's settings
 #define SCRIPT_NAME "MpcSidekick"     // the controller script, also next to this library
+#define BOOT_SCRIPT_NAME "MpcSidekickBoot" // the startup notice (no MIDI port: loads on every start)
 #define TRACE_MAX (4 << 20)
 
 // Firmware builds (/etc/version) and devices (device tree inmusic,product-code) the panel
@@ -1181,33 +1182,21 @@ static int copy_file(const char *from, const char *to) {
 	return ok && rename(tmp, to) == 0;
 }
 
-// The addin folder holds the signed script; MPC only loads it from its Devices folder, which is
+// The addin folder holds the signed scripts; MPC only loads them from its Devices folder, which is
 // on exFAT (no symlinks). So it is copied there, before MPC scans for scripts. After an
 // uninstall the copy stays but does nothing: the bridge it loads is gone with the addin.
-static void install_script(void) {
-	const char *root = 0;
-	char docs[200];
-	for (usize i = 0; i < sizeof USER_ROOTS / sizeof *USER_ROOTS && !root; i++) {
-		snprintf(docs, sizeof docs, "%s/MPC Documents", USER_ROOTS[i]);
-		if (access(docs, 0) == 0) root = USER_ROOTS[i];
-	}
-	if (!root) {
-		say("no MPC Documents folder found; the controller script isn't installed");
-		return;
-	}
+static void install_one(const char *docs, const char *name) {
 	char dev[300], from[400], to[400];
-	snprintf(dev, sizeof dev, "%s/Devices", docs);
-	mkdir(dev, 0755);
-	snprintf(dev, sizeof dev, "%s/Devices/" SCRIPT_NAME, docs);
+	snprintf(dev, sizeof dev, "%s/Devices/%s", docs, name);
 	mkdir(dev, 0755);
 	int changed = 0;
 	const char *ext[] = {".lua", ".ini"}; // the .lua first: a new .ini signs the new .lua
 	for (int i = 0; i < 2; i++) {
-		snprintf(from, sizeof from, "%s/" SCRIPT_NAME "%s", addin_dir, ext[i]);
-		snprintf(to, sizeof to, "%s/" SCRIPT_NAME "%s", dev, ext[i]);
+		snprintf(from, sizeof from, "%s/%s%s", addin_dir, name, ext[i]);
+		snprintf(to, sizeof to, "%s/%s%s", dev, name, ext[i]);
 		if (access(from, 0) != 0 || same_file(from, to)) continue;
 		if (!copy_file(from, to)) {
-			say("couldn't copy the controller script to the Devices folder");
+			say("couldn't copy a controller script to the Devices folder");
 			return;
 		}
 		changed = 1;
@@ -1217,6 +1206,23 @@ static void install_script(void) {
 		snprintf(m, sizeof m, "controller script installed in %s", dev);
 		say(m);
 	}
+}
+
+static void install_script(void) {
+	const char *root = 0;
+	char docs[200], dev[300];
+	for (usize i = 0; i < sizeof USER_ROOTS / sizeof *USER_ROOTS && !root; i++) {
+		snprintf(docs, sizeof docs, "%s/MPC Documents", USER_ROOTS[i]);
+		if (access(docs, 0) == 0) root = USER_ROOTS[i];
+	}
+	if (!root) {
+		say("no MPC Documents folder found; the controller script isn't installed");
+		return;
+	}
+	snprintf(dev, sizeof dev, "%s/Devices", docs);
+	mkdir(dev, 0755);
+	install_one(docs, SCRIPT_NAME);
+	install_one(docs, BOOT_SCRIPT_NAME);
 }
 
 // Is the relay's MIDI port ("MPC Sidekick") registered with the ALSA sequencer?

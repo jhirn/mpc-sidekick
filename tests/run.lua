@@ -346,6 +346,29 @@ test("the bridge's CPU meter compares against the budget", function()
 	assert(n(cpu("100", "40")) == 0, "40 ms < half of 100: idle")
 end)
 
+test("startup notice: a popup when the add-in isn't loaded, nothing without Sidekick", function()
+	local shown = {}
+	local function load(lib)
+		shown = {}
+		_G.SIDEKICK_LIB = lib
+		_G.mpc = { ui = { popups = {
+			ShowInfoPopup = function(text)
+				shown[#shown + 1] = text
+			end,
+		} } }
+		_G.MpcSidekickBoot = {}
+		dofile("script/MpcSidekickBoot.lua")
+		MpcSidekickBoot.OnLoad()
+	end
+	-- The tests run without LD_PRELOAD: like the MPC's first start after a cold boot.
+	load("tmp/bridge-host.so")
+	assert(#shown == 1 and shown[1]:find("restarts once"), "popup: " .. tostring(shown[1]))
+	load("tmp/no-such-bridge.so") -- Sidekick uninstalled
+	assert(#shown == 0, "no popup without Sidekick")
+	local preloaded = assert(package.loadlib("tmp/bridge-host.so", "sidekick_preloaded"))
+	assert(select("#", preloaded()) == 0, "LD_PRELOAD here has no panel.so")
+end)
+
 -------------------------------------------------------------------------------- run ---
 for _, t in ipairs(tests) do
 	local ok, err = pcall(t.fn)

@@ -89,7 +89,7 @@ outputs = ["tmp/bridge-host.so"]
 run = "mkdir -p tmp && cc -shared -fPIC -O2 -Wall -Wextra -o tmp/bridge-host.so bridge/bridge.c"
 
 [tasks."build:script"]
-description = "Sign script/MpcSidekick.lua into dist/script/ (needs MPC_SALT or MPC_BIN)"
+description = "Sign script/MpcSidekick.lua and MpcSidekickBoot.lua into dist/script/ (needs MPC_SALT or MPC_BIN)"
 run = "python tools/sign.py build dist/script"
 
 # ------------------------------------------------------------- test & lint ---
@@ -281,7 +281,7 @@ D=dist/addin
 rm -rf "$D" && mkdir -p "$D"
 cp dist/panel.so dist/bridge.so dist/relay/sidekick "$D/"
 cp tools/mpc-relay.sh "$D/relay.sh" && chmod 755 "$D/relay.sh" "$D/sidekick"
-cp dist/script/MpcSidekick.lua dist/script/MpcSidekick.ini "$D/"
+cp dist/script/MpcSidekick.lua dist/script/MpcSidekick.ini dist/script/MpcSidekickBoot.lua dist/script/MpcSidekickBoot.ini "$D/"
 cp addin/addin.manifest addin/sidekick.conf "$D/"
 ls -l "$D"
 '''
