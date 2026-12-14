@@ -12,13 +12,19 @@ bank or Q-Link mode with a tap.
 
 ## What it does
 
-- **View Q-Link status.** All 16 Q-Links with their names and live values, with meters for
-  levels, sends and pan.
-- **Choose the Q-Link bank directly.** Tap a row or column to select that bank.
-- **Switch the Q-Link mode directly.** No holding the Q-Link button and hunting through the
-  overlay.
-- **Click and drag to adjust Q-Links.** Up and down for coarse moves, left and right for fine
-  moves. Multi-touch works on tablets (tested on an iPad).
+### See every Q-Link at once
+All 16 names and live values on your iPad, phone or laptop, with meters that read like the
+MPC's own.
+
+### Jump straight to a bank
+Tap a row or column and that's your bank.
+
+### Switch Q-Link modes in one tap
+No more holding the Q-Link button and hunting through the overlay.
+
+### Turn them with your fingers
+Drag up and down for big moves, left and right to nudge one step at a time. Multi-touch, so
+you can work several Q-Links at once on an iPad.
 
 <table>
 <tr>
