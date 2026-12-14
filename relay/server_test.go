@@ -473,3 +473,27 @@ func TestStateCarriesThePageVersion(t *testing.T) {
 		t.Fatalf("webVersion %q", v)
 	}
 }
+
+func TestCleanUpRemovesTheRelaysOwnFilesAndTheEmptyAddinFolder(t *testing.T) {
+	addin := filepath.Join(t.TempDir(), "sidekick")
+	shm := filepath.Join(t.TempDir(), "mpc-sidekick")
+	os.MkdirAll(addin, 0o755)
+	os.MkdirAll(shm, 0o755)
+	for _, f := range []string{"pairs.json", "pairing-forget"} {
+		os.WriteFile(filepath.Join(addin, f), []byte("x"), 0o600)
+	}
+	os.WriteFile(filepath.Join(shm, "state.json"), []byte("{}"), 0o644)
+	cleanUp(shm, addin)
+	for _, d := range []string{addin, shm} {
+		if _, err := os.Stat(d); !os.IsNotExist(err) {
+			t.Fatalf("%s is still there", d)
+		}
+	}
+	// A folder with someone else's file in it stays.
+	os.MkdirAll(addin, 0o755)
+	os.WriteFile(filepath.Join(addin, "theirs.txt"), []byte("x"), 0o644)
+	cleanUp(shm, addin)
+	if _, err := os.Stat(filepath.Join(addin, "theirs.txt")); err != nil {
+		t.Fatal("a file Sidekick didn't make was removed")
+	}
+}

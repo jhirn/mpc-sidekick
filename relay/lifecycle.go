@@ -31,7 +31,13 @@ func uninstalled(addinDir string) bool {
 
 // cleanUp removes only what Sidekick put there: the script's two files (and their folder if
 // that leaves it empty), the shared folder's files, and the log.
-func cleanUp(shmDir string) {
+func cleanUp(shmDir, addinDir string) {
+	// What the relay itself keeps in the addin folder: the uninstaller leaves the folder when
+	// it finds files it didn't install, so remove them, then the folder if that empties it.
+	for _, f := range []string{"pairs.json", "pairs.json.tmp", "pairing-forget"} {
+		os.Remove(filepath.Join(addinDir, f))
+	}
+	os.Remove(addinDir) // only if empty
 	for _, root := range userRoots {
 		dev := filepath.Join(root, "MPC Documents", "Devices", scriptName)
 		for _, ext := range []string{".lua", ".ini"} {
@@ -63,7 +69,7 @@ func WatchUninstall(shmDir string, settle time.Duration) {
 		_, open := <-ch
 		if confirmed(addinDir, settle) {
 			log.Printf("the addin was uninstalled: removing the controller script and runtime files, and exiting")
-			cleanUp(shmDir)
+			cleanUp(shmDir, addinDir)
 			os.Exit(0)
 		}
 		if !open { // the folder was replaced (an upgrade): watch the new one

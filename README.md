@@ -62,8 +62,8 @@ MPC.
 3. Choose who can open the page (next section), then open `http://<local-ip>:6740` and pair: tap
    **Show a code on the MPC** and type the code from the MPC's screen.
 
-If the page says the script hasn't loaded, restart the MPC app once more. The first start
-copies the controller script into place.
+The controller script normally loads on that first start. If the page says it hasn't, restart
+the MPC app once more.
 
 ## Settings
 
@@ -108,8 +108,9 @@ they may also reach the armed track.
 - **Nothing touches the system image.** Everything lives in `/data/mpc-addins/sidekick` and
   the MPC's `Devices` folder.
 - **Uninstall:** `sh /data/mpc-addins/sidekick/uninstall.sh`. It removes the addin and its
-  settings; the relay then removes the controller script it copied to the Devices folder and
-  its runtime files, and stops. Only the MPC's own memory of the "MPC Sidekick" MIDI input
+  settings; the relay then removes the controller script it copied to the Devices folder, its
+  runtime files and paired devices, and stops. (The uninstaller may say it kept the addin
+  folder because of the paired-devices file; the relay removes both a moment later.) Only the MPC's own memory of the "MPC Sidekick" MIDI input
   remains in its MIDI preferences, as with any device it has seen.
 
 ## Roadmap
