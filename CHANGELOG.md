@@ -31,9 +31,9 @@ First public beta. Tested on an MPC Live III with MPC OS 3.10.1 (build 202611061
   MPC as MIDI on Sidekick's own port, exactly like the knob, on any bank.
 - **Q-Link bank and mode switching** from the page, for all 15 modes, with the mode shown as
   the MPC has it.
-- **Pairing:** a browser pairs with a 6-digit code shown on the MPC's screen before it can
-  see or move anything. Paired browsers stay paired; Settings can unpair this one or have
-  every MPC reboot unpair them all.
+- **Optional pairing** (Settings > Pairing: Never by default, Once per device, Every reboot):
+  a device enters a 6-digit code shown on the MPC's screen before it can see or move
+  anything. Pairing helps but isn't a guarantee on a plain-HTTP page.
 - **Overhead meter:** the relay's CPU use, with the last minute graphed.
 - **Made for the iPad:** touch-first, full screen in Safari, Home Screen app, two themes
   (Black, Retro).
@@ -47,8 +47,9 @@ First public beta. Tested on an MPC Live III with MPC OS 3.10.1 (build 202611061
 
 See [docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short:
 
-- Plain HTTP on the local network: pairing keeps others out, but a device capturing traffic
-  on the same Wi-Fi could copy a paired browser's key. Use a network of your own at gigs.
+- Plain HTTP on the local network: with pairing off anyone who reaches the page can use it;
+  with it on, a device capturing traffic on the same Wi-Fi could still copy a paired
+  browser's key. Use a network of your own at gigs.
 - After changing `bind` or `port`, restart the relay, then the MPC app.
 - Bank and mode switching turn off on firmware other than the tested build.
 - After a cold boot the MPC app restarts once (Open MPC's Addin Restore) before add-ins,

@@ -22,8 +22,8 @@ bank or Q-Link mode with a tap.
   MIDI on Sidekick's own port, exactly like the knob, on any bank.
 - **Every bank and every mode, one tap away.** Jump to bank A-D and any of the 15 Q-Link modes
   without holding the Q-Link button and hunting through the overlay.
-- **Paired like a controller.** A device pairs once with a code shown on the MPC's own screen,
-  so only someone at the MPC can connect.
+- **Optional pairing, like a controller.** Turn it on and a device must enter a code shown on
+  the MPC's own screen before it can connect: once per device, or again after every reboot.
 - **Made for touch.** Full screen in Safari, an iPad Home Screen app, a phone layout, two
   themes. One small page (about 40 KB over the wire) that updates itself; open it on as many
   devices as you like.
@@ -59,8 +59,8 @@ MPC.
    ```
    `<local-ip>` is the MPC's IP address on your network (your router lists it). The installer
    restarts the MPC app, so save your project first.
-3. Choose who can open the page (next section), then open `http://<local-ip>:6740` and pair: tap
-   **Show a code on the MPC** and type the code from the MPC's screen.
+3. Choose who can open the page (next section), then open `http://<local-ip>:6740`. To keep
+   other devices out, turn on **Settings > Pairing** (see Safety).
 
 The controller script normally loads on that first start. If the page says it hasn't, restart
 the MPC app once more.
@@ -73,7 +73,6 @@ Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades k
 |---|---|---|
 | `bind` | `127.0.0.1` | `127.0.0.1`: only reachable through an SSH tunnel (`ssh -N -L 6740:127.0.0.1:6740 root@<local-ip>`). `0.0.0.0`: open to every device on your network. |
 | `port` | `6740` | The page's port. |
-| `pairing` | `1` | `1`: a browser pairs once with a code shown on the MPC's screen before it can see or move anything. `0`: anyone who can reach the page can use it. |
 | `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
 | `untested_firmware` | `0` | `1`: allow bank and mode switching on firmware it wasn't tested on, at your own risk. |
 
@@ -88,15 +87,16 @@ they may also reach the armed track.
 
 ## Safety
 
-- **Pairing, like a controller's cable.** With `pairing=1` (the default) a browser can't see
-  or move anything until it pairs: it asks for a code, the MPC shows a 6-digit code on its own
-  screen, and you type it in. So only someone at the MPC can pair. Paired browsers stay paired
-  until you unpair them (Settings) or forget them all
-  (`sh /data/mpc-addins/sidekick/relay.sh unpair-all`); with **Settings > Pair again after
-  reboot** on, every MPC reboot unpairs them too (turning it on unpairs everyone at once). The connection is plain HTTP, so
-  someone capturing traffic on the same Wi-Fi could still copy a paired browser's token. For a
-  gig, a network of your own (a travel router or the iPad's hotspot) closes that too.
-  **Avoid `bind=0.0.0.0` on public or shared networks** (venues, studios, hotels, school Wi-Fi).
+- **Pairing, like a controller's cable.** Off by default. **Settings > Pairing** turns it on:
+  **Once per device** or **Every reboot**. A device then can't see or move anything until it
+  pairs: it asks for a code, the MPC shows a 6-digit code on its own screen, and you type it in,
+  so only someone at the MPC can pair. The device that turns pairing on is paired by doing so.
+  Unpair a device in Settings, or forget them all with
+  `sh /data/mpc-addins/sidekick/relay.sh unpair-all`. Pairing helps but isn't a guarantee: the
+  page is plain HTTP, so someone capturing traffic on the same Wi-Fi could copy a paired
+  device's key. At a gig, a network of your own (a travel router or the iPad's hotspot) closes
+  that. **Avoid `bind=0.0.0.0` on public or shared networks** (venues, studios, hotels, school
+  Wi-Fi).
 - **For a password and HTTPS, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway).**
   It's an addin that puts one HTTPS address and one password in front of every addin's page.
   Keep Sidekick at `bind=127.0.0.1` and open it through the gateway at `https://<local-ip>:16740`.

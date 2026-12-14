@@ -61,55 +61,80 @@ func TestPairingWithACodeShownOnTheMPC(t *testing.T) {
 		return pad6(a<<16 | bb<<8 | c)
 	}
 
-	if get(stranger, "/state") != 401 || get(stranger, "/") != 200 {
-		t.Fatal("unpaired: the page loads, the data doesn't")
+	// Never (the default): open to everyone; no codes.
+	if get(stranger, "/state") != 200 {
+		t.Fatal("pairing off by default: anyone can use the page")
+	}
+	if post(ipad, "/pair/start", nil) != 409 {
+		t.Fatal("no codes while pairing is off")
+	}
+	if post(ipad, "/pair/mode", url.Values{"mode": {"sometimes"}}) != 400 {
+		t.Fatal("unknown modes are refused")
+	}
+	// Turning it on pairs the browser that did it; everyone else is out.
+	if post(ipad, "/pair/mode", url.Values{"mode": {"device"}, "label": {"iPad"}}) != 200 {
+		t.Fatal("turn on")
+	}
+	if get(ipad, "/state") != 200 || get(stranger, "/state") != 401 || get(stranger, "/") != 200 {
+		t.Fatal("on: the iPad stays in, the stranger gets the page but no data")
 	}
 	if get(http.DefaultClient, "/state") != 200 {
 		t.Fatal("from the MPC itself (an SSH tunnel) no pairing is needed")
 	}
-	if post(ipad, "/pair/start", nil) != 200 {
+	if post(stranger, "/pair/mode", url.Values{"mode": {"never"}}) != 401 {
+		t.Fatal("only a paired device changes the mode")
+	}
+	// A second device pairs with the code from the MPC.
+	jar2, _ := cookiejar.New(nil)
+	phone := &http.Client{Jar: jar2, Transport: remote{"192.168.1.41:5000"}}
+	if post(phone, "/pair/start", nil) != 200 {
 		t.Fatal("start")
 	}
-	if post(ipad, "/pair/finish", url.Values{"code": {"000000x"}}) != 401 {
+	if post(phone, "/pair/finish", url.Values{"code": {"000000x"}}) != 401 {
 		t.Fatal("a wrong code is refused")
 	}
-	if post(ipad, "/pair/finish", url.Values{"code": {code()}, "label": {"iPad"}}) != 200 {
+	if post(phone, "/pair/finish", url.Values{"code": {code()}, "label": {"Phone"}}) != 200 || get(phone, "/state") != 200 {
 		t.Fatal("the code from the MPC pairs")
 	}
 	if cmd, _ := os.ReadFile(filepath.Join(dir, "cmd")); !strings.Contains(string(cmd), " pairdone\n") {
 		t.Fatal("the popup is closed after pairing")
 	}
-	if get(ipad, "/state") != 200 || get(stranger, "/state") != 401 {
-		t.Fatal("paired: the iPad gets data, the stranger still doesn't")
-	}
 	if post(stranger, "/pair/finish", url.Values{"code": {code()}}) != 410 {
-		t.Fatal("a used code doesn't pair a second device")
+		t.Fatal("a used code doesn't pair another device")
 	}
-	// Settings: pair again after every reboot. Turning it on unpairs everyone, the iPad too.
-	if post(stranger, "/pair/settings", url.Values{"forget": {"1"}}) != 401 {
-		t.Fatal("only a paired device changes it")
-	}
-	if post(ipad, "/pair/settings", url.Values{"forget": {"1"}}) != 200 || get(ipad, "/state") != 401 {
-		t.Fatal("turning it on unpairs every device")
+	// Every reboot: everyone is unpaired, the one switching too, and pairs again (kept in tmpfs).
+	if post(ipad, "/pair/mode", url.Values{"mode": {"reboot"}}) != 200 || get(ipad, "/state") != 401 || get(phone, "/state") != 401 {
+		t.Fatal("switching to every reboot unpairs everyone")
 	}
 	post(ipad, "/pair/start", nil)
 	if post(ipad, "/pair/finish", url.Values{"code": {code()}}) != 200 {
 		t.Fatal("pair again")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "pairs.json")); err != nil {
-		t.Fatal("now kept in the tmpfs folder")
+		t.Fatal("kept in the tmpfs folder")
 	}
 	if _, err := os.Stat(filepath.Join(keepDir, "pairs.json")); err == nil {
 		t.Fatal("not in the addin folder")
 	}
-	if post(ipad, "/pair/settings", url.Values{"forget": {"0"}}) != 200 || get(ipad, "/state") != 200 {
-		t.Fatal("turning it off keeps the devices paired now")
+	// Back to once per device: the devices paired now stay paired.
+	if post(ipad, "/pair/mode", url.Values{"mode": {"device"}}) != 200 || get(ipad, "/state") != 200 {
+		t.Fatal("switching to once per device keeps the current pairings")
 	}
 	if _, err := os.Stat(filepath.Join(keepDir, "pairs.json")); err != nil {
-		t.Fatal("moved back to the addin folder")
+		t.Fatal("moved to the addin folder")
 	}
 	if post(ipad, "/pair/forget", nil) != 200 || get(ipad, "/state") != 401 {
 		t.Fatal("unpairing")
+	}
+	// Never again: pairing off, every pairing forgotten, open to everyone.
+	if post(phone, "/pair/mode", url.Values{"mode": {"never"}}) != 401 {
+		t.Fatal("the phone was unpaired by the switch to every reboot")
+	}
+	if post(http.DefaultClient, "/pair/mode", url.Values{"mode": {"never"}}) != 200 || get(stranger, "/state") != 200 {
+		t.Fatal("never: open again")
+	}
+	if _, err := os.Stat(filepath.Join(keepDir, "pairs.json")); err == nil {
+		t.Fatal("never forgets every pairing")
 	}
 }
 

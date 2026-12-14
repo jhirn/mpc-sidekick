@@ -1,13 +1,15 @@
 package main
 
-// Pairing: a browser must be paired before it can see or move anything, like a controller
-// that needs its cable. To pair, the browser asks for a code; the MPC shows a 6-digit code on
-// its own screen (the controller script's popup), so only someone at the MPC can read it, and
-// the browser sends it back. It then gets a long-lived token in a cookie. Only a hash of each
-// token is kept, in pairs.json in the addin folder (gone with an uninstall), or in the tmpfs
-// folder while Settings has "pair again after every reboot" on (the marker file
-// pairing-forget next to it), so a reboot unpairs everyone. `relay.sh unpair-all` deletes both.
-// Requests from the MPC itself (an SSH tunnel) need no pairing.
+// Pairing (Settings > Pairing): Never (the default: anyone who reaches the page can use it),
+// Once per device, or Every reboot. While it's on, a browser must be paired before it can see
+// or move anything, like a controller that needs its cable. To pair, the browser asks for a
+// code; the MPC shows a 6-digit code on its own screen (the controller script's popup), so only
+// someone at the MPC can read it, and the browser sends it back. It then gets a long-lived
+// token in a cookie. Only a hash of each token is kept: in pairs.json in the addin folder for
+// Once per device, in the tmpfs folder for Every reboot (so a reboot unpairs everyone). The
+// mode is the file pairing-mode in the addin folder ("device" or "reboot"; none = Never).
+// Everything goes with an uninstall; `relay.sh unpair-all` forgets every device. Requests from
+// the MPC itself (an SSH tunnel) need no pairing.
 //
 // The page is plain HTTP, so someone capturing traffic on the same Wi-Fi could copy a token.
 // Pairing stops scanners and passers-by, not that.
@@ -44,11 +46,11 @@ type pairedDevice struct {
 }
 
 type pairStore struct {
-	keep   string               // pairs.json in the addin folder: survives reboots
-	tmp    string               // pairs.json in the tmpfs folder: a reboot clears it
-	marker string               // exists while pairings are forgotten at reboot (Settings)
-	show   func(code int) error // shows the code on the MPC
-	done   func()               // closes the code's popup
+	keep     string               // pairs.json in the addin folder: survives reboots
+	tmp      string               // pairs.json in the tmpfs folder: a reboot clears it
+	modeFile string               // pairing-mode in the addin folder: "device", "reboot", or none
+	show     func(code int) error // shows the code on the MPC
+	done     func()               // closes the code's popup
 
 	mu      sync.Mutex
 	cur     string // the file devices was read from
@@ -73,15 +75,28 @@ func pairsPath(shmDir string) string {
 	return filepath.Join(shmDir, "pairs.json")
 }
 
-// forgetOnReboot: pairings are kept in tmpfs, so a reboot unpairs everyone.
-func (p *pairStore) forgetOnReboot() bool {
-	_, err := os.Stat(p.marker)
-	return err == nil
+// Pairing modes, as Settings names them and pairing-mode stores them.
+const (
+	pairNever  = "never"  // no pairing (the default)
+	pairDevice = "device" // pair once per device
+	pairReboot = "reboot" // pair again after every MPC reboot
+)
+
+func (p *pairStore) mode() string {
+	b, err := os.ReadFile(p.modeFile)
+	switch m := strings.TrimSpace(string(b)); {
+	case err != nil:
+		return pairNever
+	case m == pairDevice || m == pairReboot:
+		return m
+	default:
+		return pairDevice // unreadable: stay closed rather than open by accident
+	}
 }
 
 // path: where pairings are kept now.
 func (p *pairStore) path() string {
-	if p.forgetOnReboot() {
+	if p.mode() == pairReboot {
 		return p.tmp
 	}
 	return p.keep
@@ -139,6 +154,7 @@ func fromMPC(req *http.Request) bool {
 	return err == nil && ip != nil && ip.IsLoopback()
 }
 
+// paired: this browser holds a pairing (the MPC itself always counts as paired).
 func (p *pairStore) paired(req *http.Request) bool {
 	if fromMPC(req) {
 		return true
@@ -154,12 +170,13 @@ func (p *pairStore) paired(req *http.Request) bool {
 	return ok
 }
 
-// guard lets paired browsers through. Others get the page (it holds no data, and shows the
-// pairing screen) and the pairing endpoints; everything else answers 401.
+// guard lets everything through while pairing is Never, and paired browsers otherwise. Others
+// get the page (it holds no data, and shows the pairing screen) and the pairing endpoints;
+// everything else answers 401.
 func (p *pairStore) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		path := req.URL.Path
-		if path == "/" || path == "/index.html" || strings.HasPrefix(path, "/pair") || p.paired(req) {
+		if path == "/" || path == "/index.html" || strings.HasPrefix(path, "/pair") || p.mode() == pairNever || p.paired(req) {
 			next.ServeHTTP(w, req)
 			return
 		}
@@ -175,7 +192,77 @@ func randomCode() int {
 	return int(binary.BigEndian.Uint32(b[:]) % 1_000_000)
 }
 
-// handle serves GET /pair and POST /pair/start, /pair/finish, /pair/forget.
+// issue pairs the browser of this response: a new token, its hash saved, the cookie set.
+// Call with mu held.
+func (p *pairStore) issue(w http.ResponseWriter, label string) error {
+	tok := make([]byte, 32)
+	rand.Read(tok)
+	token := base64.RawURLEncoding.EncodeToString(tok)
+	p.load()
+	if len(label) > 80 {
+		label = label[:80]
+	}
+	p.devices[tokenKey(token)] = pairedDevice{Label: label, Paired: time.Now().UTC()}
+	if err := p.save(); err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: pairCookie, Value: token, Path: "/", MaxAge: 10 * 365 * 24 * 3600,
+		Expires: time.Now().AddDate(10, 0, 0), HttpOnly: true, SameSite: http.SameSiteStrictMode,
+	})
+	return nil
+}
+
+// setMode switches the pairing mode; the caller has been allowed to. Call with mu held.
+//   - Never: pairing off; every pairing is forgotten.
+//   - Never -> on: the browser that turned it on is paired, so it isn't locked out.
+//   - Once per device -> Every reboot: everyone is unpaired and pairs again.
+//   - Every reboot -> Once per device: the devices paired now stay paired.
+func (p *pairStore) setMode(w http.ResponseWriter, req *http.Request, next string) error {
+	prev := p.mode()
+	if next == prev {
+		return nil
+	}
+	if next == pairNever {
+		os.Remove(p.modeFile)
+		os.Remove(p.keep)
+		os.Remove(p.tmp)
+		p.devices, p.cur = nil, ""
+		log.Printf("pairing: off; every pairing forgotten")
+		return nil
+	}
+	if err := os.WriteFile(p.modeFile, []byte(next+"\n"), 0o600); err != nil {
+		return err
+	}
+	switch {
+	case prev == pairNever:
+		os.Remove(p.keep)
+		os.Remove(p.tmp)
+		p.devices, p.cur = nil, ""
+		if !fromMPC(req) {
+			if err := p.issue(w, strings.TrimSpace(req.FormValue("label"))); err != nil {
+				return err
+			}
+		}
+	case next == pairReboot:
+		os.Remove(p.keep)
+		os.Remove(p.tmp)
+		p.devices, p.cur = nil, ""
+	default: // reboot -> device: keep the current pairings
+		if _, err := os.Stat(p.tmp); err == nil {
+			if err := os.Rename(p.tmp, p.keep); err != nil { // different filesystems: copy
+				if b, err := os.ReadFile(p.tmp); err == nil && os.WriteFile(p.keep, b, 0o600) == nil {
+					os.Remove(p.tmp)
+				}
+			}
+		}
+		p.devices, p.cur = nil, ""
+	}
+	log.Printf("pairing: %s (was %s) from %s", next, prev, req.RemoteAddr)
+	return nil
+}
+
+// handle serves GET /pair and POST /pair/start, /pair/finish, /pair/forget, /pair/mode.
 func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
@@ -184,11 +271,15 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 		fmt.Fprintf(w, `{"error":%q}`, msg)
 	}
 	if req.URL.Path == "/pair" {
-		fmt.Fprintf(w, `{"required":true,"paired":%t,"forget_on_reboot":%t}`, p.paired(req), p.forgetOnReboot())
+		fmt.Fprintf(w, `{"mode":%q,"paired":%t}`, p.mode(), p.paired(req))
 		return
 	}
 	if req.Method != http.MethodPost {
 		reply(http.StatusMethodNotAllowed, "POST only")
+		return
+	}
+	if req.URL.Path != "/pair/mode" && p.mode() == pairNever {
+		reply(http.StatusConflict, "pairing is off (Settings > Pairing)")
 		return
 	}
 	switch req.URL.Path {
@@ -229,55 +320,30 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 			return
 		}
 		p.code, p.expires = -1, time.Time{}
-		tok := make([]byte, 32)
-		rand.Read(tok)
-		token := base64.RawURLEncoding.EncodeToString(tok)
-		p.load()
 		label := strings.TrimSpace(req.FormValue("label"))
-		if len(label) > 80 {
-			label = label[:80]
-		}
-		p.devices[tokenKey(token)] = pairedDevice{Label: label, Paired: time.Now().UTC()}
-		if err := p.save(); err != nil {
+		if err := p.issue(w, label); err != nil {
 			reply(http.StatusInternalServerError, err.Error())
 			return
 		}
-		http.SetCookie(w, &http.Cookie{
-			Name: pairCookie, Value: token, Path: "/", MaxAge: 10 * 365 * 24 * 3600,
-			Expires: time.Now().AddDate(10, 0, 0), HttpOnly: true, SameSite: http.SameSiteStrictMode,
-		})
 		p.done()
 		log.Printf("pairing: paired %q from %s", label, req.RemoteAddr)
 		fmt.Fprint(w, `{}`)
-	case "/pair/settings":
-		// forget=1: pair again after every reboot, starting now (everyone is unpaired).
-		// forget=0: keep pairings across reboots (the devices paired now stay paired).
-		if !p.paired(req) {
+	case "/pair/mode":
+		// mode=never|device|reboot. While pairing is on, only a paired browser may change it.
+		next := req.FormValue("mode")
+		if next != pairNever && next != pairDevice && next != pairReboot {
+			reply(http.StatusBadRequest, "mode must be never, device or reboot")
+			return
+		}
+		if p.mode() != pairNever && !p.paired(req) {
 			reply(http.StatusUnauthorized, "pair this device first")
 			return
 		}
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		if req.FormValue("forget") == "1" {
-			if err := os.WriteFile(p.marker, nil, 0o600); err != nil {
-				reply(http.StatusInternalServerError, err.Error())
-				return
-			}
-			os.Remove(p.keep)
-			os.Remove(p.tmp)
-			p.devices, p.cur = nil, ""
-			log.Printf("pairing: every device unpaired; pairings are now forgotten at each reboot")
-		} else if p.forgetOnReboot() {
-			os.Remove(p.marker)
-			if _, err := os.Stat(p.tmp); err == nil {
-				if err := os.Rename(p.tmp, p.keep); err != nil { // different filesystems: copy
-					if b, err := os.ReadFile(p.tmp); err == nil && os.WriteFile(p.keep, b, 0o600) == nil {
-						os.Remove(p.tmp)
-					}
-				}
-			}
-			p.devices, p.cur = nil, ""
-			log.Printf("pairing: pairings are now kept across reboots")
+		if err := p.setMode(w, req, next); err != nil {
+			reply(http.StatusInternalServerError, err.Error())
+			return
 		}
 		fmt.Fprint(w, `{}`)
 	case "/pair/forget":
@@ -301,10 +367,10 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 // the controller script, which shows them on the MPC's screen.
 func (r *Relay) withPairing(h http.Handler, keep, tmp string) http.Handler {
 	p := &pairStore{
-		keep:   keep,
-		tmp:    tmp,
-		marker: filepath.Join(filepath.Dir(keep), "pairing-forget"),
-		code:   -1,
+		keep:     keep,
+		tmp:      tmp,
+		modeFile: filepath.Join(filepath.Dir(keep), "pairing-mode"),
+		code:     -1,
 		show: func(code int) error {
 			_, err := r.Enqueue(fmt.Sprintf("pair %d %d %d", code>>16, (code>>8)&255, code&255))
 			return err

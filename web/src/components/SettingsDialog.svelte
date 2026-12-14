@@ -8,28 +8,51 @@
     ["pairing", "Pairing"],
   ] as const;
 
-  // Pairing (sidekick.conf pairing=1): whether this browser is paired, unpairing it, and
-  // whether every MPC reboot unpairs everyone.
+  // Pairing: Never (default), Once per device, Every reboot (relay/pairing.go).
+  type PairMode = "never" | "device" | "reboot";
+  let pairMode = $state<PairMode>("never");
   let paired = $state(false);
-  let forgetOnReboot = $state(false);
+  let pairError = $state("");
+  const MODES: [PairMode, string][] = [
+    ["never", "Never"],
+    ["device", "Once per device"],
+    ["reboot", "Every reboot"],
+  ];
   onMount(async () => {
     try {
       const r = await fetch("/pair", { cache: "no-store" });
       if (!r.ok) return;
-      const p = (await r.json()) as { paired: boolean; forget_on_reboot: boolean };
+      const p = (await r.json()) as { mode: PairMode; paired: boolean };
+      pairMode = p.mode;
       paired = p.paired;
-      forgetOnReboot = p.forget_on_reboot;
     } catch {}
   });
-  async function setForgetOnReboot(e: Event & { currentTarget: HTMLInputElement }) {
-    const on = e.currentTarget.checked;
-    if (on && !confirm("Every device, this one included, is unpaired now and needs a new code from the MPC. Turn it on?")) {
-      e.currentTarget.checked = false;
+  async function setPairMode(e: Event & { currentTarget: HTMLSelectElement }) {
+    const next = e.currentTarget.value as PairMode;
+    if (pairMode === "device" && next === "reboot" && !confirm("Every device, this one included, is unpaired now and needs a new code from the MPC. Switch?")) {
+      e.currentTarget.value = pairMode;
       return;
     }
-    await fetch("/pair/settings", { method: "POST", body: new URLSearchParams({ forget: on ? "1" : "0" }) }).catch(() => {});
-    if (on) location.reload(); // unpaired: back to the pairing screen
-    else forgetOnReboot = false;
+    pairError = "";
+    const r = await fetch("/pair/mode", { method: "POST", body: new URLSearchParams({ mode: next, label: deviceLabel() }) }).catch(() => null);
+    if (!r?.ok) {
+      pairError = r ? (((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`) : "The MPC didn't answer.";
+      e.currentTarget.value = pairMode;
+      return;
+    }
+    if (next === "reboot" && pairMode === "device") return void location.reload(); // unpaired: pair again
+    paired = next !== "never";
+    pairMode = next;
+  }
+  // A name for this device in the MPC's list of paired devices.
+  function deviceLabel() {
+    const ua = navigator.userAgent;
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "iPad";
+    if (/iPhone/.test(ua)) return "iPhone";
+    if (/Android/.test(ua)) return "Android";
+    if (/Macintosh/.test(ua)) return "Mac";
+    if (/Windows/.test(ua)) return "Windows";
+    return "Browser";
   }
   async function unpair() {
     await fetch("/pair/forget", { method: "POST" }).catch(() => {});
@@ -50,8 +73,7 @@
 >
   <div class="mb-3 flex items-center justify-between gap-4 border-b border-line pb-3">
     <h2 class="text-xl leading-tight font-semibold">Settings</h2>
-    {#if paired}
-      <nav class="flex rounded-lg border border-line p-0.5" aria-label="Settings sections">
+    <nav class="flex rounded-lg border border-line p-0.5" aria-label="Settings sections">
         {#each TABS as [id, name] (id)}
           <button
             type="button"
@@ -61,10 +83,9 @@
           >
         {/each}
       </nav>
-    {/if}
     <button type="button" class="grid size-8 flex-none place-items-center rounded-lg border border-line bg-cell text-[22px] leading-none text-dim" aria-label="Close settings" onclick={() => dialog.close()}>&times;</button>
   </div>
-  {#if tab === "general" || !paired}
+  {#if tab === "general"}
     <label class={row}>
       Color theme
       <select class={select} value={settings.theme} onchange={(e) => settings.setTheme(e.currentTarget.value as Theme)}>
@@ -88,17 +109,29 @@
       <input type="checkbox" class="size-5 justify-self-end accent-accent" checked={settings.showOverhead} onchange={(e) => settings.setShowOverhead(e.currentTarget.checked)} />
     </label>
   {:else}
-    <div class={row}>
-      <span>Paired<small class="block text-xs text-dim">This device can use Sidekick. Unpairing it asks for a new code from the MPC.</small></span>
-      <button type="button" class="justify-self-end rounded-lg border border-line px-3 py-1.5 text-[13px]" onclick={unpair}>Unpair</button>
-    </div>
     <label class={row}>
       <span
-        >Pair again after reboot<small class="block text-xs text-dim"
-          >Every MPC reboot unpairs all devices, so each needs a new code. Turning it on unpairs them all now.</small
-        ></span
+        >Pairing<small class="block text-xs text-dim">A new device enters a code shown on the MPC's screen before it can connect.</small></span
       >
-      <input type="checkbox" class="size-5 justify-self-end accent-accent" checked={forgetOnReboot} onchange={setForgetOnReboot} />
+      <select class={select} value={pairMode} onchange={setPairMode}>
+        {#each MODES as [id, name] (id)}<option value={id}>{name}</option>{/each}
+      </select>
     </label>
+    {#if pairError}<p class="text-xs text-bad" role="alert">{pairError}</p>{/if}
+    <p class="text-xs text-dim">
+      <b class="font-semibold text-fg">Once per device</b>: a device stays paired until you unpair it.
+      <b class="font-semibold text-fg">Every reboot</b>: each MPC reboot unpairs every device.
+    </p>
+    <p class="mt-2 rounded-lg border border-line bg-bg p-2.5 text-xs text-dim">
+      Pairing helps, but it isn't a guarantee: it keeps out devices that haven't been paired, not someone determined.
+      The page isn't encrypted, so a device on the same network that captures traffic could copy a paired device's key.
+      At a gig, use a network of your own (a travel router or the iPad's hotspot).
+    </p>
+    {#if paired && pairMode !== "never"}
+      <div class={row}>
+        <span>This device is paired<small class="block text-xs text-dim">Unpairing it asks for a new code from the MPC.</small></span>
+        <button type="button" class="justify-self-end rounded-lg border border-line px-3 py-1.5 text-[13px]" onclick={unpair}>Unpair</button>
+      </div>
+    {/if}
   {/if}
 </dialog>

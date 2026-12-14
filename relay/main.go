@@ -24,7 +24,6 @@ var version = "dev" // set with -ldflags "-X main.version=…"
 func main() {
 	addr := flag.String("addr", ":6740", "listen address (LAN-visible by default; no auth)")
 	dir := flag.String("dir", "/dev/shm/mpc-sidekick", "tmpfs folder shared with MpcSidekick.lua")
-	pairing := flag.Bool("pairing", false, "browsers must pair with a code shown on the MPC's screen")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
@@ -53,11 +52,8 @@ func main() {
 	go r.WatchMidiSettings(mpcSettings, 5*time.Second)
 	go WatchUninstall(*dir, 2*time.Second)
 	log.Printf("sidekick %s listening on %s, sharing %s", version, *addr, *dir)
-	var handler http.Handler = r.Handler(web)
-	if *pairing {
-		handler = r.withPairing(handler, pairsPath(*dir), filepath.Join(*dir, "pairs.json"))
-		log.Printf("pairing on: browsers pair with a code shown on the MPC")
-	}
+	// Pairing is set in the page (Settings > Pairing; Never by default).
+	handler := r.withPairing(r.Handler(web), pairsPath(*dir), filepath.Join(*dir, "pairs.json"))
 	log.Fatal(http.ListenAndServe(*addr, handler))
 }
 

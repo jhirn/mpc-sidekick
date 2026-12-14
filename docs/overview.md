@@ -67,8 +67,8 @@ Checks every command against an allow-list and routes it: script commands to `cm
 commands to `panel-cmd`, Q-Link turns to the best available route (`routes` in the state).
 Owns Sidekick's MIDI port, "MPC Sidekick" (an ALSA sequencer port), which the script's
 `.ini` names. Listens on `bind:port` from `sidekick.conf` (device only by
-default). With `pairing=1` (the default) a browser pairs once with a code the script shows on
-the MPC's screen before it can use the API (`relay/pairing.go`).
+default). With pairing on (Settings > Pairing; off by default) a browser pairs with a code the
+script shows on the MPC's screen before it can use the API (`relay/pairing.go`).
 
 **Controller script** (`script/MpcSidekick.lua`, signed by `MpcSidekick.ini`). Runs on a
 50 ms timer inside the MPC app. Loads only while the relay's MIDI port exists, and then binds

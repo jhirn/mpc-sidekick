@@ -34,7 +34,7 @@ func uninstalled(addinDir string) bool {
 func cleanUp(shmDir, addinDir string) {
 	// What the relay itself keeps in the addin folder: the uninstaller leaves the folder when
 	// it finds files it didn't install, so remove them, then the folder if that empties it.
-	for _, f := range []string{"pairs.json", "pairs.json.tmp", "pairing-forget"} {
+	for _, f := range []string{"pairs.json", "pairs.json.tmp", "pairing-mode", "pairing-forget"} {
 		os.Remove(filepath.Join(addinDir, f))
 	}
 	os.Remove(addinDir) // only if empty

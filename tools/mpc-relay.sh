@@ -17,11 +17,8 @@ CONF="$DIR/sidekick.conf"
 setting() { sed -n "s/^[[:space:]]*$1=\([^[:space:]#]*\).*/\1/p" "$CONF" 2>/dev/null | tail -n 1; }
 BIND=$(setting bind)
 PORT=$(setting port)
-PAIRING=$(setting pairing)
 BIND=${BIND:-127.0.0.1}
 PORT=${SIDEKICK_PORT:-${PORT:-6740}}
-PAIR=""
-[ "${PAIRING:-1}" = 0 ] || PAIR="-pairing"
 LOG=/tmp/sidekick.log      # only without systemd-run
 UNIT=mpc-sidekick-relay    # the relay's own transient systemd unit (in /run: nothing on disk)
 
@@ -73,9 +70,9 @@ start() {
 	if command -v systemd-run >/dev/null 2>&1; then
 		systemctl reset-failed "$UNIT" 2>/dev/null
 		systemd-run --quiet --collect --unit="$UNIT" --description="MPC Sidekick relay" \
-			"$BIN" -addr "$BIND:$PORT" $PAIR
+			"$BIN" -addr "$BIND:$PORT"
 	else
-		nohup "$BIN" -addr "$BIND:$PORT" $PAIR >"$LOG" 2>&1 </dev/null &
+		nohup "$BIN" -addr "$BIND:$PORT" >"$LOG" 2>&1 </dev/null &
 	fi
 	sleep 1
 	if [ -n "$(pids)" ]; then

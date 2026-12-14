@@ -214,7 +214,7 @@ class Live {
       // A 401 looks like any other failure here: ask whether pairing is what's missing.
       void fetch("/pair", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((p) => p?.required && !p.paired && this.pairingNeeded())
+        .then((p) => p && p.mode !== "never" && !p.paired && this.pairingNeeded())
         .catch(() => {});
       // EventSource retries on its own; give up on it only if it never worked.
       if (!this.everConnected) {
