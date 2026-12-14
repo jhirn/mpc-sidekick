@@ -37,7 +37,7 @@ update the contract or limitations with its tag. Credit other projects in `COMMU
 
 - [mise](https://mise.jdx.dev). It installs Go, Node, pnpm, Python, Lua and StyLua for this repo.
 - clang, plus `ld.lld` or a Rust toolchain (for its `rust-lld`), to cross-compile the bridge and add-in.
-- For work on the MPC: an MPC Live III on MPC OS 3.10.x with root SSH (`ssh root@mpc-live-iii`).
+- For work on the MPC: an MPC Live III on MPC OS 3.10.x with root SSH (`ssh root@<local-ip>`, with `MPC_HOST = "root@<local-ip>"` in `mise.local.toml`).
 
 ## Quick start
 

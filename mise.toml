@@ -12,7 +12,7 @@ node = "24"
 pnpm = "10"
 
 [env]
-MPC_HOST = "root@mpc-live-iii"
+MPC_HOST = "root@mpc-host-not-set.see-mise.local.toml" # set MPC_HOST = "root@<local-ip>" in mise.local.toml
 SIDEKICK_PORT = "6740"
 MPC_DEVICES_DIR = "/nvme/MPC Documents/Devices"
 MPC_ADDIN_DIR = "/data/mpc-addins/sidekick" # where the addin installer puts it

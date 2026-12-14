@@ -54,11 +54,12 @@ MPC.
    [Releases](https://github.com/jhirn/mpc-sidekick/releases).
 2. Copy it to the MPC, unzip it, and run its installer:
    ```sh
-   scp MPC-Sidekick-*-mpc-aarch64.zip root@<mpc>:/data/
-   ssh root@<mpc> 'cd /data && unzip -o MPC-Sidekick-*.zip && cd MPC-Sidekick-*/ && sh install.sh'
+   scp MPC-Sidekick-*-mpc-aarch64.zip root@<local-ip>:/data/
+   ssh root@<local-ip> 'cd /data && unzip -o MPC-Sidekick-*.zip && cd MPC-Sidekick-*/ && sh install.sh'
    ```
-   The installer restarts the MPC app, so save your project first.
-3. Choose who can open the page (next section), then open `http://<mpc>:6740` and pair: tap
+   `<local-ip>` is the MPC's IP address on your network (your router lists it). The installer
+   restarts the MPC app, so save your project first.
+3. Choose who can open the page (next section), then open `http://<local-ip>:6740` and pair: tap
    **Show a code on the MPC** and type the code from the MPC's screen.
 
 If the page says the script hasn't loaded, restart the MPC app once more. The first start
@@ -70,7 +71,7 @@ Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades k
 
 | Setting | Default | What it does |
 |---|---|---|
-| `bind` | `127.0.0.1` | `127.0.0.1`: only reachable through an SSH tunnel (`ssh -N -L 6740:127.0.0.1:6740 root@<mpc>`). `0.0.0.0`: open to every device on your network. |
+| `bind` | `127.0.0.1` | `127.0.0.1`: only reachable through an SSH tunnel (`ssh -N -L 6740:127.0.0.1:6740 root@<local-ip>`). `0.0.0.0`: open to every device on your network. |
 | `port` | `6740` | The page's port. |
 | `pairing` | `1` | `1`: a browser pairs once with a code shown on the MPC's screen before it can see or move anything. `0`: anyone who can reach the page can use it. |
 | `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
@@ -98,7 +99,7 @@ they may also reach the armed track.
   **Avoid `bind=0.0.0.0` on public or shared networks** (venues, studios, hotels, school Wi-Fi).
 - **For a password and HTTPS, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway).**
   It's an addin that puts one HTTPS address and one password in front of every addin's page.
-  Keep Sidekick at `bind=127.0.0.1` and open it through the gateway at `https://<mpc>:16740`.
+  Keep Sidekick at `bind=127.0.0.1` and open it through the gateway at `https://<local-ip>:16740`.
   The gateway's default password is `mpc`: change it before opening the gateway to a network.
   (Not yet tested with Sidekick.)
 - **Switching is limited to tested firmware.** On other firmware the page still shows the

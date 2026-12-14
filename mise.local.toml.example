@@ -11,6 +11,8 @@
 # Comma-separated candidates are allowed, like Akai's own scripts use.
 # SIDEKICK_MIDI_PORT = "KL Essential 61 mk3 MIDI"
 
-# Override the defaults from mise.toml if needed:
-# MPC_HOST = "root@mpc-live-iii"
+# Your MPC, for the mpc:* and deploy tasks and the page's dev server: its IP address on your
+# network (your router lists it).
+MPC_HOST = "root@<local-ip>"
+# Override the default from mise.toml if needed:
 # SIDEKICK_PORT = "6740"
