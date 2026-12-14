@@ -12,6 +12,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -24,6 +25,7 @@ func main() {
 	addr := flag.String("addr", ":6740", "listen address (LAN-visible by default; no auth)")
 	dir := flag.String("dir", "/dev/shm/mpc-sidekick", "tmpfs folder shared with MpcSidekick.lua")
 	pairing := flag.Bool("pairing", false, "browsers must pair with a code shown on the MPC's screen")
+	pairForget := flag.Bool("pairing-forget", false, "with -pairing: keep pairings in -dir (tmpfs), so a reboot unpairs everyone")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 
@@ -54,8 +56,12 @@ func main() {
 	log.Printf("sidekick %s listening on %s, sharing %s", version, *addr, *dir)
 	var handler http.Handler = r.Handler(web)
 	if *pairing {
-		handler = r.withPairing(handler, pairsPath(*dir))
-		log.Printf("pairing on: browsers pair with a code shown on the MPC")
+		path, kept := pairsPath(*dir), "kept across reboots"
+		if *pairForget {
+			path, kept = filepath.Join(*dir, "pairs.json"), "forgotten at the next reboot"
+		}
+		handler = r.withPairing(handler, path)
+		log.Printf("pairing on: browsers pair with a code shown on the MPC; pairings are %s", kept)
 	}
 	log.Fatal(http.ListenAndServe(*addr, handler))
 }

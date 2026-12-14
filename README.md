@@ -72,6 +72,7 @@ Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades k
 | `bind` | `127.0.0.1` | `127.0.0.1`: only reachable through an SSH tunnel (`ssh -N -L 6740:127.0.0.1:6740 root@<mpc>`). `0.0.0.0`: open to every device on your network. |
 | `port` | `6740` | The page's port. |
 | `pairing` | `1` | `1`: a browser pairs once with a code shown on the MPC's screen before it can see or move anything. `0`: anyone who can reach the page can use it. |
+| `pairing_remember` | `1` | `1`: paired devices stay paired across MPC reboots. `0`: every reboot unpairs them all. |
 | `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
 | `untested_firmware` | `0` | `1`: allow bank and mode switching on firmware it wasn't tested on, at your own risk. |
 
@@ -90,7 +91,8 @@ they may also reach the armed track.
   or move anything until it pairs: it asks for a code, the MPC shows a 6-digit code on its own
   screen, and you type it in. So only someone at the MPC can pair. Paired browsers stay paired
   until you unpair them (Settings) or forget them all
-  (`sh /data/mpc-addins/sidekick/relay.sh unpair-all`). The connection is plain HTTP, so
+  (`sh /data/mpc-addins/sidekick/relay.sh unpair-all`); with `pairing_remember=0` every MPC
+  reboot unpairs them too. The connection is plain HTTP, so
   someone capturing traffic on the same Wi-Fi could still copy a paired browser's token. For a
   gig, a network of your own (a travel router or the iPad's hotspot) closes that too.
   **Avoid `bind=0.0.0.0` on public or shared networks** (venues, studios, hotels, school Wi-Fi).

@@ -18,10 +18,12 @@ setting() { sed -n "s/^[[:space:]]*$1=\([^[:space:]#]*\).*/\1/p" "$CONF" 2>/dev/
 BIND=$(setting bind)
 PORT=$(setting port)
 PAIRING=$(setting pairing)
+PAIRING_REMEMBER=$(setting pairing_remember)
 BIND=${BIND:-127.0.0.1}
 PORT=${SIDEKICK_PORT:-${PORT:-6740}}
 PAIR=""
 [ "${PAIRING:-1}" = 0 ] || PAIR="-pairing"
+[ -n "$PAIR" ] && [ "${PAIRING_REMEMBER:-1}" = 0 ] && PAIR="$PAIR -pairing-forget"
 LOG=/tmp/sidekick.log      # only without systemd-run
 UNIT=mpc-sidekick-relay    # the relay's own transient systemd unit (in /run: nothing on disk)
 
@@ -111,7 +113,7 @@ restart) stop && start ;;
 status) status ;;
 unpair-all)
 	# Forget every paired browser (the relay notices; no restart needed).
-	rm -f "$DIR/pairs.json" && echo "every device is unpaired"
+	rm -f "$DIR/pairs.json" /dev/shm/mpc-sidekick/pairs.json && echo "every device is unpaired"
 	;;
 *)
 	echo "usage: $0 start|stop|restart|status|unpair-all" >&2
