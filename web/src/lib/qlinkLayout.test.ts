@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { bankLayout } from "./modes";
-import { bankOf, bankQLinks, gridCell, SCREEN_GRID } from "./qlinkLayout";
+import { bankOf, bankQLinks, gridCell, knobCell, SCREEN_GRID } from "./qlinkLayout";
 
 const oneBased = (a: number[]) => a.map((i) => i + 1);
 
@@ -29,4 +29,13 @@ test("each mode's layout", () => {
   expect(bankLayout(15, "Main Mode")).toBe("row"); // Screen, on Main
   expect(bankLayout(15, "Track Edit")).toBe("column");
   expect(bankLayout(null, "Track Edit")).toBe("row");
+});
+
+test("knob layout: each bank a column in knob order; row banks transposed", () => {
+  // Row mode: bank A (Q-Links 1-4, the bottom row) becomes column A, 1 on top.
+  expect([0, 1, 2, 3].map((i) => knobCell("row", i))).toEqual([0, 1, 2, 3].map((r) => ({ row: r, col: 0 })));
+  expect(knobCell("row", 4)).toEqual({ row: 0, col: 1 }); // Q-Link 5 tops column B
+  expect(knobCell("row", 15)).toEqual({ row: 3, col: 3 });
+  // Column mode already matches the screen.
+  for (let i = 0; i < 16; i++) expect(knobCell("column", i)).toEqual(gridCell(i));
 });

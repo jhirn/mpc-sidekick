@@ -2,6 +2,8 @@
 
 export type Theme = "black" | "retro";
 export type Tab = "qlinks" | "controls";
+/** How the Q-Links are arranged: as the MPC's screen shows them, or as the Live III's knobs. */
+export type Arrange = "screen" | "knobs";
 
 const get = (k: string, d: string) => {
   try {
@@ -20,11 +22,16 @@ class Settings {
   theme = $state<Theme>(get("theme", "black") === "retro" ? "retro" : "black");
   tab = $state<Tab>(get("tab", "qlinks") === "controls" ? "controls" : "qlinks");
   showOverhead = $state(get("overhead", "1") === "1");
+  arrange = $state<Arrange>(get("arrange", "screen") === "knobs" ? "knobs" : "screen");
 
   setTheme(t: Theme) {
     this.theme = t;
     save("theme", t);
     document.documentElement.dataset.theme = t;
+  }
+  setArrange(a: Arrange) {
+    this.arrange = a;
+    save("arrange", a);
   }
   setShowOverhead(on: boolean) {
     this.showOverhead = on;

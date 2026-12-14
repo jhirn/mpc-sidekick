@@ -1,6 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { settings, type Theme } from "../lib/settings.svelte";
+  import { settings, type Arrange, type Theme } from "../lib/settings.svelte";
+
+  let tab = $state<"general" | "pairing">("general");
+  const TABS = [
+    ["general", "General"],
+    ["pairing", "Pairing"],
+  ] as const;
 
   // Pairing (sidekick.conf pairing=1): whether this browser is paired, unpairing it, and
   // whether every MPC reboot unpairs everyone.
@@ -42,25 +48,46 @@
   bind:this={dialog}
   class="m-auto max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-16px)] w-[min(420px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-panel p-[clamp(12px,3vw,20px)] text-fg"
 >
-  <div class="mb-4 flex items-start justify-between gap-4 border-b border-line pb-3">
-    <div>
-      <h2 class="text-xl leading-tight font-semibold">Settings</h2>
-      <p class="mt-1 text-xs text-dim">Display and behavior</p>
-    </div>
+  <div class="mb-3 flex items-center justify-between gap-4 border-b border-line pb-3">
+    <h2 class="text-xl leading-tight font-semibold">Settings</h2>
+    {#if paired}
+      <nav class="flex rounded-lg border border-line p-0.5" aria-label="Settings sections">
+        {#each TABS as [id, name] (id)}
+          <button
+            type="button"
+            class={["rounded-md px-3 py-1 text-[13px] font-semibold", tab === id ? "bg-accent text-black" : "text-dim"]}
+            aria-current={tab === id ? "page" : undefined}
+            onclick={() => (tab = id)}>{name}</button
+          >
+        {/each}
+      </nav>
+    {/if}
     <button type="button" class="grid size-8 flex-none place-items-center rounded-lg border border-line bg-cell text-[22px] leading-none text-dim" aria-label="Close settings" onclick={() => dialog.close()}>&times;</button>
   </div>
-  <label class={row}>
-    Color theme
-    <select class={select} value={settings.theme} onchange={(e) => settings.setTheme(e.currentTarget.value as Theme)}>
-      <option value="retro">Retro</option>
-      <option value="black">Black</option>
-    </select>
-  </label>
-  <label class={row}>
-    <span>Show overhead<small class="block text-xs text-dim">Sidekick's CPU use on the MPC, with the last minute graphed</small></span>
-    <input type="checkbox" class="size-5 justify-self-end accent-accent" checked={settings.showOverhead} onchange={(e) => settings.setShowOverhead(e.currentTarget.checked)} />
-  </label>
-  {#if paired}
+  {#if tab === "general" || !paired}
+    <label class={row}>
+      Color theme
+      <select class={select} value={settings.theme} onchange={(e) => settings.setTheme(e.currentTarget.value as Theme)}>
+        <option value="retro">Retro</option>
+        <option value="black">Black</option>
+      </select>
+    </label>
+    <label class={row}>
+      <span
+        >Q-Link layout<small class="block text-xs text-dim"
+          >Like the MPC's screen, or like the Live III's knobs: each bank a column, knob 1 on top.</small
+        ></span
+      >
+      <select class={select} value={settings.arrange} onchange={(e) => settings.setArrange(e.currentTarget.value as Arrange)}>
+        <option value="screen">Like the screen</option>
+        <option value="knobs">Like the knobs</option>
+      </select>
+    </label>
+    <label class={row}>
+      <span>Show overhead<small class="block text-xs text-dim">Sidekick's CPU use on the MPC, with the last minute graphed</small></span>
+      <input type="checkbox" class="size-5 justify-self-end accent-accent" checked={settings.showOverhead} onchange={(e) => settings.setShowOverhead(e.currentTarget.checked)} />
+    </label>
+  {:else}
     <div class={row}>
       <span>Paired<small class="block text-xs text-dim">This device can use Sidekick. Unpairing it asks for a new code from the MPC.</small></span>
       <button type="button" class="justify-self-end rounded-lg border border-line px-3 py-1.5 text-[13px]" onclick={unpair}>Unpair</button>
@@ -74,7 +101,4 @@
       <input type="checkbox" class="size-5 justify-self-end accent-accent" checked={forgetOnReboot} onchange={setForgetOnReboot} />
     </label>
   {/if}
-  <p class="mt-4 border-t border-line pt-3 text-xs text-dim">
-    Running {document.documentElement.dataset.app === "home" ? "as a Home Screen app" : "in the browser"}
-  </p>
 </dialog>

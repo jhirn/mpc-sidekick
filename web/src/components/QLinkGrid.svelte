@@ -1,17 +1,20 @@
 <script lang="ts">
   import { live } from "../lib/live.svelte";
-  import { bankOf, gridCell } from "../lib/qlinkLayout";
+  import { bankOf, gridCell, knobCell } from "../lib/qlinkLayout";
+  import { settings } from "../lib/settings.svelte";
   import QLinkCell from "./QLinkCell.svelte";
 
   // The MPC's Q-Link screen grid, with each bank outlined as a row or a column of it
-  // (lib/qlinkLayout.ts). CSS lines are 1-based; the label track comes first.
-  let row = $derived(live.layout === "row");
+  // (lib/qlinkLayout.ts). Or, with Settings > Q-Link layout on the knobs, every bank a column
+  // in knob order, like the Live III's knobs. CSS lines are 1-based; the label track comes first.
+  let knobs = $derived(settings.arrange === "knobs");
+  let row = $derived(!knobs && live.layout === "row");
   /** Bank b's area: a grid row (A at the bottom) or column (A at the left), with its label. */
   const lane = (b: number) =>
     row ? `grid-row: ${4 - b}; grid-column: 1 / -1` : `grid-column: ${b + 1}; grid-row: 1 / -1`;
   const label = (b: number) => (row ? `grid-row: ${4 - b}; grid-column: 1` : `grid-row: 1; grid-column: ${b + 1}`);
   const cell = (i: number) => {
-    const { row: r, col: c } = gridCell(i);
+    const { row: r, col: c } = knobs ? knobCell(live.layout, i) : gridCell(i);
     return `grid-row: ${r + 1 + (row ? 0 : 1)}; grid-column: ${c + 1 + (row ? 1 : 0)}`;
   };
 </script>

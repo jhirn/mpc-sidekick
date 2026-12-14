@@ -32,6 +32,16 @@ export const bankQLinks = (layout: BankLayout, bank: number) =>
 /** (2) The bank (0-3) Q-Link i belongs to. */
 export const bankOf = (layout: BankLayout, i: number) => (layout === "row" ? Math.floor(i / 4) : i % 4);
 
+/**
+ * (3) Where Q-Link i sits when the page follows the Live III's knobs instead of the screen
+ * (Settings > Q-Link layout): bank b is column b, its Q-Links top to bottom in knob order.
+ * Column modes look the same either way; row modes come out transposed.
+ */
+export const knobCell = (layout: BankLayout, i: number) => {
+  const bank = bankOf(layout, i);
+  return { row: bankQLinks(layout, bank).indexOf(i), col: bank };
+};
+
 /** (3) A hardware controller's banks and knobs. */
 export interface Controller {
   name: string;
