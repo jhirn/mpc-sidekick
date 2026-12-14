@@ -282,7 +282,7 @@ rm -rf "$D" && mkdir -p "$D"
 cp dist/panel.so dist/bridge.so dist/relay/sidekick "$D/"
 cp tools/mpc-relay.sh "$D/relay.sh" && chmod 755 "$D/relay.sh" "$D/sidekick"
 cp dist/script/MpcSidekick.lua dist/script/MpcSidekick.ini "$D/"
-cp addin/addin.manifest addin/sidekick.conf "$D/"
+cp addin/addin.manifest addin/sidekick.conf LICENSE "$D/"
 ls -l "$D"
 '''
 
