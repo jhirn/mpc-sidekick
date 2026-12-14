@@ -72,3 +72,22 @@ test("the add-in's mode wins when the names agree, the names win when they don't
   expect(resolveMode(Array(16).fill(""), "Drum 001", 8)).toBe(null); // empty and it can't be 8
   expect(resolveMode(undefined, "", 7)).toBe(7);
 });
+
+test("an FX rack's plain parameter names keep Track FX (or any assigned mode) the add-in knows", () => {
+  const rack = [
+    "Low Gain",
+    "Low Mid Gain",
+    "High Mid Gain",
+    "High Gain",
+    "Threshold",
+    "Ratio",
+    "Voices",
+    "Pitch Vari",
+  ].concat(Array(8).fill(""));
+  expect(resolveMode(rack, "Drum 001", 13)).toBe(13);
+  expect(resolveMode(rack, "Drum 001", 12)).toBe(12);
+  expect(resolveMode(rack, "Drum 001", 4)).toBe(4);
+  // ...but a mode with a fixed pattern that the names don't show is stale: Screen.
+  expect(resolveMode(rack, "Drum 001", 8)).toBe(15);
+  expect(resolveMode(rack, "Drum 001", null)).toBe(15);
+});

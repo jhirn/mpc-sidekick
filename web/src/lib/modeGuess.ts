@@ -3,6 +3,9 @@
 // Patterns measured on a Live III, 3.10.1 (docs/qlink-layouts.md). Modes as in modes.ts.
 
 const SEND_MODE = [2, 10, 3, 11]; // Send 1-4
+// Modes whose Q-Links are assigned rather than fixed: Screen, Project 1 and 2, Track FX.
+// Their names follow no pattern, so the add-in's mode stands while it is one of these.
+const FREE_FORM = [15, 4, 12, 13];
 // Modes whose Q-Links can all be empty: Pad Scene, MIDI, Project 2, Track FX, Pad Param, Screen.
 const CAN_BE_EMPTY = [6, 7, 12, 13, 14, 15];
 const PAD = /^([A-H]\d\d) \((.+)\)$/; // "A15 (Level)"
@@ -43,7 +46,9 @@ export function modeCandidates(names: string[], trackName = ""): number[] {
 
   // Volume: one Q-Link per track, named after it.
   if (set.every((n) => !n.includes("(")) && trackName && set.includes(trackName)) return [1];
-  return [15, 12];
+  // Names that fit no fixed pattern: a mode whose Q-Links are assigned (the screen's, a
+  // project's, a plug-in's or FX rack's parameters), any of them.
+  return FREE_FORM;
 }
 
 /**

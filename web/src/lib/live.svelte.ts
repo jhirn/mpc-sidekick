@@ -135,7 +135,10 @@ class Live {
     this.bank = ((this.bank ?? 0) + (dir === "next" ? 1 : n - 1)) % n;
   }
   selectMode(m: number) {
-    if (!this.canSelectMode || this.mode === m) return;
+    if (!this.canSelectMode) return;
+    // Always send, even to the mode shown: what the page shows can be wrong, and the MPC
+    // ignores a switch to its current mode. Except Project 1: its button toggles 1 <-> 2.
+    if (m === 4 && this.mode === 4) return;
     // Shown until the MPC confirms it. Switches are spaced ~2 s apart on the MPC, so one
     // queued behind another can take a few seconds.
     this.pendingMode = m;
