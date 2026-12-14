@@ -8,7 +8,7 @@
 //
 //   sidekick_write(dir, json)      -> 1 value if state.json was replaced, else 0
 //   sidekick_skip(dir)             -> 0 values; forgets commands queued so far
-//   sidekick_poll(dir, 0, 0, 0)    -> 0 none, 1 new, 2 qset, 3 qtwist
+//   sidekick_poll(dir, 0 x7)       -> 0 none, 1 new, 2 qset, 3 qtwist, 4 pair, 5 pairdone
 //   sidekick_arg(k, <255 pads>)    -> the last polled command's argument k (1-4, 0-255),
 //                                     as that many values
 //
@@ -123,7 +123,7 @@ static int cmd_args[NARGS]; // the last polled command's numeric arguments, 0-25
 // Lines are "<seq> <action>[ <n>...]", up to NARGS numbers 0-255 after the action.
 static int next_command(const void *L, int nargs) {
 	// Order must match POLL in MpcSidekick.lua.
-	static const char *const names[] = {"new", "qset", "qtwist"};
+	static const char *const names[] = {"new", "qset", "qtwist", "pair", "pairdone"};
 	char p[256], buf[4096];
 	if (!path(L, nargs, "/cmd", p)) return 0;
 	int fd = open(p, 0);
@@ -167,7 +167,8 @@ int sidekick_skip(void *L) {
 	return 0;
 }
 
-int sidekick_poll(void *L) { return next_command(L, 4); }
+// Called with the folder and 7 zeros: it answers with up to 8 of them, so up to 8 commands.
+int sidekick_poll(void *L) { return next_command(L, 8); }
 
 // sidekick_arg(k, <255 pads>): the last polled command's argument k (1-NARGS), returned
 // as that many values, which the script counts with select("#", ...).

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status
+# Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status|unpair-all
 # Installed next to the binary as relay.sh in the addin folder (/data/mpc-addins/sidekick).
 # The panel add-in starts it when the MPC app starts. Address and port come from
 # sidekick.conf in the same folder (bind=, port=).
@@ -17,8 +17,11 @@ CONF="$DIR/sidekick.conf"
 setting() { sed -n "s/^[[:space:]]*$1=\([^[:space:]#]*\).*/\1/p" "$CONF" 2>/dev/null | tail -n 1; }
 BIND=$(setting bind)
 PORT=$(setting port)
+PAIRING=$(setting pairing)
 BIND=${BIND:-127.0.0.1}
 PORT=${SIDEKICK_PORT:-${PORT:-6740}}
+PAIR=""
+[ "${PAIRING:-1}" = 0 ] || PAIR="-pairing"
 LOG=/tmp/sidekick.log      # only without systemd-run
 UNIT=mpc-sidekick-relay    # the relay's own transient systemd unit (in /run: nothing on disk)
 
@@ -70,9 +73,9 @@ start() {
 	if command -v systemd-run >/dev/null 2>&1; then
 		systemctl reset-failed "$UNIT" 2>/dev/null
 		systemd-run --quiet --collect --unit="$UNIT" --description="MPC Sidekick relay" \
-			"$BIN" -addr "$BIND:$PORT"
+			"$BIN" -addr "$BIND:$PORT" $PAIR
 	else
-		nohup "$BIN" -addr "$BIND:$PORT" >"$LOG" 2>&1 </dev/null &
+		nohup "$BIN" -addr "$BIND:$PORT" $PAIR >"$LOG" 2>&1 </dev/null &
 	fi
 	sleep 1
 	if [ -n "$(pids)" ]; then
@@ -106,8 +109,12 @@ start) start ;;
 stop) stop ;;
 restart) stop && start ;;
 status) status ;;
+unpair-all)
+	# Forget every paired browser (the relay notices; no restart needed).
+	rm -f "$DIR/pairs.json" && echo "every device is unpaired"
+	;;
 *)
-	echo "usage: $0 start|stop|restart|status" >&2
+	echo "usage: $0 start|stop|restart|status|unpair-all" >&2
 	exit 2
 	;;
 esac

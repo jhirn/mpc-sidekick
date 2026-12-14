@@ -71,6 +71,7 @@ Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades k
 |---|---|---|
 | `bind` | `127.0.0.1` | `127.0.0.1`: only reachable through an SSH tunnel (`ssh -N -L 6740:127.0.0.1:6740 root@<mpc>`). `0.0.0.0`: open to every device on your network. |
 | `port` | `6740` | The page's port. |
+| `pairing` | `1` | `1`: a browser pairs once with a code shown on the MPC's screen before it can see or move anything. `0`: anyone who can reach the page can use it. |
 | `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
 | `untested_firmware` | `0` | `1`: allow bank and mode switching on firmware it wasn't tested on, at your own risk. |
 
@@ -85,9 +86,14 @@ they may also reach the armed track.
 
 ## Safety
 
-- **No login of its own.** Anyone who can reach the page can see your Q-Links and send the
-  MPC commands, like switching banks and modes. **Never use `bind=0.0.0.0` on a public or
-  shared network** (venues, studios, hotels, school Wi-Fi).
+- **Pairing, like a controller's cable.** With `pairing=1` (the default) a browser can't see
+  or move anything until it pairs: it asks for a code, the MPC shows a 6-digit code on its own
+  screen, and you type it in. So only someone at the MPC can pair. Paired browsers stay paired
+  until you unpair them (Settings) or forget them all
+  (`sh /data/mpc-addins/sidekick/relay.sh unpair-all`). The connection is plain HTTP, so
+  someone capturing traffic on the same Wi-Fi could still copy a paired browser's token. For a
+  gig, a network of your own (a travel router or the iPad's hotspot) closes that too.
+  **Avoid `bind=0.0.0.0` on public or shared networks** (venues, studios, hotels, school Wi-Fi).
 - **For a password and HTTPS, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway).**
   It's an addin that puts one HTTPS address and one password in front of every addin's page.
   Keep Sidekick at `bind=127.0.0.1` and open it through the gateway at `https://<mpc>:16740`.

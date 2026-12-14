@@ -24,6 +24,8 @@ class Live {
   /** The last minute of relayCpu, one figure a second, oldest first. */
   cpuHistory = $state<number[]>([]);
   private cpuAt = 0;
+  /** The relay wants this browser paired first (a code shown on the MPC's screen). */
+  needsPairing = $state(false);
   /** The page version the relay served when this page connected. */
   private web = "";
   dot = $state<Dot>("");
@@ -82,6 +84,7 @@ class Live {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ a: action, ...args }).toString(),
       });
+      if (r.status === 401) return void this.pairingNeeded();
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) {
       this.setStatus("bad", "Command failed", `Couldn't send '${action}': ${(e as Error).message}`);
@@ -188,6 +191,13 @@ class Live {
       );
     else this.setStatus("ok", this.es ? "Live" : "Live (polling)", "", true);
   }
+  private pairingNeeded() {
+    this.es?.close();
+    this.es = null;
+    clearTimeout(this.pollTimer);
+    this.needsPairing = true;
+    this.setStatus("warn", "Not paired", "Pair this device with a code shown on the MPC's screen.");
+  }
   private offline() {
     this.failures++;
     this.setStatus("bad", "Offline", "Can't reach the MPC relay. Check the connection and try again.");
@@ -201,6 +211,11 @@ class Live {
       } catch {}
     };
     es.onerror = () => {
+      // A 401 looks like any other failure here: ask whether pairing is what's missing.
+      void fetch("/pair", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((p) => p?.required && !p.paired && this.pairingNeeded())
+        .catch(() => {});
       // EventSource retries on its own; give up on it only if it never worked.
       if (!this.everConnected) {
         es.close();
@@ -213,6 +228,7 @@ class Live {
   private async poll() {
     try {
       const r = await fetch("/state", { cache: "no-store" });
+      if (r.status === 401) return void this.pairingNeeded();
       if (!r.ok) throw new Error("HTTP " + r.status);
       this.apply(await r.json());
     } catch {

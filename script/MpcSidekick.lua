@@ -299,6 +299,29 @@ local ACTIONS = {
 			set(math.min(1, (cmdArg(2) * 256 + cmdArg(3)) / 1000))
 		end
 	end,
+	-- pair <a> <b> <c>: show pairing code a*65536 + b*256 + c (6 digits) on the MPC's screen.
+	-- The relay sends it when a browser asks to pair; only someone at the MPC can read it.
+	pair = function()
+		local code = cmdArg(1) * 65536 + cmdArg(2) * 256 + cmdArg(3)
+		local popups = H.safeIndex(H.safeIndex(mpc, "ui"), "popups")
+		local show = H.callable(popups, "ShowInfoPopup")
+		if not show then
+			return H.logOnce("pair", "mpc.ui.popups.ShowInfoPopup missing: pairing codes can't be shown")
+		end
+		local ok, err = pcall(
+			show,
+			string.format(
+				"MPC Sidekick pairing code: %06d\n\nEnter it on the device you're pairing. Ignore it if you didn't ask to pair.",
+				code
+			)
+		)
+		H.log("pairing code shown: " .. tostring(ok) .. (ok and "" or (" " .. tostring(err))))
+	end,
+	-- pairdone: close the pairing popup.
+	pairdone = function()
+		local popups = H.safeIndex(H.safeIndex(mpc, "ui"), "popups")
+		H.call(H.callable(popups, "CloseCurrentPopup"))
+	end,
 	-- qtwist <q> <steps+128>: turn Q-Link q by steps, like its knob.
 	qtwist = function()
 		if popupOpen() then
@@ -313,11 +336,11 @@ local ACTIONS = {
 }
 
 -- Order must match names[] in bridge/bridge.c (bridge.poll returns an index into this).
-local POLL = { "new", "qset", "qtwist" }
+local POLL = { "new", "qset", "qtwist", "pair", "pairdone" }
 
 local function runCommands()
 	for _ = 1, 32 do -- the relay keeps at most 32
-		local action = POLL[count(bridge.poll(DIR, 0, 0, 0))]
+		local action = POLL[count(bridge.poll(DIR, 0, 0, 0, 0, 0, 0, 0))] -- up to 8 answers
 		if not action then
 			return
 		end

@@ -1,5 +1,19 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { settings, type Theme } from "../lib/settings.svelte";
+
+  // Pairing (sidekick.conf pairing=1): whether this browser is paired, and unpairing it.
+  let paired = $state(false);
+  onMount(async () => {
+    try {
+      const r = await fetch("/pair", { cache: "no-store" });
+      paired = r.ok && ((await r.json()) as { paired: boolean }).paired;
+    } catch {}
+  });
+  async function unpair() {
+    await fetch("/pair/forget", { method: "POST" }).catch(() => {});
+    location.reload();
+  }
 
   let dialog: HTMLDialogElement;
   export function open() {
@@ -31,6 +45,12 @@
     <span>Show overhead<small class="block text-xs text-dim">Sidekick's CPU use on the MPC, with the last minute graphed</small></span>
     <input type="checkbox" class="size-5 justify-self-end accent-accent" checked={settings.showOverhead} onchange={(e) => settings.setShowOverhead(e.currentTarget.checked)} />
   </label>
+  {#if paired}
+    <div class={row}>
+      <span>Paired<small class="block text-xs text-dim">This device can use Sidekick. Unpairing it asks for a new code from the MPC.</small></span>
+      <button type="button" class="justify-self-end rounded-lg border border-line px-3 py-1.5 text-[13px]" onclick={unpair}>Unpair</button>
+    </div>
+  {/if}
   <p class="mt-4 border-t border-line pt-3 text-xs text-dim">
     Running {document.documentElement.dataset.app === "home" ? "as a Home Screen app" : "in the browser"}
   </p>
