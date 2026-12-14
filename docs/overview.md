@@ -66,8 +66,9 @@ The only network-facing piece. Serves the page, `GET /state`, `GET /events` (liv
 Checks every command against an allow-list and routes it: script commands to `cmd`, add-in
 commands to `panel-cmd`, Q-Link turns to the best available route (`routes` in the state).
 Owns Sidekick's MIDI port, "MPC Sidekick" (an ALSA sequencer port), which the script's
-`.ini` names. Listens on `bind:port` from `sidekick.conf` (device only by
-default). With pairing on (Settings > Pairing; off by default) a browser pairs with a code the
+`.ini` names. Listens on `bind:port` from `sidekick.conf` (the whole network by
+default). It refuses POSTs without its own header and requests to unknown host names, so other
+websites can't drive it (`relay/guard.go`). With pairing on (Settings > Pairing; off by default) a browser pairs with a code the
 script shows on the MPC's screen before it can use the API (`relay/pairing.go`).
 
 **Controller script** (`script/MpcSidekick.lua`, signed by `MpcSidekick.ini`). Runs on a

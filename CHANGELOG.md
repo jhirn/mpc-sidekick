@@ -40,6 +40,8 @@ First public beta. Tested on an MPC Live III with MPC OS 3.10.1 (build 202611061
 - **Track warning:** a reminder while the MPC routes Sidekick's MIDI input to the armed track
   (turn Track off in Preferences > MIDI).
 - **Updates itself:** an open page reloads when the MPC serves a new version.
+- **Open on your network by default,** answering only Sidekick's own requests: other
+  websites can't drive it. For a password and HTTPS, put it behind MPC Gateway.
 - **Clean install and uninstall:** an Open MPC addin; uninstalling removes everything Sidekick
   put on the MPC.
 

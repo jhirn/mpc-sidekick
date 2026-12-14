@@ -130,7 +130,7 @@ and routes each call to that provider's command channel (`cmd` or `panel-cmd`).
 - The current `/cmd` form stays as the page's transport until it moves to `/api/v1`.
 
 The relay listens on localhost by default, so other addins on the device can use it too;
-network access stays opt-in (`bind`).
+network access is set with `bind` (open by default; the relay accepts only its own commands).
 
 ### How it helps with firmware updates
 

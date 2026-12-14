@@ -18,7 +18,9 @@ import (
 )
 
 // Commands the page may send. The script owns what each one does.
-var allowedCommands = map[string]bool{"new": true}
+// allowedCommands: plain script commands the page may send (none today: Q-Link edits, banks
+// and modes have their own routes below).
+var allowedCommands = map[string]bool{}
 
 // qlinkCommand turns a Q-Link edit from the page into a script command, or "" if it isn't one.
 //
@@ -371,7 +373,6 @@ func (r *Relay) handleState(w http.ResponseWriter, _ *http.Request) {
 	b, _ := r.snapshot()
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Write(b)
 }
 
@@ -389,7 +390,6 @@ func (r *Relay) handleEvents(w http.ResponseWriter, req *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	heartbeat := time.NewTicker(HeartbeatEvery)
 	defer heartbeat.Stop()
@@ -415,14 +415,7 @@ func (r *Relay) handleEvents(w http.ResponseWriter, req *http.Request) {
 
 // POST /cmd with a=<action> -> {"seq":N}
 func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	switch req.Method {
-	case http.MethodOptions:
-		w.Header().Set("Access-Control-Allow-Methods", "POST")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-		return
-	case http.MethodPost:
-	default:
+	if req.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
 	}

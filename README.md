@@ -59,8 +59,8 @@ MPC.
    ```
    `<local-ip>` is the MPC's IP address on your network (your router lists it). The installer
    restarts the MPC app, so save your project first.
-3. Choose who can open the page (next section), then open `http://<local-ip>:6740`. To keep
-   other devices out, turn on **Settings > Pairing** (see Safety).
+3. Open `http://<local-ip>:6740` on your iPad, phone or computer. To keep other devices out,
+   turn on **Settings > Pairing** (see Safety).
 
 The controller script normally loads on that first start. If the page says it hasn't, restart
 the MPC app once more.
@@ -71,7 +71,7 @@ Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades k
 
 | Setting | Default | What it does |
 |---|---|---|
-| `bind` | `127.0.0.1` | `127.0.0.1`: only reachable through an SSH tunnel (`ssh -N -L 6740:127.0.0.1:6740 root@<local-ip>`). `0.0.0.0`: open to every device on your network. |
+| `bind` | `0.0.0.0` | Who can open the page: `0.0.0.0` any device on your network, `127.0.0.1` the MPC only (for use behind MPC Gateway). |
 | `port` | `6740` | The page's port. |
 | `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
 | `untested_firmware` | `0` | `1`: allow bank and mode switching on firmware it wasn't tested on, at your own risk. |
@@ -95,12 +95,15 @@ they may also reach the armed track.
   `sh /data/mpc-addins/sidekick/relay.sh unpair-all`. Pairing helps but isn't a guarantee: the
   page is plain HTTP, so someone capturing traffic on the same Wi-Fi could copy a paired
   device's key. At a gig, a network of your own (a travel router or the iPad's hotspot) closes
-  that. **Avoid `bind=0.0.0.0` on public or shared networks** (venues, studios, hotels, school
-  Wi-Fi).
-- **For a password and HTTPS, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway).**
-  It's an addin that puts one HTTPS address and one password in front of every addin's page.
-  Keep Sidekick at `bind=127.0.0.1` and open it through the gateway at `https://<local-ip>:16740`.
-  The gateway's default password is `mpc`: change it before opening the gateway to a network.
+  that. **On public or shared networks** (venues, studios, hotels, school Wi-Fi), turn pairing on
+  or use MPC Gateway.
+- **Only what Sidekick does.** The page can show the Q-Links, turn them, and switch banks
+  and modes; nothing else on the MPC (no files, no screen, no plug-ins). Requests from other
+  websites are refused, so a page open in the same browser can't drive the MPC.
+- **For a password and HTTPS, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway)**
+  by jacob-sabella: one HTTPS address and one password in front of every addin's page. Set
+  Sidekick's `bind=127.0.0.1` so it's only reachable through the gateway, and open it at
+  `https://<local-ip>:16740`. The gateway's default password is `mpc`: change it first.
   (Not yet tested with Sidekick.)
 - **Switching is limited to tested firmware.** On other firmware the page still shows the
   Q-Links, but bank and mode switching turn off. Set `control=0` to turn switching off

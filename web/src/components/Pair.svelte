@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { post } from "../lib/api";
   // Pairing: the MPC shows a 6-digit code on its own screen; entering it here pairs this
   // browser for good (until it's unpaired).
   let step = $state<"ask" | "code">("ask");
@@ -17,12 +18,8 @@
     return "Browser";
   })();
 
-  async function post(path: string, body: Record<string, string> = {}) {
-    const r = await fetch(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(body).toString(),
-    });
+  async function send(path: string, body: Record<string, string> = {}) {
+    const r = await post(path, body);
     if (!r.ok) {
       const e = new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`);
       (e as Error & { status: number }).status = r.status;
@@ -34,7 +31,7 @@
     busy = true;
     error = "";
     try {
-      await post("/pair/start");
+      await send("/pair/start");
       step = "code";
       code = "";
     } catch (e) {
@@ -48,7 +45,7 @@
     busy = true;
     error = "";
     try {
-      await post("/pair/finish", { code, label });
+      await send("/pair/finish", { code, label });
       location.reload();
       return;
     } catch (err) {

@@ -1,6 +1,7 @@
 // Live data from the relay: Server-Sent Events (/events), polling /state as a fallback.
 // Also the Q-Link bank and mode the page shows.
 
+import { post } from "./api";
 import { bankLayout } from "./modes";
 import { resolveMode } from "./modeGuess";
 import { bankOf, bankQLinks, LIVE_ONE } from "./qlinkLayout";
@@ -79,11 +80,7 @@ class Live {
   // ---------------------------------------------------------------- commands
   async send(action: string, args: Record<string, string> = {}) {
     try {
-      const r = await fetch("/cmd", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ a: action, ...args }).toString(),
-      });
+      const r = await post("/cmd", { a: action, ...args });
       if (r.status === 401) return void this.pairingNeeded();
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { post } from "../lib/api";
   import { settings, type Arrange, type Theme } from "../lib/settings.svelte";
 
   let tab = $state<"general" | "pairing">("general");
@@ -34,7 +35,7 @@
       return;
     }
     pairError = "";
-    const r = await fetch("/pair/mode", { method: "POST", body: new URLSearchParams({ mode: next, label: deviceLabel() }) }).catch(() => null);
+    const r = await post("/pair/mode", { mode: next, label: deviceLabel() }).catch(() => null);
     if (!r?.ok) {
       pairError = r ? (((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`) : "The MPC didn't answer.";
       e.currentTarget.value = pairMode;
@@ -55,7 +56,7 @@
     return "Browser";
   }
   async function unpair() {
-    await fetch("/pair/forget", { method: "POST" }).catch(() => {});
+    await post("/pair/forget").catch(() => {});
     location.reload();
   }
 

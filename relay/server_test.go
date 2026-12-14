@@ -103,10 +103,13 @@ func TestCmdWhitelist(t *testing.T) {
 
 func TestCmdFileFormatAndOrdering(t *testing.T) {
 	r, srv := newTestServer(t)
-	for _, a := range []string{"new"} {
-		res, err := postCmd(srv, a)
+	if res, _ := postCmd(srv, "new"); res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("new (create track) is no longer allowed: %v", res.Status)
+	}
+	for _, q := range []string{"3"} {
+		res, err := http.PostForm(srv.URL+"/cmd", url.Values{"a": {"qtwist"}, "q": {q}, "n": {"4"}})
 		if err != nil || res.StatusCode != http.StatusOK {
-			t.Fatalf("%s: %v %v", a, err, res.Status)
+			t.Fatalf("qtwist: %v %v", err, res.Status)
 		}
 	}
 	b, err := os.ReadFile(filepath.Join(r.Dir, "cmd"))
@@ -118,7 +121,7 @@ func TestCmdFileFormatAndOrdering(t *testing.T) {
 		t.Fatalf("want 1 line, got %q", lines)
 	}
 	var prev int64
-	for i, want := range []string{"new"} {
+	for i, want := range []string{"qtwist"} {
 		var seq int64
 		var action string
 		if _, err := fmt.Sscan(lines[i], &seq, &action); err != nil || action != want || seq <= prev {
@@ -216,7 +219,7 @@ func TestEventsPushesChanges(t *testing.T) {
 
 func TestPanelCommandsGoToPanelFile(t *testing.T) {
 	r, srv := newTestServer(t)
-	for _, a := range []string{"bank-next", "bank-3", "new", "mode-15"} {
+	for _, a := range []string{"bank-next", "bank-3", "mode-15"} {
 		res, err := postCmd(srv, a)
 		if err != nil || res.StatusCode != http.StatusOK {
 			t.Fatalf("%s: %v %v", a, err, res.Status)
@@ -230,8 +233,8 @@ func TestPanelCommandsGoToPanelFile(t *testing.T) {
 		t.Fatalf("panel-cmd = %q", panel)
 	}
 	script, _ := os.ReadFile(filepath.Join(r.Dir, "cmd"))
-	if !strings.HasSuffix(strings.TrimSpace(string(script)), " new") || strings.Contains(string(script), "qlink") {
-		t.Fatalf("cmd = %q", script)
+	if strings.Contains(string(script), "qlink") {
+		t.Fatalf("panel commands leaked into the script's file: %q", script)
 	}
 }
 
@@ -495,5 +498,32 @@ func TestCleanUpRemovesTheRelaysOwnFilesAndTheEmptyAddinFolder(t *testing.T) {
 	cleanUp(shm, addin)
 	if _, err := os.Stat(filepath.Join(addin, "theirs.txt")); err != nil {
 		t.Fatal("a file Sidekick didn't make was removed")
+	}
+}
+
+func TestProtectRefusesOtherSites(t *testing.T) {
+	h := protect(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "ok") }))
+	try := func(method, host string, header bool) int {
+		req := httptest.NewRequest(method, "http://"+host+"/cmd", strings.NewReader("a=bank-next"))
+		if header {
+			req.Header.Set("X-Sidekick", "1")
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if try("POST", "192.168.1.196:6740", true) != 200 || try("GET", "192.168.1.196:6740", false) != 200 {
+		t.Fatal("the page's own requests pass")
+	}
+	if try("POST", "192.168.1.196:6740", false) != 403 {
+		t.Fatal("a POST without the header (a form on another site) is refused")
+	}
+	if try("GET", "evil.example:6740", false) != 421 {
+		t.Fatal("another site's domain name pointed at the MPC is refused")
+	}
+	for _, ok := range []string{"localhost:6740", "[::1]:6740", "mpc-live-iii.local:6740"} {
+		if try("GET", ok, false) != 200 {
+			t.Fatalf("%s should pass", ok)
+		}
 	}
 }

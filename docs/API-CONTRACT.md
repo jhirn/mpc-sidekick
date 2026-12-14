@@ -160,7 +160,7 @@ commands: `new`, `qset <q> <hi> <lo>`, `qtwist <q> <n+128>` (the bridge passes u
 `control`, `bank` (1-4|null), `can_select_bank`, `mode` (1-15|null), `can_select_mode`,
 counters.
 
-**HTTP** (relay, `bind:port` from `sidekick.conf`, default `127.0.0.1:6740`). With pairing on
+**HTTP** (relay, `bind:port` from `sidekick.conf`, default `0.0.0.0:6740`). With pairing on
 (Settings > Pairing: Never by default, Once per device, Every reboot) everything but the page
 and `/pair*` answers 401 until the browser is paired; requests from the MPC itself (loopback,
 an SSH tunnel) need no pairing.
