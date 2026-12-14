@@ -75,12 +75,12 @@
     <label class={row}>
       <span
         >Q-Link layout<small class="block text-xs text-dim"
-          >Like the MPC's screen, or like the Live III's knobs: each bank a column, knob 1 on top.</small
+          >Match software: as the MPC's screen shows them. 1x4 Column: each bank a column, knob 1 on top, like the Live III's knobs.</small
         ></span
       >
       <select class={select} value={settings.arrange} onchange={(e) => settings.setArrange(e.currentTarget.value as Arrange)}>
-        <option value="screen">Like the screen</option>
-        <option value="knobs">Like the knobs</option>
+        <option value="screen">Match software</option>
+        <option value="knobs">1x4 Column</option>
       </select>
     </label>
     <label class={row}>
