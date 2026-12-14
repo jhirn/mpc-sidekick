@@ -46,6 +46,8 @@ describe("viewQLink", () => {
     expect([v.meter, v.min, v.max]).toEqual(["send", "-∞", "0dB"]);
     expect(v.width).toBeCloseTo(0.5, 2);
     expect(viewQLink("Drum 001 (Send 2)", "-12.04dB", 0.25).width).toBeCloseTo(0.25, 2);
+    expect(viewQLink("Send 2", "-6.02dB", 0.5).meter).toBe("send"); // Track mode's names
+    expect(viewQLink("Send 12", "-6.02dB", 0.5).meter).not.toBe("send");
     const off = viewQLink("Audio 001 (Send 4)", "-INF dB", 0);
     expect([off.meter, off.width, off.min, off.max]).toEqual(["send", 0, "", ""]);
   });

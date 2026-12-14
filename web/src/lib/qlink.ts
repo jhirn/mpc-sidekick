@@ -31,7 +31,7 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const LEVEL_NAMES = /^(?:TRACK LEVEL|METRONOME LEVEL)$/;
 const levelPos = (db: number) => clamp01(10 ** ((db - 6) / 40));
 // Sends ("Drum 001 (Send 1)") follow dB = 20·log10(x): -INF to 0 dB, -6 dB half way.
-const SEND_NAME = /\(SEND [1-4]\)$/;
+const SEND_NAME = /(?:^|\()SEND [1-4]\)?$/; // "Drum 001 (Send 1)", or "Send 1" in Track mode
 const sendPos = (db: number) => clamp01(10 ** (db / 20));
 /** Where 0 dB sits on a level meter. */
 export const LEVEL_ZERO = levelPos(0);
