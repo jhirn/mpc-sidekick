@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="MPC Sidekick">
+  <rect width="128" height="128" rx="28" fill="#e8262d"/>
+  <circle cx="64" cy="64" r="34" fill="none" stroke="#fff" stroke-width="12"/>
+  <line x1="64" y1="64" x2="84" y2="44" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="6" fill="#fff"/>
+</svg>

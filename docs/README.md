@@ -5,6 +5,9 @@ and [fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontr
 
 | Doc | What's in it |
 |---|---|
+| [settings.md](settings.md) | `sidekick.conf`: who can open the page, and the port |
+| [security.md](security.md) | Why Sidekick is open by default, pairing, and how to lock it down further |
+| [mpc-gateway.md](mpc-gateway.md) | A password and HTTPS with MPC Gateway |
 | [overview.md](overview.md) | The components in brief, and what the script vs. the add-in does |
 | [capabilities.md](capabilities.md) | What Sidekick can do, by task, and how |
 | [API-CONTRACT.md](API-CONTRACT.md) | Every interface Sidekick relies on (MPC API, panel, touch, MIDI port) and its own (files, HTTP), each tagged by evidence |

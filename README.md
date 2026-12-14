@@ -1,29 +1,33 @@
-# MPC Sidekick
+<p align="center"><img src="docs/logo.svg" width="112" alt="MPC Sidekick"></p>
 
-**The missing auxiliary screen for your MPC.** It starts with the Q-Links, on your iPad,
-phone or any browser, with more to come.
+<h1 align="center">MPC Sidekick</h1>
 
-> **v0.1.0-beta** ([changelog](CHANGELOG.md)). Tested on an MPC Live III with MPC OS 3.10.1.
-> Other models and firmware are untested: the page should still show the Q-Links, and bank
-> and mode switching turn themselves off.
+<p align="center"><b>The missing auxiliary screen for your MPC.</b><br>
+It starts with the Q-Links, on your iPad, phone or any browser, with more to come.</p>
+
+<p align="center"><b>v0.1.0-beta</b> · <a href="CHANGELOG.md">changelog</a> · tested on an MPC Live III with MPC OS 3.10.1</p>
 
 ![Sidekick on an iPad: the 16 Q-Links of the Main screen with their live values and meters, bank A outlined, and the Q-Link mode panel on the right](docs/screenshots/qlinks-row.png)
 
 ## What it does
 
-### See every Q-Link at once
-All 16 names and live values on your iPad, phone or laptop, with meters that read like the
-MPC's own.
+**Your Q-Links, all of them, at a glance**
 
-### Jump straight to a bank
-Tap a row or column and that's your bank.
+- See all 16 names and live values at once, with meters that read like the MPC's own.
+- Lay them out as the MPC's screen does, rows or columns depending on the mode, or as a 1x4
+  column per bank to match the Live III's knobs.
+- Tap a row or column to jump to that bank.
+- Switch Q-Link modes in one tap, without holding the Q-Link button and hunting through the
+  overlay.
+- Drag to turn them: up and down for big moves, left and right to nudge one step. Multi-touch,
+  so you can work several at once.
 
-### Switch Q-Link modes in one tap
-No more holding the Q-Link button and hunting through the overlay.
+**Fast, and wherever you are**
 
-### Turn them with your fingers
-Drag up and down for big moves, left and right to nudge one step at a time. Multi-touch, so
-you can work several Q-Links at once on an iPad.
+- Low latency: turns reach the MPC as MIDI, like a real knob, and changes on the MPC show up
+  in about a tenth of a second.
+- Responsive: made for the iPad, and just as usable on a phone or a laptop.
+- Any number of devices at once, all in sync.
 
 <table>
 <tr>
@@ -31,124 +35,51 @@ you can work several Q-Links at once on an iPad.
 <td><img src="docs/screenshots/phone.png" alt="The same page on a phone"></td>
 </tr>
 <tr>
-<td>Track mode lays its banks out as columns, as the MPC does: volume, pan, sends.</td>
+<td>Track mode, banks as columns, as the MPC lays them out.</td>
 <td>On a phone.</td>
 </tr>
 </table>
 
+## How it works
+
+Sidekick is part controller script, part add-on. The controller script uses Akai's own
+control-surface API to read the Q-Links and turn them. The add-on covers what that API doesn't
+offer yet, like switching the Q-Link bank and mode. It's a necessary evil, kept small on
+purpose, and it shrinks as Akai's API grows. More in [docs/overview.md](docs/overview.md).
+
 ## Install
 
-Sidekick is an [Open MPC](https://open-mpc.github.io) addin. You need root SSH access to the
+Sidekick is an [Open MPC](https://open-mpc.github.io) add-on. You need root SSH access to the
 MPC.
 
 1. Download `MPC-Sidekick-<version>-mpc-aarch64.zip` from
    [Releases](https://github.com/jhirn/mpc-sidekick/releases).
-2. Copy it to the MPC, unzip it, and run its installer:
+2. Copy it to the MPC and run its installer (`<local-ip>` is the MPC's IP address on your
+   network). The MPC app restarts, so save your project first.
    ```sh
    scp MPC-Sidekick-*-mpc-aarch64.zip root@<local-ip>:/data/
    ssh root@<local-ip> 'cd /data && unzip -o MPC-Sidekick-*.zip && cd MPC-Sidekick-*/ && sh install.sh'
    ```
-   `<local-ip>` is the MPC's IP address on your network (your router lists it). The installer
-   restarts the MPC app, so save your project first.
-3. Open `http://<local-ip>:6740` on your iPad, phone or computer. To keep other devices out,
-   turn on **Settings > Pairing** (see [Security](#security)).
+3. Open `http://<local-ip>:6740` on your iPad, phone or computer.
+4. In the MPC's **Preferences > MIDI**, turn **Track** off for the "MPC Sidekick" input.
 
-The controller script normally loads on that first start. If the page says it hasn't, restart
-the MPC app once more.
-
-## Settings
-
-Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades keep your edits.
-
-| Setting | Default | What it does |
-|---|---|---|
-| `bind` | `0.0.0.0` | `0.0.0.0`: any device on your network can open the page. `127.0.0.1`: only the MPC itself (for use behind MPC Gateway). |
-| `port` | `6740` | The page's port. |
-
-After changing either, restart the relay (`sh /data/mpc-addins/sidekick/relay.sh restart`)
-and then the MPC app. Bank and mode switching has a couple of settings of its own, see
-[Bank and mode switching, and firmware](docs/switching-and-firmware.md).
-
-In the MPC's **Preferences > MIDI**, turn **Track** off for the "MPC Sidekick" input. The page
-reminds you while it's on: Sidekick's knob turns arrive as MIDI from that input, and with Track
-on they may also reach the armed track.
+Settings: [docs/settings.md](docs/settings.md). To remove it:
+`sh /data/mpc-addins/sidekick/uninstall.sh`, which leaves nothing behind.
 
 ## Security
 
-### Why it's open by default
+Sidekick is open to your network by default, like a controller you plug in. It can only show
+and turn Q-Links and switch banks and modes; it can't touch your files, your screen or
+anything else. On your own network, the worst case is someone else turning your knobs.
 
-Sidekick is a controller, and on a network it behaves like one: open the page and you can
-see the Q-Links and turn them. That's all it can do. It can't read or change your files,
-see the screen, load plug-ins or run anything else, and it refuses requests from other
-websites, so a page open in the same browser can't drive the MPC.
-
-So the worst case on your own network is someone else on it turning your knobs or switching
-your Q-Link mode. Asking everyone to set up a password and certificates to avoid that felt
-like the wrong trade, so Sidekick works out of the box and leaves the locks to you.
-
-### Pairing
-
-To keep other devices out, turn on **Settings > Pairing**:
-
-- **Once per device:** a new device has to enter a code from the MPC's screen once.
-- **Every reboot:** the same, but every MPC reboot unpairs everything.
-
-<table>
-<tr>
-<td><img src="docs/screenshots/settings-pairing.png" alt="Settings, Pairing tab: Never, Once per device or Every reboot"></td>
-<td><img src="docs/screenshots/pairing-code.png" alt="A device that isn't paired asks for the 6-digit code shown on the MPC"></td>
-</tr>
-<tr>
-<td>Turn pairing on. The device you do it from stays paired.</td>
-<td>Any other device asks for the code the MPC shows on its own screen.</td>
-</tr>
-</table>
-
-Since the code only appears on the MPC, nobody can pair without being in front of it. Unpair
-a device from Settings, or forget them all over SSH with
-`sh /data/mpc-addins/sidekick/relay.sh unpair-all`.
-
-Pairing keeps out devices that haven't paired. It doesn't encrypt anything: someone on the
-same network who captures your traffic could copy a paired device's key.
-
-### A password and HTTPS: MPC Gateway
-
-For a real login and an encrypted connection, put Sidekick behind
-[MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway) by jacob-sabella. It's one
-password and one HTTPS address in front of every add-in you run.
-
-1. Install MPC Gateway and change its password (the default is `mpc`).
-2. In Sidekick's `sidekick.conf`, set `bind=127.0.0.1`, so Sidekick can only be reached
-   through the gateway, and restart the relay and the MPC app.
-3. Open the gateway at `https://<local-ip>`. Sidekick is listed there, at
-   `https://<local-ip>:16740`: the gateway gives each add-in its own port, the add-in's port
-   plus 10000.
-
-Not tested with Sidekick yet.
-
-### Why not HTTPS out of the box?
-
-We tried. A page on your own network can only get a certificate your devices don't trust, so
-every iPad has to install and trust one by hand. Even then, iOS kept forgetting it, didn't
-reload the page after "visit this website anyway", and Home Screen apps wouldn't open at all.
-That's a lot of friction to protect knob turns, so it's parked (branch
-`feature/https-password-awake`) until there's a better way. MPC Gateway is the way to get
-HTTPS today.
-
-### Untrusted networks
+To keep other devices out, turn on **Settings > Pairing**: a new device then has to enter a
+code shown on the MPC's screen. For a password and HTTPS, put it behind MPC Gateway. Both are
+explained in [docs/security.md](docs/security.md).
 
 > [!WARNING]
-> Don't use Sidekick on a network you don't control (a venue, a studio, a hotel, school or
-> public Wi-Fi) without at least turning pairing on, and ideally MPC Gateway. Better still,
-> bring your own: a travel router or your iPad's hotspot, with nobody else on it.
-
-### Uninstalling
-
-`sh /data/mpc-addins/sidekick/uninstall.sh` removes Sidekick completely: the add-in, its
-settings, the controller script it copied to the Devices folder, its runtime files and paired
-devices. (The uninstaller may say it kept the add-in folder; Sidekick removes it a moment
-later.) Nothing outside `/data/mpc-addins/sidekick` and the Devices folder is ever touched. The
-MPC remembers "MPC Sidekick" in its MIDI preferences, as it does every device it has seen.
+> On a network you don't control (a venue, a studio, a hotel, school or public Wi-Fi), turn
+> pairing on at least, ideally use MPC Gateway, or better, bring your own network: a travel
+> router or your iPad's hotspot.
 
 ## Roadmap
 
@@ -174,8 +105,8 @@ Later:
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for building from source and the development workflow,
-and [docs/overview.md](docs/overview.md) for how the pieces fit together.
+Building from source and the development workflow: [CONTRIBUTING.md](CONTRIBUTING.md). Everything
+else, from the API to what we found inside the MPC: [docs/](docs/README.md).
 
 ## Credits
 
