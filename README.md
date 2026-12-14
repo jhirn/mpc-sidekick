@@ -1,8 +1,7 @@
 # MPC Sidekick
 
-**All 16 Q-Links of your MPC Live III, live on an iPad, a phone or any browser, and in your
-hands.** See every Q-Link's name and value at once, turn them with a finger, and jump to any
-bank or Q-Link mode with a tap.
+**The missing auxiliary screen for your MPC.** It starts with the Q-Links, on your iPad,
+phone or any browser, with more to come.
 
 > **v0.1.0-beta** ([changelog](CHANGELOG.md)). Tested on an MPC Live III with MPC OS 3.10.1.
 > Other models and firmware are untested: the page should still show the Q-Links, and bank
