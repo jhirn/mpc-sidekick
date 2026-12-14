@@ -176,7 +176,8 @@ func (p *pairStore) paired(req *http.Request) bool {
 func (p *pairStore) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		path := req.URL.Path
-		if path == "/" || path == "/index.html" || strings.HasPrefix(path, "/pair") || p.mode() == pairNever || p.paired(req) {
+		if path == "/" || path == "/index.html" || path == "/favicon.svg" || path == "/apple-touch-icon.png" ||
+			strings.HasPrefix(path, "/pair") || p.mode() == pairNever || p.paired(req) {
 			next.ServeHTTP(w, req)
 			return
 		}
