@@ -308,13 +308,16 @@ local ACTIONS = {
 		if not show then
 			return H.logOnce("pair", "mpc.ui.popups.ShowInfoPopup missing: pairing codes can't be shown")
 		end
-		local ok, err = pcall(
-			show,
-			string.format(
-				"MPC Sidekick pairing code: %06d\n\nEnter it on the device you're pairing. Ignore it if you didn't ask to pair.",
-				code
-			)
+		-- ShowInfoPopup(title, text): the code in the body, under a short title.
+		local title = "Pairing request from MPC Sidekick"
+		local body = string.format(
+			"Code: %06d\n\nEnter it on the device you're pairing. Ignore this if you didn't ask to pair.",
+			code
 		)
+		local ok, err = pcall(show, title, body)
+		if not ok then -- a build that takes one string: everything in it
+			ok, err = pcall(show, title .. "\n\n" .. body)
+		end
 		H.log("pairing code shown: " .. tostring(ok) .. (ok and "" or (" " .. tostring(err))))
 	end,
 	-- pairdone: close the pairing popup.

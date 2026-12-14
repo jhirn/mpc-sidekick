@@ -59,7 +59,7 @@
   }
 </script>
 
-<section class="grid w-[min(380px,100%)] gap-3 rounded-[14px] border border-line bg-panel p-6">
+<section class="grid w-[min(380px,100%)] min-w-0 gap-3 rounded-[14px] border border-line bg-panel p-6">
   <h1 class="text-xl font-semibold">Pair this device</h1>
   {#if step === "ask"}
     <p class="text-sm text-dim">
@@ -72,12 +72,23 @@
     >
   {:else}
     <p class="text-sm text-dim">Enter the 6-digit code on the MPC's screen.</p>
-    <form class="grid gap-3" onsubmit={finish}>
+    <form class="grid min-w-0 gap-3" onsubmit={finish}>
+      <!-- Not a login: autocomplete off and the password managers' opt-outs (1Password,
+           LastPass, Dashlane), so none of them offers to fill or save it. -->
       <!-- svelte-ignore a11y_autofocus -->
       <input
-        class="min-h-12 rounded-lg border border-line bg-bg px-3 text-center text-2xl tracking-[.3em] text-fg tabular-nums"
+        class="min-h-12 w-full min-w-0 rounded-lg border border-line bg-bg px-3 text-center text-2xl tracking-[.3em] text-fg tabular-nums"
+        type="text"
+        name="sidekick-pairing"
         inputmode="numeric"
-        autocomplete="one-time-code"
+        pattern="[0-9]*"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+        data-1p-ignore
+        data-lpignore="true"
+        data-form-type="other"
+        size="6"
         maxlength="6"
         placeholder="000000"
         aria-label="Pairing code"
