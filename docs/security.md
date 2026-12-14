@@ -39,8 +39,15 @@ same network who captures your traffic could copy a paired device's key.
 ## A password and HTTPS: MPC Gateway
 
 For a real login and an encrypted connection, put Sidekick behind
-[MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway) by jacob-sabella: one password
-and one HTTPS address in front of every add-on you run. Setup: [mpc-gateway.md](mpc-gateway.md).
+[MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway) by jacob-sabella. It's an
+elegant answer to the security questions every add-on with a web page raises: one password and one
+HTTPS address in front of all of them, so each add-on doesn't need its own login and
+certificates.
+
+Sidekick is already set up for it. It declares its page to the gateway, so it shows up on the
+gateway's start page as soon as both are installed, and it works through the gateway's
+proxy as it is. The one step left to you is closing Sidekick's own door (`bind=127.0.0.1`), so it
+can only be reached through the gateway. Setup: [mpc-gateway.md](mpc-gateway.md).
 
 ## Why not HTTPS out of the box?
 
