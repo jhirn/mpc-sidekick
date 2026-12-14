@@ -24,10 +24,6 @@ class Live {
   /** The last minute of relayCpu, one figure a second, oldest first. */
   cpuHistory = $state<number[]>([]);
   private cpuAt = 0;
-  /** A password is set and this browser isn't signed in (or its sign-in expired). */
-  needsSignIn = $state(false);
-  /** The relay serves HTTPS too (needed to keep the screen awake). */
-  https = $state(false);
   /** The page version the relay served when this page connected. */
   private web = "";
   dot = $state<Dot>("");
@@ -86,7 +82,6 @@ class Live {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ a: action, ...args }).toString(),
       });
-      if (r.status === 401) return void this.signInNeeded();
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) {
       this.setStatus("bad", "Command failed", `Couldn't send '${action}': ${(e as Error).message}`);
@@ -169,7 +164,6 @@ class Live {
     this.panel = j.panel ?? null;
     this.routes = j.routes ?? null;
     this.midiTrackOn = j.midi?.track === "on";
-    this.https = !!j.https || location.protocol === "https:";
     this.relayCpu = j.cpu?.relay ?? null;
     if (this.relayCpu !== null && Date.now() - this.cpuAt >= 900) {
       this.cpuAt = Date.now();
@@ -191,13 +185,6 @@ class Live {
       );
     else this.setStatus("ok", this.es ? "Live" : "Live (polling)", "", true);
   }
-  private signInNeeded() {
-    this.es?.close();
-    this.es = null;
-    clearTimeout(this.pollTimer);
-    this.needsSignIn = true;
-    this.setStatus("warn", "Sign in", "This MPC's page has a password.");
-  }
   private offline() {
     this.failures++;
     this.setStatus("bad", "Offline", "Can't reach the MPC relay. Check the connection and try again.");
@@ -211,11 +198,6 @@ class Live {
       } catch {}
     };
     es.onerror = () => {
-      // A 401 looks like any other failure here: ask whether a sign-in is what's missing.
-      void fetch("/auth", { cache: "no-store" })
-        .then((r) => r.json())
-        .then((a) => a.set && !a.signed_in && this.signInNeeded())
-        .catch(() => {});
       // EventSource retries on its own; give up on it only if it never worked.
       if (!this.everConnected) {
         es.close();
@@ -228,7 +210,6 @@ class Live {
   private async poll() {
     try {
       const r = await fetch("/state", { cache: "no-store" });
-      if (r.status === 401) return void this.signInNeeded();
       if (!r.ok) throw new Error("HTTP " + r.status);
       this.apply(await r.json());
     } catch {

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status|password reset
+# Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status
 # Installed next to the binary as relay.sh in the addin folder (/data/mpc-addins/sidekick).
 # The panel add-in starts it when the MPC app starts. Address and port come from
 # sidekick.conf in the same folder (bind=, port=).
@@ -17,14 +17,8 @@ CONF="$DIR/sidekick.conf"
 setting() { sed -n "s/^[[:space:]]*$1=\([^[:space:]#]*\).*/\1/p" "$CONF" 2>/dev/null | tail -n 1; }
 BIND=$(setting bind)
 PORT=$(setting port)
-HTTPS=$(setting https)
-FORCE_HTTPS=$(setting force_https)
 BIND=${BIND:-127.0.0.1}
 PORT=${SIDEKICK_PORT:-${PORT:-6740}}
-TLS=""
-[ "${HTTPS:-1}" = 0 ] || TLS="$DIR/tls" # this MPC's certificate authority (removed with the addin)
-FORCE=""
-[ -n "$TLS" ] && [ "${FORCE_HTTPS:-0}" = 1 ] && FORCE="-force-https"
 LOG=/tmp/sidekick.log      # only without systemd-run
 UNIT=mpc-sidekick-relay    # the relay's own transient systemd unit (in /run: nothing on disk)
 
@@ -76,9 +70,9 @@ start() {
 	if command -v systemd-run >/dev/null 2>&1; then
 		systemctl reset-failed "$UNIT" 2>/dev/null
 		systemd-run --quiet --collect --unit="$UNIT" --description="MPC Sidekick relay" \
-			"$BIN" -addr "$BIND:$PORT" ${TLS:+-tls "$TLS"} $FORCE
+			"$BIN" -addr "$BIND:$PORT"
 	else
-		nohup "$BIN" -addr "$BIND:$PORT" ${TLS:+-tls "$TLS"} $FORCE >"$LOG" 2>&1 </dev/null &
+		nohup "$BIN" -addr "$BIND:$PORT" >"$LOG" 2>&1 </dev/null &
 	fi
 	sleep 1
 	if [ -n "$(pids)" ]; then
@@ -112,17 +106,8 @@ start) start ;;
 stop) stop ;;
 restart) stop && start ;;
 status) status ;;
-password)
-	# A lost page password: delete it (the relay notices; no restart needed).
-	if [ "${2:-}" = reset ]; then
-		rm -f "$DIR/auth.json" && echo "password removed: the page is open again"
-	else
-		echo "usage: $0 password reset" >&2
-		exit 2
-	fi
-	;;
 *)
-	echo "usage: $0 start|stop|restart|status|password reset" >&2
+	echo "usage: $0 start|stop|restart|status" >&2
 	exit 2
 	;;
 esac
