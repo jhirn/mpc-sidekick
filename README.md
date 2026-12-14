@@ -51,7 +51,7 @@ MPC.
    `<local-ip>` is the MPC's IP address on your network (your router lists it). The installer
    restarts the MPC app, so save your project first.
 3. Open `http://<local-ip>:6740` on your iPad, phone or computer. To keep other devices out,
-   turn on **Settings > Pairing** (see Safety).
+   turn on **Settings > Pairing** (see [Security](#security)).
 
 The controller script normally loads on that first start. If the page says it hasn't, restart
 the MPC app once more.
@@ -62,75 +62,115 @@ Settings are in `/data/mpc-addins/sidekick/sidekick.conf` on the MPC. Upgrades k
 
 | Setting | Default | What it does |
 |---|---|---|
-| `bind` | `0.0.0.0` | Who can open the page: `0.0.0.0` any device on your network, `127.0.0.1` the MPC only (for use behind MPC Gateway). |
+| `bind` | `0.0.0.0` | `0.0.0.0`: any device on your network can open the page. `127.0.0.1`: only the MPC itself (for use behind MPC Gateway). |
 | `port` | `6740` | The page's port. |
-| `control` | `1` | `1`: the page can switch banks and modes. `0`: it only shows them. |
-| `untested_firmware` | `0` | `1`: allow bank and mode switching on firmware it wasn't tested on, at your own risk. |
 
-After changing `bind` or `port`, restart the relay
-(`sh /data/mpc-addins/sidekick/relay.sh restart`) and then the MPC app: restarting the relay
-recreates its MIDI port, and the MPC only reconnects the controller script when it starts.
-`control` and `untested_firmware` take effect after the MPC app restarts.
+After changing either, restart the relay (`sh /data/mpc-addins/sidekick/relay.sh restart`)
+and then the MPC app. Bank and mode switching has a couple of settings of its own, see
+[Bank and mode switching, and firmware](docs/switching-and-firmware.md).
 
 In the MPC's **Preferences > MIDI**, turn **Track** off for the "MPC Sidekick" input. The page
-shows a reminder while it's on: drags reach the MPC as MIDI from that input, and with Track on
-they may also reach the armed track.
+reminds you while it's on: Sidekick's knob turns arrive as MIDI from that input, and with Track
+on they may also reach the armed track.
 
-## Safety
+## Security
 
-- **Pairing, like a controller's cable.** Off by default. **Settings > Pairing** turns it on:
-  **Once per device** or **Every reboot**. A device then can't see or move anything until it
-  pairs: it asks for a code, the MPC shows a 6-digit code on its own screen, and you type it in,
-  so only someone at the MPC can pair. The device that turns pairing on is paired by doing so.
-  Unpair a device in Settings, or forget them all with
-  `sh /data/mpc-addins/sidekick/relay.sh unpair-all`. Pairing helps but isn't a guarantee: the
-  page is plain HTTP, so someone capturing traffic on the same Wi-Fi could copy a paired
-  device's key. At a gig, a network of your own (a travel router or the iPad's hotspot) closes
-  that. **On public or shared networks** (venues, studios, hotels, school Wi-Fi), turn pairing on
-  or use MPC Gateway.
-- **Only what Sidekick does.** The page can show the Q-Links, turn them, and switch banks
-  and modes; nothing else on the MPC (no files, no screen, no plug-ins). Requests from other
-  websites are refused, so a page open in the same browser can't drive the MPC.
-- **For a password and HTTPS, use [MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway)**
-  by jacob-sabella: one HTTPS address and one password in front of every addin's page. Set
-  Sidekick's `bind=127.0.0.1` so it's only reachable through the gateway, and open it at
-  `https://<local-ip>:16740`. The gateway's default password is `mpc`: change it first.
-  (Not yet tested with Sidekick.)
-- **Switching is limited to tested firmware.** On other firmware the page still shows the
-  Q-Links, but bank and mode switching turn off. Set `control=0` to turn switching off
-  everywhere.
-- **Nothing touches the system image.** Everything lives in `/data/mpc-addins/sidekick` and
-  the MPC's `Devices` folder.
-- **Uninstall:** `sh /data/mpc-addins/sidekick/uninstall.sh`. It removes the addin and its
-  settings; the relay then removes the controller script it copied to the Devices folder, its
-  runtime files and paired devices, and stops. (The uninstaller may say it kept the addin
-  folder because of the paired-devices file; the relay removes both a moment later.) Only the MPC's own memory of the "MPC Sidekick" MIDI input
-  remains in its MIDI preferences, as with any device it has seen.
+### Why it's open by default
+
+Sidekick is a controller, and on a network it behaves like one: open the page and you can
+see the Q-Links and turn them. That's all it can do. It can't read or change your files,
+see the screen, load plug-ins or run anything else, and it refuses requests from other
+websites, so a page open in the same browser can't drive the MPC.
+
+So the worst case on your own network is someone else on it turning your knobs or switching
+your Q-Link mode. Asking everyone to set up a password and certificates to avoid that felt
+like the wrong trade, so Sidekick works out of the box and leaves the locks to you.
+
+### Pairing
+
+To keep other devices out, turn on **Settings > Pairing**:
+
+- **Once per device:** a new device has to enter a code from the MPC's screen once.
+- **Every reboot:** the same, but every MPC reboot unpairs everything.
+
+<table>
+<tr>
+<td><img src="docs/screenshots/settings-pairing.png" alt="Settings, Pairing tab: Never, Once per device or Every reboot"></td>
+<td><img src="docs/screenshots/pairing-code.png" alt="A device that isn't paired asks for the 6-digit code shown on the MPC"></td>
+</tr>
+<tr>
+<td>Turn pairing on. The device you do it from stays paired.</td>
+<td>Any other device asks for the code the MPC shows on its own screen.</td>
+</tr>
+</table>
+
+Since the code only appears on the MPC, nobody can pair without being in front of it. Unpair
+a device from Settings, or forget them all over SSH with
+`sh /data/mpc-addins/sidekick/relay.sh unpair-all`.
+
+Pairing keeps out devices that haven't paired. It doesn't encrypt anything: someone on the
+same network who captures your traffic could copy a paired device's key.
+
+### A password and HTTPS: MPC Gateway
+
+For a real login and an encrypted connection, put Sidekick behind
+[MPC Gateway](https://github.com/jacob-sabella/mpc-addin-gateway) by jacob-sabella. It's one
+password and one HTTPS address in front of every add-in you run.
+
+1. Install MPC Gateway and change its password (the default is `mpc`).
+2. In Sidekick's `sidekick.conf`, set `bind=127.0.0.1`, so Sidekick can only be reached
+   through the gateway, and restart the relay and the MPC app.
+3. Open the gateway at `https://<local-ip>`. Sidekick is listed there, at
+   `https://<local-ip>:16740`: the gateway gives each add-in its own port, the add-in's port
+   plus 10000.
+
+Not tested with Sidekick yet.
+
+### Why not HTTPS out of the box?
+
+We tried. A page on your own network can only get a certificate your devices don't trust, so
+every iPad has to install and trust one by hand. Even then, iOS kept forgetting it, didn't
+reload the page after "visit this website anyway", and Home Screen apps wouldn't open at all.
+That's a lot of friction to protect knob turns, so it's parked (branch
+`feature/https-password-awake`) until there's a better way. MPC Gateway is the way to get
+HTTPS today.
+
+### Untrusted networks
+
+> [!WARNING]
+> Don't use Sidekick on a network you don't control (a venue, a studio, a hotel, school or
+> public Wi-Fi) without at least turning pairing on, and ideally MPC Gateway. Better still,
+> bring your own: a travel router or your iPad's hotspot, with nobody else on it.
+
+### Uninstalling
+
+`sh /data/mpc-addins/sidekick/uninstall.sh` removes Sidekick completely: the add-in, its
+settings, the controller script it copied to the Devices folder, its runtime files and paired
+devices. (The uninstaller may say it kept the add-in folder; Sidekick removes it a moment
+later.) Nothing outside `/data/mpc-addins/sidekick` and the Devices folder is ever touched. The
+MPC remembers "MPC Sidekick" in its MIDI preferences, as it does every device it has seen.
 
 ## Roadmap
 
-- **Idle CPU check:** the MPC showed 5-7% CPU at idle with one drum program loaded. Compare
-  with Sidekick removed (add-in, script, relay) to see what part, if any, is Sidekick's.
-- **HTTPS, page password, keep screen awake:** built and parked on branch
-  `feature/https-password-awake`. iOS didn't keep trusting the certificate, didn't reload past
-  the warning, and the Home Screen app failed. Waiting for a better option from Akai.
-- **On-device settings app:** an MPC MENU tile, like the Open MPC Plugin Manager's, to turn
-  the relay on and off, show its CPU use and change settings without SSH.
-- **Settings in the page:** network access, switching on/off and a relay restart, without
-  editing `sidekick.conf`.
-- **Screen-mode layouts:** in Screen mode the Q-Link layout depends on the MPC screen. Only
-  Main and Track Edit are cataloged so far (see [docs/qlink-layouts.md](docs/qlink-layouts.md)).
-- **Faster switching for the remaining modes:** Volume, Pan, Sends, MIDI, Step Seq and
-  Track FX still switch through the overlay.
-- **MPC XL buttons for the Live and One:** a Controls tab with the extra buttons only the
-  bigger MPCs have.
-- **Other controllers:** layouts for 4x4 (Midi Fighter Twister), 8x2 (Launch Control XL) and
-  16x1 (MPC XL) Q-Link hardware.
-- **More MPCs and firmware:** test the Live II, One, X and other firmware versions, under
-  emulation and on hardware.
-- **Open MPC catalog:** publish Sidekick as an experimental addin.
-- **Step sequencer pages and Q-Link Learn** in the strip under the Q-Links, replacing the bank
-  buttons there.
+Next:
+
+- **Step sequencer pages and Q-Link Learn** in the strip under the Q-Links, where the bank
+  buttons are now.
+- **Faster mode switching** for the modes that still go through the overlay (Volume, Pan,
+  the Sends, MIDI, Step Seq, Track FX).
+- **Check the idle CPU.** The MPC showed 5-7% at idle with one drum program; how much of that
+  is Sidekick?
+
+Later:
+
+- **More MPCs and firmware:** the Live II, One and X, and newer firmware.
+- **Settings without SSH:** from the page, or a tile in the MPC's MENU.
+- **More Screen-mode layouts:** only Main and Track Edit are mapped so far
+  ([docs/qlink-layouts.md](docs/qlink-layouts.md)).
+- **The MPC XL's extra buttons** on the Controls tab, for the Live and One.
+- **Other controllers' layouts:** 4x4 (Midi Fighter Twister), 8x2 (Launch Control XL), 16x1
+  (MPC XL).
+- **The Open MPC catalog**, so Sidekick installs without SSH.
 
 ## Contributing
 
