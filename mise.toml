@@ -35,10 +35,10 @@ run = ["pnpm install --frozen-lockfile --silent", "pnpm build"]
 [tasks."build:relay"]
 description = "Cross-compile the relay for the MPC (linux/arm64, static)"
 depends = ["build:web"]
-sources = ["relay/**/*.go", "relay/web/**", "relay/go.mod"]
+sources = ["relay/**/*.go", "relay/web/**", "relay/go.mod", "VERSION"]
 outputs = ["dist/relay/sidekick"]
 run = '''
-VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
+VERSION="$(cat VERSION)+$(git describe --always --dirty 2>/dev/null || echo dev)"
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -C relay -trimpath \
   -ldflags "-s -w -X main.version=$VERSION" -o "$PWD/dist/relay/sidekick" .
 echo "built dist/relay/sidekick ($VERSION)"
@@ -65,13 +65,13 @@ echo "built dist/bridge.so"
 
 [tasks."build:addin"]
 description = "Cross-compile the panel add-in (LD_PRELOAD) for the MPC"
-sources = ["addin/panel.c"]
+sources = ["addin/panel.c", "VERSION"]
 outputs = ["dist/panel.so"]
 run = '''
 set -eu
 mkdir -p dist tmp
 clang --target=aarch64-linux-gnu -ffreestanding -fPIC -fno-stack-protector -O2 -Wall -Wextra -Werror \
-  -c addin/panel.c -o tmp/panel.o
+  -DVERSION="\"$(cat VERSION)\"" -c addin/panel.c -o tmp/panel.o
 if command -v ld.lld >/dev/null; then LLD=ld.lld
 else
   SYSROOT=$(rustc --print sysroot)
@@ -292,10 +292,15 @@ depends = ["dist"]
 run = '''
 set -eu
 O=$(tools/openmpc.sh)
-VERSION=$(sed -n 's/^#define VERSION "\(.*\)"/\1/p' addin/panel.c)
+VERSION=$(cat VERSION)
+# Open MPC's catalog takes X.Y.Z only: a pre-release (0.1.0-beta) ships as its core version,
+# with the pre-release named in the description.
+PKG=${VERSION%%-*}
+PRE=""
+[ "$PKG" = "$VERSION" ] || PRE=" Pre-release: ${VERSION#*-}."
 rm -f dist/*.zip
-python "$O/tools/release_addin.py" --dir dist/addin --version "$VERSION" --repo "$SIDEKICK_REPO" --license MIT \
-  --about "A second screen for the MPC: the 16 Q-Links in a browser, with Q-Link bank and mode switching." \
+python "$O/tools/release_addin.py" --dir dist/addin --version "$PKG" --repo "$SIDEKICK_REPO" --license MIT \
+  --about "A second screen for the MPC: the 16 Q-Links in a browser, with Q-Link bank and mode switching.$PRE" \
   --requires "MPC Live III, MPC OS 3.10.1. Bank and mode switching is tested on firmware build 20261106132031 only. Addin Restore, so it comes back after a reboot." \
   -o dist
 ZIP=$(ls dist/*-mpc-aarch64.zip)

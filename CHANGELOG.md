@@ -1,0 +1,58 @@
+# Changelog
+
+All notable changes to MPC Sidekick. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version lives in `VERSION`.
+
+The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its core version
+(`0.1.0-beta` as `0.1.0`), with the pre-release named in the package description.
+
+## [Unreleased]
+
+## [0.1.0-beta] - 2026-12-14
+
+First public beta. Tested on an MPC Live III with MPC OS 3.10.1 (build 20261106132031).
+
+### Added
+
+- **Q-Link view:** all 16 Q-Links with their names and live values in any browser, as the
+  MPC's screen lays them out, or as a 1x4 column per bank to match the Live III's knobs
+  (Settings > Q-Link layout).
+- **Meters that read like the MPC:**
+  - levels (track, metronome, Volume mode) on the MPC's own curve, -∞ to +6 dB, 0 dB marked;
+  - sends from -∞ to 0 dB;
+  - Pan from the center, L to R;
+  - Track Transpose from 0;
+  - step sequencer velocity in the MPC's yellow-to-red;
+  - a box per value for Metronome Enable and Time Correct;
+  - Rec Arm red when armed.
+- **Turn Q-Links from the page:** drag up/down for big moves (faster drags go further) and
+  right/left for single steps, switching mid-drag; the mouse wheel works too. Turns reach the
+  MPC as MIDI on Sidekick's own port, exactly like the knob, on any bank.
+- **Q-Link bank and mode switching** from the page, for all 15 modes, with the mode shown as
+  the MPC has it.
+- **Pairing:** a browser pairs with a 6-digit code shown on the MPC's screen before it can
+  see or move anything. Paired browsers stay paired; Settings can unpair this one or have
+  every MPC reboot unpair them all.
+- **Overhead meter:** the relay's CPU use, with the last minute graphed.
+- **Made for the iPad:** touch-first, full screen in Safari, Home Screen app, two themes
+  (Black, Retro).
+- **Track warning:** a reminder while the MPC routes Sidekick's MIDI input to the armed track
+  (turn Track off in Preferences > MIDI).
+- **Updates itself:** an open page reloads when the MPC serves a new version.
+- **Clean install and uninstall:** an Open MPC addin; uninstalling removes everything Sidekick
+  put on the MPC.
+
+### Known limitations
+
+See [docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short:
+
+- Plain HTTP on the local network: pairing keeps others out, but a device capturing traffic
+  on the same Wi-Fi could copy a paired browser's key. Use a network of your own at gigs.
+- After changing `bind` or `port`, restart the relay, then the MPC app.
+- Bank and mode switching turn off on firmware other than the tested build.
+- After a cold boot the MPC app restarts once (Open MPC's Addin Restore) before add-ins,
+  Sidekick included, are running.
+
+[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.1.0-beta...HEAD
+[0.1.0-beta]: https://github.com/jhirn/mpc-sidekick/releases/tag/v0.1.0-beta

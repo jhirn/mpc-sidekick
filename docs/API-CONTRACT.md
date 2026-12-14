@@ -160,7 +160,9 @@ commands: `new`, `qset <q> <hi> <lo>`, `qtwist <q> <n+128>` (the bridge passes u
 `control`, `bank` (1-4|null), `can_select_bank`, `mode` (1-15|null), `can_select_mode`,
 counters.
 
-**HTTP** (relay, `bind:port` from `sidekick.conf`, default `127.0.0.1:6740`, no login):
+**HTTP** (relay, `bind:port` from `sidekick.conf`, default `127.0.0.1:6740`). With `pairing=1`
+(the default) everything but the page and `/pair*` answers 401 until the browser is paired;
+requests from the MPC itself (loopback, an SSH tunnel) need no pairing.
 
 | Request | Result |
 |---|---|
@@ -172,6 +174,11 @@ counters.
 | `POST /cmd a=bank-next\|bank-prev\|bank-<1-4>` | Q-Link bank (add-in) |
 | `POST /cmd a=mode-<1-15>` | Q-Link mode (add-in; numbers in §4) |
 | `POST /cmd a=qtwist\|qset …` | the script's `Twist` / `SetValue` directly |
+| `GET /pair` | `{"required","paired","forget_on_reboot"}` |
+| `POST /pair/start` | shows a 6-digit code on the MPC's screen (script command `pair`; at most one new code every 5 s) |
+| `POST /pair/finish code=&label=` | pairs this browser: a 10-year `sidekick_pair` cookie (HttpOnly, SameSite=Strict); 401 wrong code, 410 expired or used (2 min, 5 tries) |
+| `POST /pair/forget` | unpairs this browser |
+| `POST /pair/settings forget=1\|0` | paired browsers only: 1 = every MPC reboot unpairs everyone, starting now; 0 = pairings survive reboots |
 
 `routes` reports the route each capability uses now, e.g. `{"qlink.turn":"native"}`
 ([adapter-design.md](adapter-design.md)).

@@ -133,3 +133,19 @@ docs/      overview, API contract, limitations, findings, architecture, Q-Link l
 ## Commits
 
 Commit directly to `main`, one commit per change, with a message that says why.
+
+## Releasing
+
+Versions follow [Semantic Versioning](https://semver.org); `VERSION` holds the current one, and
+the builds read it (the add-in reports it, the relay reports it with the commit as build
+metadata, `0.1.0-beta+1a2b3c4`).
+
+1. Move the `[Unreleased]` notes in `CHANGELOG.md` under the new version and date, and set
+   `VERSION` to match.
+2. `mise run ci`, then `mise run release`: `dist/MPC-Sidekick-<x.y.z>-mpc-aarch64.zip`, checked
+   by Open MPC's catalog check. The catalog takes `X.Y.Z` only, so a pre-release ships as its
+   core version, named in the package description.
+3. Install it on a device, run the [hardware checklist](docs/hardware-checklist.md), and
+   uninstall and reinstall once.
+4. Tag `v<VERSION>` (`v0.1.0-beta`), push the tag, and attach the zip to a GitHub release with
+   the changelog section as its notes; mark pre-releases as such.

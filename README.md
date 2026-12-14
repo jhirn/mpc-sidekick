@@ -1,49 +1,49 @@
 # MPC Sidekick
 
-An open relay for the Akai MPC Live III, part controller script and part add-on. It serves a
-static web page that shows supplemental information from the MPC, mainly its Q-Links, and
-that you can build your own workflows on top of.
+**All 16 Q-Links of your MPC Live III, live on an iPad, a phone or any browser, and in your
+hands.** See every Q-Link's name and value at once, turn them with a finger, and jump to any
+bank or Q-Link mode with a tap.
 
-It started as a way to get more out of the Q-Links: see all 16 at once with their names and
-live values on any browser, laid out the way the MPC lays them out, and switch the Q-Link bank
-and mode from the page.
+> **v0.1.0-beta** ([changelog](CHANGELOG.md)). Tested on an MPC Live III with MPC OS 3.10.1.
+> Other models and firmware are untested: the page should still show the Q-Links, and bank
+> and mode switching turn themselves off.
 
-Because it's a web page, you can open it in as many browsers as you like, on any device on
-your network. It's especially useful on a touch device like an iPad, as an extra control
-surface you can extend.
+![Sidekick on an iPad: the 16 Q-Links of the Main screen with their live values and meters, bank A outlined, and the Q-Link mode panel on the right](docs/screenshots/qlinks-row.png)
 
-> **Beta.** Tested on an MPC Live III running MPC OS 3.10.1. Other models and firmware
-> versions are untested: the page should still show the Q-Links, and bank and mode switching
-> turn themselves off.
+## What it does
 
-![Q-Links in Screen mode on an iPad: banks as rows, bank A active, the Q-Link mode panel on the right](docs/screenshots/qlinks-row.png)
+- **See all 16 Q-Links at once.** Names and live values, updated as you play, laid out the way
+  the MPC's screen lays them out, or as a 1x4 column per bank to match the Live III's knobs.
+- **Meters that read like the MPC.** Levels on the MPC's own curve (-∞ to +6 dB, 0 dB marked),
+  sends to 0 dB, pan from the center, transpose, step velocity in the MPC's yellow-to-red, a box
+  per value for switches like Metronome Enable, and Rec Arm red when armed.
+- **Turn them from the page.** Drag a tile up or down for big moves (faster drags go further),
+  slide sideways for single steps, and switch between the two mid-drag. Turns reach the MPC as
+  MIDI on Sidekick's own port, exactly like the knob, on any bank.
+- **Every bank and every mode, one tap away.** Jump to bank A-D and any of the 15 Q-Link modes
+  without holding the Q-Link button and hunting through the overlay.
+- **Paired like a controller.** A device pairs once with a code shown on the MPC's own screen,
+  so only someone at the MPC can connect.
+- **Made for touch.** Full screen in Safari, an iPad Home Screen app, a phone layout, two
+  themes. One small page (about 40 KB over the wire) that updates itself; open it on as many
+  devices as you like.
+- **Light on the MPC.** The relay idles at well under 1% of one core, and a meter in the page
+  shows its use live.
+- **Leaves no trace.** An [Open MPC](https://open-mpc.github.io) addin: nothing touches the
+  system, and uninstalling removes everything Sidekick put on the MPC.
+- **Open for your own ideas.** The relay serves a plain JSON/SSE API
+  ([docs/API-CONTRACT.md](docs/API-CONTRACT.md)) to build your own workflows on.
 
 <table>
 <tr>
-<td width="68%"><img src="docs/screenshots/qlinks-column.png" alt="Track mode: banks as columns, matching the MPC's layout for this mode"></td>
+<td width="68%"><img src="docs/screenshots/qlinks-column.png" alt="Track mode: banks as columns, with level, pan and send meters"></td>
 <td><img src="docs/screenshots/phone.png" alt="The same page on a phone"></td>
 </tr>
 <tr>
-<td>Track mode lays its banks out as columns, as the MPC does.</td>
+<td>Track mode lays its banks out as columns, as the MPC does: volume, pan, sends.</td>
 <td>On a phone.</td>
 </tr>
 </table>
-
-## Features
-
-- **Q-Link view:** all 16 Q-Links in a 4x4 grid with their live values: meters for levels,
-  on/off indicators for switches. The active bank is highlighted and laid out as a row or a
-  column, matching the MPC for the current mode.
-- **Adjust Q-Links from the page:** drag a tile to turn it exactly like the MPC's own knob.
-  Up/down for big moves (a faster drag turns further), right/left for fine, one-step-at-a-time
-  moves, switching as you go: drag up, then slide sideways to fine-tune. The mouse wheel works too. The page selects the knob's bank for you. Tap a tile to select its bank. On
-  untested firmware, without the panel add-in's control, some parameters step coarsely.
-- **Bank and mode switching:** pick the Q-Link bank (A–D) and any of the 15 Q-Link modes from
-  the page. Project 1/2, Track, Pad Scene, Pad Param and Screen switch instantly. The other
-  modes briefly flash the MPC's Q-Link overlay while they switch.
-- **Controls tab:** a place for extra MPC buttons (planned, see the roadmap).
-- **Works everywhere:** a single small web page (~35 KB) with live updates, open on as many
-  devices at once as you like. On an iPad, use Share → Add to Home Screen for a full-screen app.
 
 ## Install
 
@@ -58,7 +58,8 @@ MPC.
    ssh root@<mpc> 'cd /data && unzip -o MPC-Sidekick-*.zip && cd MPC-Sidekick-*/ && sh install.sh'
    ```
    The installer restarts the MPC app, so save your project first.
-3. Choose who can open the page (next section), then open `http://<mpc>:6740`.
+3. Choose who can open the page (next section), then open `http://<mpc>:6740` and pair: tap
+   **Show a code on the MPC** and type the code from the MPC's screen.
 
 If the page says the script hasn't loaded, restart the MPC app once more. The first start
 copies the controller script into place.
@@ -131,8 +132,9 @@ they may also reach the armed track.
   16x1 (MPC XL) Q-Link hardware.
 - **More MPCs and firmware:** test the Live II, One, X and other firmware versions, under
   emulation and on hardware.
-- **A password from the MPC:** set or change the page password from the on-device settings app.
 - **Open MPC catalog:** publish Sidekick as an experimental addin.
+- **Step sequencer pages and Q-Link Learn** in the strip under the Q-Links, replacing the bank
+  buttons there.
 
 ## Contributing
 

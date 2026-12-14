@@ -117,7 +117,9 @@ struct epoll_event { // aarch64: not packed, data at offset 8
 static const char *const TESTED[] = {"20261106132031"};
 static const char *const TESTED_DEVICES[] = {"ACVG"};
 
-#define VERSION "0.5.0"
+#ifndef VERSION
+#define VERSION "dev" // the build passes the VERSION file's (mise run build:addin)
+#endif
 
 // ------------------------------------------------------------- real calls ---
 
