@@ -2,14 +2,29 @@
   import { onMount } from "svelte";
   import { settings, type Theme } from "../lib/settings.svelte";
 
-  // Pairing (sidekick.conf pairing=1): whether this browser is paired, and unpairing it.
+  // Pairing (sidekick.conf pairing=1): whether this browser is paired, unpairing it, and
+  // whether every MPC reboot unpairs everyone.
   let paired = $state(false);
+  let forgetOnReboot = $state(false);
   onMount(async () => {
     try {
       const r = await fetch("/pair", { cache: "no-store" });
-      paired = r.ok && ((await r.json()) as { paired: boolean }).paired;
+      if (!r.ok) return;
+      const p = (await r.json()) as { paired: boolean; forget_on_reboot: boolean };
+      paired = p.paired;
+      forgetOnReboot = p.forget_on_reboot;
     } catch {}
   });
+  async function setForgetOnReboot(e: Event & { currentTarget: HTMLInputElement }) {
+    const on = e.currentTarget.checked;
+    if (on && !confirm("Every device, this one included, is unpaired now and needs a new code from the MPC. Turn it on?")) {
+      e.currentTarget.checked = false;
+      return;
+    }
+    await fetch("/pair/settings", { method: "POST", body: new URLSearchParams({ forget: on ? "1" : "0" }) }).catch(() => {});
+    if (on) location.reload(); // unpaired: back to the pairing screen
+    else forgetOnReboot = false;
+  }
   async function unpair() {
     await fetch("/pair/forget", { method: "POST" }).catch(() => {});
     location.reload();
@@ -50,6 +65,14 @@
       <span>Paired<small class="block text-xs text-dim">This device can use Sidekick. Unpairing it asks for a new code from the MPC.</small></span>
       <button type="button" class="justify-self-end rounded-lg border border-line px-3 py-1.5 text-[13px]" onclick={unpair}>Unpair</button>
     </div>
+    <label class={row}>
+      <span
+        >Pair again after reboot<small class="block text-xs text-dim"
+          >Every MPC reboot unpairs all devices, so each needs a new code. Turning it on unpairs them all now.</small
+        ></span
+      >
+      <input type="checkbox" class="size-5 justify-self-end accent-accent" checked={forgetOnReboot} onchange={setForgetOnReboot} />
+    </label>
   {/if}
   <p class="mt-4 border-t border-line pt-3 text-xs text-dim">
     Running {document.documentElement.dataset.app === "home" ? "as a Home Screen app" : "in the browser"}

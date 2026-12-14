@@ -19,7 +19,8 @@ func TestPairingWithACodeShownOnTheMPC(t *testing.T) {
 	inner := http.NewServeMux()
 	inner.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "page") })
 	inner.HandleFunc("/state", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "data") })
-	h := r.withPairing(inner, filepath.Join(dir, "pairs.json"))
+	keepDir := t.TempDir()
+	h := r.withPairing(inner, filepath.Join(keepDir, "pairs.json"), filepath.Join(dir, "pairs.json"))
 	// httptest's client comes from 127.0.0.1, which counts as the MPC: pretend to be the iPad.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if req.Header.Get("X-Test-Remote") != "" {
@@ -83,6 +84,29 @@ func TestPairingWithACodeShownOnTheMPC(t *testing.T) {
 	}
 	if post(stranger, "/pair/finish", url.Values{"code": {code()}}) != 410 {
 		t.Fatal("a used code doesn't pair a second device")
+	}
+	// Settings: pair again after every reboot. Turning it on unpairs everyone, the iPad too.
+	if post(stranger, "/pair/settings", url.Values{"forget": {"1"}}) != 401 {
+		t.Fatal("only a paired device changes it")
+	}
+	if post(ipad, "/pair/settings", url.Values{"forget": {"1"}}) != 200 || get(ipad, "/state") != 401 {
+		t.Fatal("turning it on unpairs every device")
+	}
+	post(ipad, "/pair/start", nil)
+	if post(ipad, "/pair/finish", url.Values{"code": {code()}}) != 200 {
+		t.Fatal("pair again")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "pairs.json")); err != nil {
+		t.Fatal("now kept in the tmpfs folder")
+	}
+	if _, err := os.Stat(filepath.Join(keepDir, "pairs.json")); err == nil {
+		t.Fatal("not in the addin folder")
+	}
+	if post(ipad, "/pair/settings", url.Values{"forget": {"0"}}) != 200 || get(ipad, "/state") != 200 {
+		t.Fatal("turning it off keeps the devices paired now")
+	}
+	if _, err := os.Stat(filepath.Join(keepDir, "pairs.json")); err != nil {
+		t.Fatal("moved back to the addin folder")
 	}
 	if post(ipad, "/pair/forget", nil) != 200 || get(ipad, "/state") != 401 {
 		t.Fatal("unpairing")

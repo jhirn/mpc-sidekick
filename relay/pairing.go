@@ -4,9 +4,10 @@ package main
 // that needs its cable. To pair, the browser asks for a code; the MPC shows a 6-digit code on
 // its own screen (the controller script's popup), so only someone at the MPC can read it, and
 // the browser sends it back. It then gets a long-lived token in a cookie. Only a hash of each
-// token is kept, in pairs.json in the addin folder (gone with an uninstall);
-// `relay.sh unpair-all` deletes the file. Requests from the MPC itself (an SSH tunnel) need no
-// pairing.
+// token is kept, in pairs.json in the addin folder (gone with an uninstall), or in the tmpfs
+// folder while Settings has "pair again after every reboot" on (the marker file
+// pairing-forget next to it), so a reboot unpairs everyone. `relay.sh unpair-all` deletes both.
+// Requests from the MPC itself (an SSH tunnel) need no pairing.
 //
 // The page is plain HTTP, so someone capturing traffic on the same Wi-Fi could copy a token.
 // Pairing stops scanners and passers-by, not that.
@@ -43,11 +44,14 @@ type pairedDevice struct {
 }
 
 type pairStore struct {
-	path string
-	show func(code int) error // shows the code on the MPC
-	done func()               // closes the code's popup
+	keep   string               // pairs.json in the addin folder: survives reboots
+	tmp    string               // pairs.json in the tmpfs folder: a reboot clears it
+	marker string               // exists while pairings are forgotten at reboot (Settings)
+	show   func(code int) error // shows the code on the MPC
+	done   func()               // closes the code's popup
 
 	mu      sync.Mutex
+	cur     string // the file devices was read from
 	mod     time.Time
 	size    int64
 	devices map[string]pairedDevice // by sha256(token), hex
@@ -69,10 +73,28 @@ func pairsPath(shmDir string) string {
 	return filepath.Join(shmDir, "pairs.json")
 }
 
+// forgetOnReboot: pairings are kept in tmpfs, so a reboot unpairs everyone.
+func (p *pairStore) forgetOnReboot() bool {
+	_, err := os.Stat(p.marker)
+	return err == nil
+}
+
+// path: where pairings are kept now.
+func (p *pairStore) path() string {
+	if p.forgetOnReboot() {
+		return p.tmp
+	}
+	return p.keep
+}
+
 // load re-reads pairs.json when it changed (unpair-all deletes it while the relay runs).
 // Call with mu held.
 func (p *pairStore) load() {
-	fi, err := os.Stat(p.path)
+	path := p.path()
+	if path != p.cur {
+		p.devices, p.cur = nil, path
+	}
+	fi, err := os.Stat(path)
 	if err != nil {
 		p.devices, p.mod, p.size = map[string]pairedDevice{}, time.Time{}, 0
 		return
@@ -81,7 +103,7 @@ func (p *pairStore) load() {
 		return
 	}
 	devices := map[string]pairedDevice{}
-	if b, err := os.ReadFile(p.path); err == nil {
+	if b, err := os.ReadFile(path); err == nil {
 		json.Unmarshal(b, &devices)
 	}
 	p.devices, p.mod, p.size = devices, fi.ModTime(), fi.Size()
@@ -90,14 +112,16 @@ func (p *pairStore) load() {
 // save writes pairs.json (mode 0600). Call with mu held.
 func (p *pairStore) save() error {
 	b, _ := json.MarshalIndent(p.devices, "", "  ")
-	tmp := p.path + ".tmp"
+	path := p.path()
+	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, p.path); err != nil {
+	if err := os.Rename(tmp, path); err != nil {
 		return err
 	}
-	if fi, err := os.Stat(p.path); err == nil {
+	p.cur = path
+	if fi, err := os.Stat(path); err == nil {
 		p.mod, p.size = fi.ModTime(), fi.Size()
 	}
 	return nil
@@ -160,7 +184,7 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 		fmt.Fprintf(w, `{"error":%q}`, msg)
 	}
 	if req.URL.Path == "/pair" {
-		fmt.Fprintf(w, `{"required":true,"paired":%t}`, p.paired(req))
+		fmt.Fprintf(w, `{"required":true,"paired":%t,"forget_on_reboot":%t}`, p.paired(req), p.forgetOnReboot())
 		return
 	}
 	if req.Method != http.MethodPost {
@@ -225,6 +249,37 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 		p.done()
 		log.Printf("pairing: paired %q from %s", label, req.RemoteAddr)
 		fmt.Fprint(w, `{}`)
+	case "/pair/settings":
+		// forget=1: pair again after every reboot, starting now (everyone is unpaired).
+		// forget=0: keep pairings across reboots (the devices paired now stay paired).
+		if !p.paired(req) {
+			reply(http.StatusUnauthorized, "pair this device first")
+			return
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if req.FormValue("forget") == "1" {
+			if err := os.WriteFile(p.marker, nil, 0o600); err != nil {
+				reply(http.StatusInternalServerError, err.Error())
+				return
+			}
+			os.Remove(p.keep)
+			os.Remove(p.tmp)
+			p.devices, p.cur = nil, ""
+			log.Printf("pairing: every device unpaired; pairings are now forgotten at each reboot")
+		} else if p.forgetOnReboot() {
+			os.Remove(p.marker)
+			if _, err := os.Stat(p.tmp); err == nil {
+				if err := os.Rename(p.tmp, p.keep); err != nil { // different filesystems: copy
+					if b, err := os.ReadFile(p.tmp); err == nil && os.WriteFile(p.keep, b, 0o600) == nil {
+						os.Remove(p.tmp)
+					}
+				}
+			}
+			p.devices, p.cur = nil, ""
+			log.Printf("pairing: pairings are now kept across reboots")
+		}
+		fmt.Fprint(w, `{}`)
 	case "/pair/forget":
 		if c, err := req.Cookie(pairCookie); err == nil {
 			p.mu.Lock()
@@ -244,10 +299,12 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 
 // withPairing wraps the relay's handler: pairing endpoints, then the guard. The codes go to
 // the controller script, which shows them on the MPC's screen.
-func (r *Relay) withPairing(h http.Handler, path string) http.Handler {
+func (r *Relay) withPairing(h http.Handler, keep, tmp string) http.Handler {
 	p := &pairStore{
-		path: path,
-		code: -1,
+		keep:   keep,
+		tmp:    tmp,
+		marker: filepath.Join(filepath.Dir(keep), "pairing-forget"),
+		code:   -1,
 		show: func(code int) error {
 			_, err := r.Enqueue(fmt.Sprintf("pair %d %d %d", code>>16, (code>>8)&255, code&255))
 			return err
