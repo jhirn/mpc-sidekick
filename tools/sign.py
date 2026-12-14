@@ -81,28 +81,22 @@ def checksum(lua_bytes: bytes) -> str:
     return hashlib.sha256(lua_bytes + salt()).hexdigest()
 
 
-# The scripts to sign: the controller script (bound to Sidekick's MIDI port) and the startup
-# notice (no port, so it loads on every app start).
-SCRIPTS = ("MpcSidekick", "MpcSidekickBoot")
-
-
 def build(out_dir: str) -> None:
     port = os.environ.get("SIDEKICK_MIDI_PORT", "").strip()
     if "\n" in port:
         die("SIDEKICK_MIDI_PORT must be a single line")
+    with open(os.path.join(SCRIPT_DIR, "MpcSidekick.lua"), "rb") as fh:
+        lua = fh.read()
+    with open(os.path.join(SCRIPT_DIR, "MpcSidekick.ini.in"), encoding="utf-8") as fh:
+        ini = fh.read()
+    digest = checksum(lua)
+    ports = f"input={port}\noutput={port}\n" if port else ""
+    ini = ini.replace("@PORTS@\n", ports).replace("@CHECKSUM@", digest)
     os.makedirs(out_dir, exist_ok=True)
-    for name in SCRIPTS:
-        with open(os.path.join(SCRIPT_DIR, name + ".lua"), "rb") as fh:
-            lua = fh.read()
-        with open(os.path.join(SCRIPT_DIR, name + ".ini.in"), encoding="utf-8") as fh:
-            ini_in = ini = fh.read()
-        ports = f"input={port}\noutput={port}\n" if port else ""
-        ini = ini.replace("@PORTS@\n", ports).replace("@CHECKSUM@", checksum(lua))
-        shutil.copyfile(os.path.join(SCRIPT_DIR, name + ".lua"), os.path.join(out_dir, name + ".lua"))
-        with open(os.path.join(out_dir, name + ".ini"), "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(ini)
-        bound = port if "@PORTS@" in ini_in else ""
-        print(f"signed {out_dir}/{name}.ini (port: {bound or 'none'})")
+    shutil.copyfile(os.path.join(SCRIPT_DIR, "MpcSidekick.lua"), os.path.join(out_dir, "MpcSidekick.lua"))
+    with open(os.path.join(out_dir, "MpcSidekick.ini"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(ini)
+    print(f"signed {out_dir}/MpcSidekick.ini (port: {port or 'none'})")
 
 
 def verify(lua_path: str, ini_path: str) -> None:

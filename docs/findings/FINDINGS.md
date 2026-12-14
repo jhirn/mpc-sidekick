@@ -269,8 +269,8 @@ No panel message or LED reports the mode, including for the mode buttons.
   drop-in in `/run` (the root is read-only), a reboot clears `/run`, and Addin Restore writes the
   drop-in back and restarts the app. Every Open MPC add-in waits for that second start; Sidekick
   can't avoid it.
-- A controller script whose `.ini` names no port loads on every start (Addin Restore's has none).
-  Sidekick's startup notice (`MpcSidekickBoot`) is such a script: when `LD_PRELOAD` lacks its
-  add-in, it calls `mpc.ui.popups.ShowInfoPopup(text)` to say the restart is coming.
+- A controller script whose `.ini` names no port loads on every start (Addin Restore's has none),
+  and `mpc.ui.popups.ShowInfoPopup(text)` runs without error from one. A startup notice built
+  that way was tried and set aside (commit 12b85b2).
 - Deleting the drop-in and restarting the app does not replay a cold boot: Addin Restore then
   didn't restore it (it seems to remember it already ran this boot).

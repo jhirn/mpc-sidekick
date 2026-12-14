@@ -11,8 +11,6 @@
 //   sidekick_poll(dir, 0, 0, 0)    -> 0 none, 1 new, 2 qset, 3 qtwist
 //   sidekick_arg(k, <255 pads>)    -> the last polled command's argument k (1-4, 0-255),
 //                                     as that many values
-//   sidekick_preloaded()           -> 1 value if this app start has Sidekick's add-in
-//                                     (panel.so in LD_PRELOAD), else 0
 //
 // No headers: it is cross-compiled without a Linux sysroot.
 
@@ -265,21 +263,4 @@ int sidekick_cpu(void *L) {
 		last = now;
 	}
 	return (delta * 2 > budget) ? 1 : 0;
-}
-
-// ---- startup notice (MpcSidekickBoot.lua) ----------------------------------
-// Whether the add-in is loaded into this app start: after a cold boot the MPC app first
-// starts without add-ins, and Open MPC's Addin Restore restarts it with them.
-extern char *getenv(const char *);
-
-int sidekick_preloaded(void *L) {
-	(void)L;
-	const char *p = getenv("LD_PRELOAD"), *want = "sidekick/panel.so";
-	if (!p) return 0;
-	for (; *p; p++) {
-		int i = 0;
-		while (want[i] && p[i] == want[i]) i++;
-		if (!want[i]) return 1;
-	}
-	return 0;
 }

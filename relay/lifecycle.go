@@ -17,9 +17,8 @@ import (
 var userRoots = []string{"/nvme", "/storage", "/data/UserData", "/sdcard"}
 
 const (
-	scriptName     = "MpcSidekick"
-	bootScriptName = "MpcSidekickBoot"   // the startup notice
-	relayLog       = "/tmp/sidekick.log" // tools/mpc-relay.sh
+	scriptName = "MpcSidekick"
+	relayLog   = "/tmp/sidekick.log" // tools/mpc-relay.sh
 )
 
 // uninstalled: the addin folder has lost both its manifest and the relay binary. An upgrade
@@ -34,13 +33,11 @@ func uninstalled(addinDir string) bool {
 // that leaves it empty), the shared folder's files, and the log.
 func cleanUp(shmDir string) {
 	for _, root := range userRoots {
-		for _, name := range []string{scriptName, bootScriptName} {
-			dev := filepath.Join(root, "MPC Documents", "Devices", name)
-			for _, ext := range []string{".lua", ".ini"} {
-				os.Remove(filepath.Join(dev, name+ext))
-			}
-			os.Remove(dev) // only if empty
+		dev := filepath.Join(root, "MPC Documents", "Devices", scriptName)
+		for _, ext := range []string{".lua", ".ini"} {
+			os.Remove(filepath.Join(dev, scriptName+ext))
 		}
+		os.Remove(dev) // only if empty
 	}
 	for _, f := range []string{"state.json", "state.json.tmp", "cmd", "panel-cmd", "panel-dev-cmd", "panel.json", "panel.json.tmp", "panel-mode", "panel.trace"} {
 		os.Remove(filepath.Join(shmDir, f))
