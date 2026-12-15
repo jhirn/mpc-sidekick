@@ -131,13 +131,29 @@ Sidekick builds on what others worked out first:
 
 ## Disclaimer
 
-Sidekick is unofficial software that runs as root on your MPC and changes how the MPC software
-starts. Installing and using it is entirely at your own risk. It is provided "as is", without
-warranty of any kind, and the author is not responsible for any damage, data loss, lost
-sessions, bricked or unusable devices, voided warranties, or any other harm that comes from
-installing, using or removing it. Back up your projects before you install it.
+**Use at your own risk.** Sidekick is unofficial software that runs as root on your MPC and
+changes how the MPC software starts. Back up your projects before you install it.
 
-This project is not affiliated with or endorsed by Akai Professional or inMusic.
+**No warranty.** Sidekick is provided "as is", without warranty of any kind, express or
+implied, including the warranties of merchantability, fitness for a particular purpose and
+non-infringement.
+
+**No liability.** In no event shall the author or contributors be liable for any claim, damage
+or other liability arising from installing, using or removing Sidekick. That includes damaged,
+bricked or unusable hardware, lost data or sessions, voided warranties, and lost income or
+performances.
+
+**Indemnity.** By installing or using Sidekick, you agree to indemnify and hold harmless the
+author and contributors from any claim, loss or expense, including legal fees, arising from
+your use of it or your breach of any law or third-party right.
+
+**Your responsibility.** You are responsible for making sure your use of Sidekick complies with
+the laws where you live and with any agreement you have with the maker of your device. This
+repository does not include any Akai Professional or inMusic software, firmware or keys.
+
+**Trademarks.** Akai Professional, MPC and related names are trademarks of inMusic Brands, Inc.,
+used here only to describe what Sidekick works with. This project is not affiliated with or
+endorsed by Akai Professional or inMusic.
 
 ## License
 
