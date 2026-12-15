@@ -4,3 +4,6 @@ mise.local.toml
 *.salt
 .DS_Store
 *.img
+
+# go build in relay/ (the real build goes to dist/)
+/relay/relay
