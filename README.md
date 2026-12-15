@@ -92,8 +92,7 @@ Next:
 
 - **Step sequencer paging:** page through the steps, with Prev and Next, while in Step Seq mode.
 - **Q-Link Learn from any screen.**
-- **Faster mode switching** for the modes that still go through the overlay (Volume, Pan,
-  the Sends, MIDI, Step Seq, Track FX).
+- **The Q-Link bank, set directly** the way modes now are on MPC OS 3.11.
 
 Later:
 

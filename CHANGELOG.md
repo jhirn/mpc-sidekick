@@ -9,6 +9,14 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+### Added
+
+- **Every Q-Link mode switches instantly on MPC OS 3.11**, with no overlay and no held Q-Link
+  button: the add-in calls MPC's own mode setter (found in the 3.11 build; per-build, refused on
+  any other). It also sees every mode change, from the page, the overlay or the mode buttons, so
+  the mode Sidekick shows is exact. Other builds keep the overlay route.
+- MPC OS 3.11 (build 20261129170449) is a tested firmware.
+
 ## [0.2.0-beta] - 2026-12-15
 
 Security, reworked around MPC Gateway. Tested on an MPC Live III with MPC OS 3.10.1 (build

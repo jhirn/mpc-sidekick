@@ -274,3 +274,37 @@ No panel message or LED reports the mode, including for the mode buttons.
   that way was tried and set aside (commit 12b85b2).
 - Deleting the drop-in and restarting the app does not replay a cold boot: Addin Restore then
   didn't restore it (it seems to remember it already ran this boot).
+
+## F: MPC OS 3.11: the Q-Link mode, set directly (device + Ghidra, 2026-12-15)
+
+Build `20261129170449` (MPC OS 3.11), MPC Live III. Ghidra project (not in this repo):
+`~/src/mpc/ghidra`; addresses below are file virtual addresses (Ghidra adds `0x100000`).
+
+- **The 3.11 SDK has no Q-Link bank or mode API.** Lua `controlSurface.qlink:Press()`/`:Hold()` still
+  do nothing; `qlinks.CurrentMode` is nil. Named controls through `mappings.controlSurface.AddCCToControl`
+  reach MPC (`Mode` opens the menu, `Track FX` the insert list) but `Q-Links`, `Project`, `Program`,
+  `Screen`, `Pad Scene`, `Pad Parameter` don't touch the Q-Links. MIDI Learn's "Q-Link Mode" target
+  (40) reaches only Screen, Project 1/2, Program, Pad Scene, Pad Parameter: its handlers clamp to 0-5.
+  No MIDI Learn target selects the Q-Link bank.
+- **One property holds the mode:** `QLinkModeController + 0x68`, a `Property<QLinkMode>` whose setter
+  (`0x1e25880`) locks, stores the value at `+0x50` and notifies listeners. The enum (from its name
+  table at `0x1e60de0`): 0 Screen, 1 Project 1, 2 Project 2, 3 Program (Track), 4 PadScene,
+  5 PadParameter, 6 Track Effects Rack, 7 MIDI, 8 ClipGridLevel (Volume), 9 ClipGridPan, 10-13
+  ClipGridSend1-4, 14 StepSequencer.
+- **Every route ends in that setter:** the overlay tile (closure `0x40582b0`), the mode notes
+  (closures `0x1e63ac8` = 3, `0x1e63ba0` = 0, ...), MIDI Learn (`0x23618e4`/`0x2361a48`, queued),
+  project load (`0x1e63ca0`, a controller listener). `QLinkModeController::setMode` (`0x1e63960`)
+  calls it too, guarding 14 (Step Sequencer) when it isn't available.
+- **All on "MPC 3 Main"**, the process's main thread (JUCE's message thread, renamed after start).
+  Its event loop calls `poll()` ~2,000-3,000 times a second, mostly with timeout 0.
+- **Setting it ourselves works when called at the top of that loop** (the add-in waits in the
+  main thread's `poll()` on an eventfd and calls `setMode` when it fires): all 15 modes switch at
+  once, the overlay and MPC's "Q-Links: <mode>" notice follow, also with the overlay or the menu
+  open. 500 changes back to back and a 3-minute soak (148 changes) left the same process running.
+  Called from inside libinput's `read()` the value was taken but the Q-Links didn't follow.
+- **Copying a new `panel.so` over the loaded one crashes MPC** (SEGV, SIGILL): the running process
+  has the file mapped. Several crashes during this work came from `scp` onto the live file, not
+  from the hook. Replace it by rename (as Open MPC's installer does), then restart. A crash makes
+  MPC switch every beta enhancement off on its next start (VST2 support included).
+- Cost: MPC at idle measured 24.0% of one core with the hook and the main-thread `poll()` wrapper,
+  23.4% with the 0.2.0 add-in (20 s samples).

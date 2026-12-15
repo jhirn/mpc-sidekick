@@ -114,7 +114,7 @@ struct epoll_event { // aarch64: not packed, data at offset 8
 
 // Firmware builds (/etc/version) and devices (device tree inmusic,product-code) the panel
 // note map and the mode tiles were checked on. ACVG is the MPC Live III.
-static const char *const TESTED[] = {"20261106132031"};
+static const char *const TESTED[] = {"20261106132031", "20261129170449"}; // MPC OS 3.10.1, 3.11
 static const char *const TESTED_DEVICES[] = {"ACVG"};
 
 #ifndef VERSION
@@ -656,8 +656,13 @@ int ppoll(struct pollfd *fds, nfds_t n, const struct timespec *ts, const void *s
 	return hooked_poll(fds, n, idx, ts, ss, -2);
 }
 
+static int qm_main_poll(struct pollfd *fds, nfds_t n, int ms); // below (prototype)
 int poll(struct pollfd *fds, nfds_t n, int ms) {
 	resolve();
+	if (ms != 0) {
+		int r = qm_main_poll(fds, n, ms);
+		if (r != -2) return r;
+	}
 	int idx = n <= MAXPOLL ? panel_index(fds, n) : -1;
 	if (idx < 0) return r_poll(fds, n, ms);
 	return hooked_poll(fds, n, idx, 0, 0, ms < 0 ? -1 : ms);
@@ -694,7 +699,8 @@ static int read_file(const char *path, char *buf, int cap) {
 }
 
 static int can_select(void) { return st.inject_ok && panel_in >= 0 && st.bank; }
-static int can_select_mode(void) { return can_select() && touch_ep >= 0; }
+static int qm_ready(void); // below (MPC OS 3.11)
+static int can_select_mode(void) { return qm_ready() || (can_select() && touch_ep >= 0); }
 
 static void write_status(void) {
 	char b[700], bankstr[8] = "null", modestr[8] = "null";
@@ -757,8 +763,10 @@ static int overlay(void) {
 	return prefix(b, "{\"popup\":\"Q-Links\"") ? 1 : -1;
 }
 
-// Q-Link mode buttons. The Live III has none, but its firmware takes the MPC One Gen 2's
-// (notes from QEngine's mpcsurface): they switch at once, with no overlay. Project opens
+// Q-Link mode notes. No current MPC has these buttons, but every model's firmware takes them:
+// they're in the control-surface table Akai's SDK lists as shared by all models
+// (controller-mode-midi maps, "Shared MPC assignments"; first found in QEngine's mpcsurface).
+// They switch at once, with no overlay. Used when the direct route (below) isn't available. Project opens
 // Project 1 from any other mode and toggles 1 <-> 2 when pressed again. The other modes
 // have no button and go through the overlay.
 static u8 mode_button(int mode) {
@@ -791,8 +799,17 @@ static void press_mode_button(int mode) {
 	say(m);
 }
 
+static int qm_ready(void);    // below (MPC OS 3.11)
+static void qm_request(int v); // below
+static int qm_enum_of(int mode); // below
 static void select_mode(int mode) {
 	char m[96];
+	if (mode >= 1 && mode <= NMODES && qm_ready()) { // MPC's own setMode: any mode, no overlay
+		qm_request(qm_enum_of(mode));
+		snprintf(m, sizeof m, "qlink mode %d: set directly (MPC mode %d)", mode, qm_enum_of(mode));
+		say(m);
+		return;
+	}
 	if (mode_button(mode) && can_select()) {
 		if (qlink_held) {
 			say("qlink mode: the Q-Link button is held on the MPC; not touching it");
@@ -956,8 +973,13 @@ static void qlink(const char *arg) {
 		}
 }
 
+static void qm_command(const char *arg); // below (prototype)
 static void run(const char *c) {
 	char m[160];
+	if (prefix(c, "qmode ")) {
+		qm_command(c + 6);
+		return;
+	}
 	if (prefix(c, "qlink ")) {
 		qlink(c + 6);
 		return;
@@ -1256,6 +1278,189 @@ static void start_relay(void) {
 	if (!relay_port_up()) say("the relay's MIDI port didn't appear; Q-Links turn through the add-in");
 }
 
+// ----------------------------------------------- Q-Link mode, direct (MPC OS 3.11 only) ---
+// MPC keeps the Q-Link mode in one property of its QLinkModeController (controller + 0x68), an
+// enum 0-14: Screen, Project 1, Project 2, Program (Track), PadScene, PadParameter, Track FX,
+// MIDI, Volume (ClipGridLevel), Pan, Send 1-4, Step Sequencer. The overlay's tiles, the mode
+// notes, MIDI Learn and project load all change it through the property's setter, on MPC's main
+// thread ("MPC 3 Main", JUCE's message thread). Found in the 3.11 binary (Ghidra project in
+// ~/src/mpc/ghidra; docs/findings/FINDINGS.md).
+//
+//   * Reading: the setter's first 16 bytes are replaced by a jump here (an inline hook). The
+//     controller's own functions call it at project load, which shows the property; from then
+//     on every change, whoever makes it, updates st.mode. The overwritten instructions run in a
+//     trampoline (its adrp rewritten as a literal load) that jumps back into the setter.
+//   * Setting: QLinkModeController::setMode(this, &mode), MPC's own (it also guards Step
+//     Sequencer), called at the top of the main thread's event loop: while that thread waits in
+//     poll(), qm_wake is in its set, so a request wakes it and the call runs between MPC's
+//     tasks. Called from anywhere else (inside libinput's read, say) the Q-Links don't follow
+//     and MPC can crash later (measured).
+//
+// Addresses are this build's: nothing is patched unless /etc/version is QM_BUILD and every
+// function starts with the instructions checked here. Then the overlay route below takes over.
+#define QM_BUILD "20261129170449"
+#define QM_PROP_SET 0x1e25880ul    // Property<QLinkMode>::set(prop, int)  (Ghidra 0x1f25880)
+#define QM_SET_MODE 0x1e63960ul    // QLinkModeController::setMode(this, const int *)  (Ghidra 0x1f63960)
+#define QM_CTRL_CODE 0x1e639e0ul   // the controller's own small functions that call the setter...
+#define QM_CTRL_CODE_END 0x1e63cd8ul // ...including the project-load listener (0x1e63ca0)
+#define QM_PROP_OFF 0x68
+#define QM_ADRP_PAGE 0x80a3000ul // what the setter's adrp (its 3rd instruction) computes
+static const unsigned QM_PROP_SET_INS[4] = {0xd503233f, 0xd101c3ff, 0xd00313e2, 0xf9442c42};
+static const unsigned QM_SET_MODE_INS[4] = {0xd503233f, 0xa9be7bfd, 0x910003fd, 0xa90153f3};
+// Sidekick's mode numbers (1-15, the overlay's tiles in order: web/src/lib/modes.ts) <-> MPC's enum.
+static const signed char QM_ENUM_OF[NMODES + 1] = {-1, 8, 10, 12, 1, 3, 4, 7, 14, 9, 11, 13, 2, 6, 5, 0};
+static const signed char QM_MODE_OF[15] = {15, 4, 12, 5, 6, 14, 13, 7, 1, 9, 2, 10, 3, 11, 8};
+static int qm_enum_of(int mode) { return QM_ENUM_OF[mode]; }
+extern unsigned long getauxval(unsigned long);
+extern void *mmap(void *, usize, int, int, int, long);
+extern int mprotect(void *, usize, int);
+extern long syscall(long, ...);
+extern int getpid(void);
+static unsigned long qm_base;
+static void (*qm_prop_set_orig)(long, int);
+static void (*qm_set_mode)(long, const int *);
+static volatile long qm_prop; // the controller's mode property, once project load shows it
+static int qm_wake = -1;      // eventfd in the main thread's poll set
+static volatile int qm_pending; // MPC enum + 1, 0 = none
+
+// Make freshly written code visible to the instruction fetch (no compiler-rt here).
+static void qm_flush(void *start, void *end) {
+	for (unsigned long a = (unsigned long)start & ~63ul; a < (unsigned long)end; a += 64)
+		__asm__ volatile("dc cvau, %0" ::"r"(a) : "memory");
+	__asm__ volatile("dsb ish" ::: "memory");
+	for (unsigned long a = (unsigned long)start & ~63ul; a < (unsigned long)end; a += 64)
+		__asm__ volatile("ic ivau, %0" ::"r"(a) : "memory");
+	__asm__ volatile("dsb ish\n\tisb" ::: "memory");
+}
+
+static void qm_prop_set_hook(long prop, int value) {
+	if (!qm_prop) {
+		unsigned long lr = (unsigned long)__builtin_return_address(0);
+		if (lr >= qm_base + QM_CTRL_CODE && lr < qm_base + QM_CTRL_CODE_END) {
+			qm_prop = prop;
+			say("qmode: found the Q-Link mode; switching modes directly");
+		}
+	}
+	if (prop == qm_prop && value >= 0 && value < 15) {
+		int m = QM_MODE_OF[value];
+		if (__atomic_exchange_n(&st.mode, m, __ATOMIC_ACQ_REL) != m) {
+			char msg[64];
+			snprintf(msg, sizeof msg, "qlink mode is now %d (MPC mode %d)", m, value);
+			say(msg);
+		}
+	}
+	qm_prop_set_orig(prop, value);
+}
+
+// Replace the first 4 instructions of fn with a jump to hook; returns a trampoline that runs
+// them (an adrp at index adrp_at is turned into a literal load of its value) and jumps back.
+static void *qm_patch(unsigned long fn, int adrp_at, unsigned long adrp_value, void *hook) {
+	unsigned *code = (unsigned *)fn;
+	unsigned *t = mmap(0, 4096, 3, 0x22, -1, 0); // RW, private anonymous
+	if (t == (void *)-1l) return 0;
+	for (int i = 0; i < 4; i++) t[i] = code[i];
+	if (adrp_at >= 0) t[adrp_at] = 0x58000000u | ((unsigned)(8 - adrp_at) << 5) | (code[adrp_at] & 31); // ldr xN, t[8]
+	t[4] = 0x58000000u | (6u << 5) | 16; // ldr x16, t[10]
+	t[5] = 0xd61f0200u;                  // br x16
+	t[6] = t[7] = 0xd503201fu;           // nop
+	*(unsigned long *)(t + 8) = adrp_value;
+	*(unsigned long *)(t + 10) = fn + 16;
+	if (mprotect(t, 4096, 5) != 0) return 0; // RX
+	qm_flush(t, t + 12);
+	unsigned long page = fn & ~4095ul;
+	if (mprotect((void *)page, 8192, 7) != 0) return 0;
+	code[0] = 0x58000050u; // ldr x16, #8
+	code[1] = 0xd61f0200u; // br x16
+	*(unsigned long *)(code + 2) = (unsigned long)hook;
+	mprotect((void *)page, 8192, 5);
+	qm_flush(code, code + 4);
+	return t;
+}
+
+static int qm_matches(unsigned long fn, const unsigned *expect) {
+	for (int i = 0; i < 4; i++)
+		if (((unsigned *)fn)[i] != expect[i]) return 0;
+	return 1;
+}
+
+// Runs in the constructor, before MPC starts any thread.
+static void qm_install(void) {
+	char fw[32];
+	first_line("/etc/version", fw, sizeof fw);
+	if (!same(fw, QM_BUILD)) return; // another build: the overlay route
+	unsigned long base = getauxval(3 /* AT_PHDR */) - 64;
+	if (*(unsigned *)base != 0x464c457fu) {
+		say("qmode: program header not where expected; not hooking");
+		return;
+	}
+	if (!qm_matches(base + QM_PROP_SET, QM_PROP_SET_INS) || !qm_matches(base + QM_SET_MODE, QM_SET_MODE_INS)) {
+		say("qmode: MPC's Q-Link mode code isn't as expected; not hooking");
+		return;
+	}
+	qm_wake = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+	if (qm_wake < 0) return;
+	qm_base = base;
+	qm_set_mode = (void (*)(long, const int *))(base + QM_SET_MODE);
+	void *t = qm_patch(base + QM_PROP_SET, 2, base + QM_ADRP_PAGE, (void *)qm_prop_set_hook);
+	if (!t) {
+		say("qmode: couldn't patch MPC's Q-Link mode setter; not hooking");
+		qm_set_mode = 0;
+		return;
+	}
+	qm_prop_set_orig = (void (*)(long, int))t;
+	say("qmode: hooked MPC's Q-Link mode setter");
+}
+
+static int qm_ready(void) { return qm_prop && qm_set_mode && qm_wake >= 0 && st.control; }
+
+// On the main thread, at the top of its loop (qm_main_poll).
+static void qm_run_pending(void) {
+	int p = __atomic_exchange_n(&qm_pending, 0, __ATOMIC_ACQ_REL);
+	if (!p || !qm_prop) return;
+	int v = p - 1;
+	qm_set_mode(qm_prop - QM_PROP_OFF, &v);
+}
+
+static __thread int qm_is_main = -1;
+// poll() on the main thread: also wait on qm_wake, and run a pending request when it fires.
+// Returns -2 for any other thread (the caller polls as usual).
+static int qm_main_poll(struct pollfd *fds, nfds_t n, int ms) {
+	if (qm_wake < 0) return -2;
+	if (qm_is_main < 0) qm_is_main = syscall(178 /* gettid */) == getpid();
+	if (!qm_is_main || n >= 63) return -2;
+	qm_run_pending();
+	struct pollfd all[64];
+	for (nfds_t i = 0; i < n; i++) all[i] = fds[i];
+	all[n].fd = qm_wake, all[n].events = POLLIN, all[n].revents = 0;
+	int r = r_poll(all, n + 1, ms);
+	if (r > 0 && all[n].revents) {
+		unsigned long v;
+		r_read(qm_wake, &v, 8);
+		qm_run_pending();
+		r--;
+	}
+	for (nfds_t i = 0; i < n; i++) fds[i].revents = all[i].revents;
+	return r;
+}
+
+// Ask the main thread to switch to MPC enum value v (0-14).
+static void qm_request(int v) {
+	__atomic_store_n(&qm_pending, v + 1, __ATOMIC_RELEASE);
+	unsigned long one = 1;
+	r_write(qm_wake, &one, 8);
+}
+
+// qmode <0-14>: MPC's enum directly (development).
+static void qm_command(const char *arg) {
+	int v = 0;
+	while (*arg >= '0' && *arg <= '9') v = v * 10 + (*arg++ - '0');
+	if (!qm_ready() || v > 14) {
+		say("qmode: not ready");
+		return;
+	}
+	qm_request(v);
+}
+
 __attribute__((constructor)) static void on_load(void) {
 	resolve();
 	char exe[256];
@@ -1271,6 +1476,7 @@ __attribute__((constructor)) static void on_load(void) {
 		if (info.fname[i] == '/') last = i;
 	}
 	addin_dir[last > 0 ? last : 0] = 0;
+	qm_install();
 	install_script();
 	start_relay();
 }

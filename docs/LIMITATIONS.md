@@ -25,8 +25,8 @@ Target: MPC Live III, MPC OS 3.10.1.12. Each limit has its source (tags as in
 | The panel map can change with firmware | Injection could press the wrong button after an update | Switching only on tested firmware and device (`untested_firmware=1` to override); reading the bank works everywhere |
 | The app handles one MIDI message per read **[dv]** | Bursts of injected messages were dropped | The add-in delivers injected bytes one message per read |
 | Knob turns count only after the touch registers **[dv]** | Turns sent with the touch are lost | Touch, wait 120 ms, then turn |
-| 9 of 15 Q-Link modes have no button **[dv]** | Volume, Pan, Sends, MIDI, Step Seq, Track FX switch through the overlay (visible, ~0.8 s, ≥2 s apart) | One G2 mode-button notes for the other 6 |
-| No message reports the Q-Link mode **[dv]** | Mode changes off the overlay aren't seen by the add-in | The page recognises the mode from the Q-Link names |
+| 9 of 15 Q-Link modes have no button **[dv]** | Volume, Pan, Sends, MIDI, Step Seq, Track FX switch through the overlay (visible, ~0.8 s, ≥2 s apart) | On MPC OS 3.11: MPC's own mode setter, every mode at once (FINDINGS, "MPC OS 3.11"). Other builds: the shared-table mode notes for 6, the overlay for 9 |
+| No message reports the Q-Link mode **[dv]** | Mode changes off the overlay aren't seen by the add-in | On MPC OS 3.11 the add-in hooks MPC's mode setter and sees every change. Otherwise the page recognises the mode from the Q-Link names |
 | Project 2, Track FX and Screen can all show empty Q-Links **[dv]** | Their names can't tell them apart | Keep the add-in's mode if it fits, else highlight none |
 | Taps land on whatever is under them; the overlay opens late on some screens **[dv]** | A blind tap could press something else (once switched to Pad Mixer) | Tap only after the script reports the "Q-Links" popup; release without tapping otherwise |
 | `/dev/fb0` is blank **[dv]** | No cheap screenshot of the MPC screen | DRM capture works [xv: REM]; not used |
