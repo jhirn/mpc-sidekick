@@ -149,3 +149,14 @@ metadata, `0.1.0-beta+1a2b3c4`).
    uninstall and reinstall once.
 4. Tag `v<VERSION>` (`v0.1.0-beta`), push the tag, and attach the zip to a GitHub release with
    the changelog section as its notes; mark pre-releases as such.
+
+## To do
+
+- **Test on emulated MPCs, not just a real one.** Today a change is only checked against the
+  simulator (`mise run dev`: the real controller script, a fake MPC) and then on one Live III.
+  Run Akai's real `MPC` program from a firmware update image under emulation instead, so
+  installs, the add-in's hooks and the relay can be tested without a device, and on models and
+  firmware we don't own (Live II, One, X, Force, newer MPC OS). Prior art to build on: Open MPC's
+  `modeslot/real_mpc_test.sh` (unpacks an update image and runs its `MPC` under qemu user-mode
+  emulation with an add-in preloaded) and the `open-mpc/mpc-compat-tests` suite. The screen,
+  touchscreen and panel MIDI would need stand-ins.
