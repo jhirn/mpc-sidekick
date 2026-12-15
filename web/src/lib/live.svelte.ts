@@ -4,7 +4,7 @@
 import { needsPairing, post } from "./api";
 import { bankLayout } from "./modes";
 import { resolveMode } from "./modeGuess";
-import { bankOf, bankQLinks, LIVE_ONE } from "./qlinkLayout";
+import { bankOf, bankQLinks, LIVE_ONE, usedBanks } from "./qlinkLayout";
 import { validQlinkIndex } from "./qlink";
 import type { MpcState, Panel, Payload } from "./types";
 
@@ -48,11 +48,23 @@ class Live {
   mode = $derived.by(() => {
     if (!this.panel) return null;
     if (this.pendingMode !== null) return this.pendingMode;
+    // Exact (MPC OS 3.11): the names lag a switch by a moment and would flash the old mode.
+    if (this.panel.mode_exact && Number.isInteger(this.panel.mode)) return this.panel.mode;
     const names = this.mpc?.qlinks?.map((q) => q.n ?? "");
     return resolveMode(names, this.mpc?.track?.name ?? "", this.panel.mode);
   });
   /** The current mode's bank layout (in Screen mode, the MPC screen's). */
   layout = $derived(bankLayout(this.mode, this.mpc?.mode));
+  /** Banks (0-3) with at least one Q-Link in use. Volume, Pan and the Sends page by track, 16
+   *  to a bank, so a small project has one; the MPC ignores the bank button there. */
+  usedBanks = $derived(
+    usedBanks(
+      (this.mpc?.qlinks ?? []).map((q) => q?.n),
+      this.layout,
+    ),
+  );
+  /** More than one bank to switch between. */
+  multiBank = $derived(this.usedBanks.size > 1);
   showModes = $derived(!!this.panel && (this.panel.can_select_mode || Number.isInteger(this.panel.mode)));
 
   // ---- connection internals
@@ -126,10 +138,12 @@ class Live {
   }
 
   selectBank(bank: number) {
+    if (this.mpc?.qlinks && !this.usedBanks.has(bank)) return; // nothing there to switch to
     this.bank = bank;
     if (this.canSelectBank) this.send("bank-" + (bank + 1));
   }
   stepBank(dir: "next" | "prev") {
+    if (this.mpc?.qlinks && !this.multiBank) return;
     if (this.canSelectBank) return this.send(dir === "next" ? "bank-next" : "bank-prev");
     const n = LIVE_ONE.banks;
     this.bank = ((this.bank ?? 0) + (dir === "next" ? 1 : n - 1)) % n;

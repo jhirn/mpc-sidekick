@@ -1,6 +1,6 @@
-import { expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { bankLayout } from "./modes";
-import { bankOf, bankQLinks, gridCell, knobCell, SCREEN_GRID } from "./qlinkLayout";
+import { bankOf, bankQLinks, gridCell, knobCell, SCREEN_GRID, usedBanks } from "./qlinkLayout";
 
 const oneBased = (a: number[]) => a.map((i) => i + 1);
 
@@ -38,4 +38,21 @@ test("knob layout: each bank a column in knob order; row banks transposed", () =
   expect(knobCell("row", 15)).toEqual({ row: 3, col: 3 });
   // Column mode already matches the screen.
   for (let i = 0; i < 16; i++) expect(knobCell("column", i)).toEqual(gridCell(i));
+});
+
+describe("usedBanks", () => {
+  const names = (named: number[]) => Array.from({ length: 16 }, (_, i) => (named.includes(i) ? `Q${i + 1}` : ""));
+  test("a small project in Volume mode: one track, one bank", () => {
+    expect([...usedBanks(names([0]), "row")]).toEqual([0]);
+  });
+  test("Screen mode: every bank", () => {
+    expect([...usedBanks(names([...Array(16).keys()]), "row")]).toEqual([0, 1, 2, 3]);
+  });
+  test("by column: a bank is a column", () => {
+    expect([...usedBanks(names([0, 4, 8]), "column")]).toEqual([0]);
+    expect([...usedBanks(names([1, 3]), "column")]).toEqual([1, 3]);
+  });
+  test("nothing assigned: no banks", () => {
+    expect(usedBanks(names([]), "row").size).toBe(0);
+  });
 });

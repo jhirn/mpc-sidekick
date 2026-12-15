@@ -116,6 +116,7 @@ def run():
     p = panel(s)
     check(bool(p), "the add-in reports (panel.json)")
     check(p.get("can_select_mode") is True, "mode switching is available")
+    check(p.get("mode_exact") is True, "the mode is MPC's own (exact, MPC OS 3.11)")
     check(p.get("can_select_bank") is True, "bank switching is available")
     check(not popup(s), f"no popup open ({popup(s)!r})")
     if failures:

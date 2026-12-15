@@ -16,6 +16,8 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
   any other). It also sees every mode change, from the page, the overlay or the mode buttons, so
   the mode Sidekick shows is exact. Other builds keep the overlay route.
 - MPC OS 3.11 (build 20261129170449) is a tested firmware.
+- The bank buttons are disabled, and empty columns or rows don't select a bank, when the mode has
+  only one bank in use (Volume, Pan and the Sends page by track, 16 to a bank).
 - `mise run mpc:test`: a regression test of the base use cases on a real MPC (all Q-Link modes,
   banks, a turn, a fast mixed sequence, no stuck popup, nothing undelivered in the add-in's log).
 

@@ -11,10 +11,10 @@
   <section class="flex min-h-0 min-w-0 flex-1 flex-col gap-1.5" aria-label="Q-Links">
     <QLinkGrid />
     <div class="grid grid-cols-2 gap-1.5 phone:hidden short:hidden">
-      <PressButton title={bankHint} onclick={() => live.stepBank("prev")}>
+      <PressButton title={bankHint} disabled={!live.multiBank} onclick={() => live.stepBank("prev")}>
         ◀ {live.canSelectBank ? "Bank" : "Highlight Bank"}
       </PressButton>
-      <PressButton title={bankHint} onclick={() => live.stepBank("next")}>
+      <PressButton title={bankHint} disabled={!live.multiBank} onclick={() => live.stepBank("next")}>
         {live.canSelectBank ? "Bank" : "Highlight Bank"} ▶
       </PressButton>
     </div>

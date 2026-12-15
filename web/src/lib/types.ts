@@ -19,6 +19,8 @@ export interface Panel {
   bank: number | null; // 1-4
   can_select_bank: boolean;
   mode: number | null; // 1-15, see MODES
+  /** The mode is MPC's own (the add-in hooks its mode setter, MPC OS 3.11): no guessing needed. */
+  mode_exact?: boolean;
   can_select_mode: boolean;
 }
 export interface Payload {

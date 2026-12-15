@@ -714,6 +714,7 @@ static int can_select(void) { return st.inject_ok && panel_in >= 0 && st.bank; }
 static int qm_ready(void); // below (MPC OS 3.11)
 static int can_select_mode(void) { return qm_ready() || (can_select() && touch_ep >= 0); }
 
+static int qm_exact(void); // below (MPC OS 3.11): 1 when the mode comes from MPC's own setter
 static void write_status(void) {
 	char b[700], bankstr[8] = "null", modestr[8] = "null";
 	if (st.bank) snprintf(bankstr, sizeof bankstr, "%d", st.bank);
@@ -722,12 +723,12 @@ static void write_status(void) {
 	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"device\":\"%s\",\"tested\":%s,\"control\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
-	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"can_select_mode\":%s,\"t\":%ld}\n",
+	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"t\":%ld}\n",
 	                 VERSION, st.fw, st.device, st.tested ? "true" : "false", st.control ? "true" : "false",
 	                 panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
 	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr,
-	                 can_select() ? "true" : "false", modestr, can_select_mode() ? "true" : "false", now_ms());
+	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false", now_ms());
 	int fd = r_open(STATUS_FILE ".tmp", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (fd < 0) return;
 	r_write(fd, b, (usize)n);
@@ -1424,6 +1425,7 @@ static void qm_install(void) {
 }
 
 static int qm_ready(void) { return qm_prop && qm_set_mode && qm_wake >= 0 && st.control; }
+static int qm_exact(void) { return qm_prop != 0; }
 
 // On the main thread, at the top of its loop (qm_main_poll).
 static void qm_run_pending(void) {

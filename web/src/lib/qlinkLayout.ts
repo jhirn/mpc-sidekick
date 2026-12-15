@@ -29,6 +29,13 @@ export const gridCell = (i: number) => ({ row: 3 - Math.floor(i / 4), col: i % 4
 /** (2) The Q-Links of bank b (0 = A), in the order the controller's knobs turn them. */
 export const bankQLinks = (layout: BankLayout, bank: number) =>
   layout === "row" ? [0, 1, 2, 3].map((k) => bank * 4 + k) : [3, 2, 1, 0].map((r) => r * 4 + bank);
+/** The banks (0-3) with at least one named Q-Link. Volume, Pan and the Sends page by track, 16
+ *  to a bank, so a small project has only one; the MPC ignores the bank button there. */
+export function usedBanks(names: (string | undefined)[], layout: BankLayout): Set<number> {
+  const used = new Set<number>();
+  for (let b = 0; b < 4; b++) if (bankQLinks(layout, b).some((i) => names[i])) used.add(b);
+  return used;
+}
 /** (2) The bank (0-3) Q-Link i belongs to. */
 export const bankOf = (layout: BankLayout, i: number) => (layout === "row" ? Math.floor(i / 4) : i % 4);
 

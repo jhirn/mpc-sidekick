@@ -203,6 +203,7 @@ type panelStatus struct {
 	Bank          *int   `json:"bank"`
 	CanSelectBank bool   `json:"can_select_bank"`
 	Mode          *int   `json:"mode"`
+	ModeExact     bool   `json:"mode_exact"` // the add-in reads the mode from MPC's own setter (MPC OS 3.11)
 	CanSelectMode bool   `json:"can_select_mode"`
 }
 
