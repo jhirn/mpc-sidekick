@@ -9,23 +9,29 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+## [0.2.0-beta] - 2026-12-15
+
+Security, reworked around MPC Gateway. Tested on an MPC Live III with MPC OS 3.10.1 (build
+20261106132031), with MPC Gateway installed.
+
 ### Added
 
-- MPC Gateway serves Sidekick under its own address, at `https://<device>/sidekick/`, instead of
-  on a port of its own (`ADDIN_WEB_PATH`). The page uses relative URLs, so
+- **Sidekick behind MPC Gateway at its own address:** `https://<device>/sidekick/`, on the
+  gateway's HTTPS and password, instead of a port of its own (`ADDIN_WEB_PATH`). Plain
   `http://<device>:6740/` works as before.
 - **HTTPS only** (Settings > Security): Sidekick then only answers through MPC Gateway, and plain
   HTTP is sent to the gateway's address. It can only be turned on through the gateway, it stands
   aside while the gateway isn't installed, and `relay.sh https-off` turns it off over SSH.
-
-- A yellow warning triangle, top left, when the page is opened over plain HTTP from another
-  device: Sidekick is unprotected, with a link to set up MPC Gateway.
+- **A warning when unprotected:** a yellow triangle, top left, while the page is open over plain
+  HTTP from another device, with a link to set up MPC Gateway.
 
 ### Changed
 
 - The Pairing tab in Settings is now **Security**, with pairing and HTTPS only.
-- Pairing applies through MPC Gateway too (before, the gateway counted as the MPC itself and
-  skipped it). Through the gateway the pairing cookie is `Secure` and kept to `/sidekick/`.
+- **Pairing applies through MPC Gateway too** (before, the gateway counted as the MPC itself and
+  skipped it), so a gateway left on its default password is still guarded. Through the gateway
+  the pairing cookie is `Secure` and kept to `/sidekick/`.
+- The release zip carries the licence (`LICENSE`).
 
 ### Fixed
 
@@ -80,5 +86,6 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short:
 - After a cold boot the MPC app restarts once (Open MPC's Addin Restore) before add-ins,
   Sidekick included, are running.
 
-[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.1.0-beta...HEAD
+[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.2.0-beta...HEAD
+[0.2.0-beta]: https://github.com/jhirn/mpc-sidekick/compare/v0.1.0-beta...v0.2.0-beta
 [0.1.0-beta]: https://github.com/jhirn/mpc-sidekick/releases/tag/v0.1.0-beta
