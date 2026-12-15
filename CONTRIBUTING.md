@@ -160,3 +160,12 @@ metadata, `0.1.0-beta+1a2b3c4`).
   `modeslot/real_mpc_test.sh` (unpacks an update image and runs its `MPC` under qemu user-mode
   emulation with an add-in preloaded) and the `open-mpc/mpc-compat-tests` suite. The screen,
   touchscreen and panel MIDI would need stand-ins.
+- **Move the hacks into a shared runtime that Sidekick depends on.** Everything Sidekick does
+  inside the MPC process (`addin/panel.c`: front-panel button and LED injection, Q-Link bank and
+  mode switching through the touchscreen, and any later screen hacks) belongs in one small
+  add-in that other control surfaces use too, instead of each shipping its own copies of the
+  same hooks. It would expose verbs (`qlink bank`, `qlink mode`, `press`, `tap`, events) on a
+  socket; Sidekick's relay becomes its first client, and the catalog's `depends` installs it
+  along with Sidekick. Proposal, shared with joekays (OXI 16):
+  https://gist.github.com/jhirn/dcb476aa91118735b7355d6570f56a51 . MPC Remote and MPC Commander
+  (jacob-sabella) have overlapping button and touch injection.
