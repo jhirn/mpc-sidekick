@@ -622,21 +622,33 @@ static int panel_index(struct pollfd *fds, nfds_t n) {
 }
 
 // Poll the caller's fds plus our eventfd. When the eventfd fires, report the panel fd as
-// readable, so the app reads it and gets the queued bytes from read() above.
+// readable, so the app reads it and gets the queued bytes from read() above. On MPC's main
+// thread the direct Q-Link mode route's eventfd is in the set too (qm_main_fd), so a mode
+// request is served here when that thread is the one waiting on the panel.
 #define MAXPOLL 32
+static int qm_main_fd(void);    // below (MPC OS 3.11): its eventfd on the main thread, else -1
+static void qm_main_fired(void); // below: clear it and run the pending request
 static int hooked_poll(struct pollfd *fds, nfds_t n, int idx, const struct timespec *ts, const void *ss, int ms) {
 	st.polls_hooked++;
+	int qfd = qm_main_fd();
 	for (;;) {
 		if (q_has()) {
 			for (nfds_t i = 0; i < n; i++) fds[i].revents = 0;
 			fds[idx].revents = POLLIN;
 			return 1;
 		}
-		struct pollfd l[MAXPOLL + 1];
+		struct pollfd l[MAXPOLL + 2];
 		for (nfds_t i = 0; i < n; i++) l[i] = fds[i];
 		l[n].fd = wake_fd, l[n].events = POLLIN, l[n].revents = 0;
-		int r = ts || ss || ms == -2 ? r_ppoll(l, n + 1, ts, ss) : r_poll(l, n + 1, ms);
+		nfds_t extra = 1;
+		if (qfd >= 0) l[n + 1].fd = qfd, l[n + 1].events = POLLIN, l[n + 1].revents = 0, extra = 2;
+		int r = ts || ss || ms == -2 ? r_ppoll(l, n + extra, ts, ss) : r_poll(l, n + extra, ms);
 		for (nfds_t i = 0; i < n; i++) fds[i].revents = l[i].revents;
+		if (r > 0 && extra == 2 && (l[n + 1].revents & POLLIN)) {
+			qm_main_fired();
+			r--;
+			if (r == 0) continue; // only the mode request: wait on
+		}
 		if (r <= 0 || !(l[n].revents & POLLIN)) return r;
 		r--; // our eventfd counted
 		if (q_has()) {
@@ -659,13 +671,13 @@ int ppoll(struct pollfd *fds, nfds_t n, const struct timespec *ts, const void *s
 static int qm_main_poll(struct pollfd *fds, nfds_t n, int ms); // below (prototype)
 int poll(struct pollfd *fds, nfds_t n, int ms) {
 	resolve();
+	int idx = n <= MAXPOLL ? panel_index(fds, n) : -1;
+	if (idx >= 0) return hooked_poll(fds, n, idx, 0, 0, ms < 0 ? -1 : ms); // the panel first
 	if (ms != 0) {
 		int r = qm_main_poll(fds, n, ms);
 		if (r != -2) return r;
 	}
-	int idx = n <= MAXPOLL ? panel_index(fds, n) : -1;
-	if (idx < 0) return r_poll(fds, n, ms);
-	return hooked_poll(fds, n, idx, 0, 0, ms < 0 ? -1 : ms);
+	return r_poll(fds, n, ms);
 }
 
 // Fortified callers (_FORTIFY_SOURCE) use these.
@@ -1441,6 +1453,19 @@ static int qm_main_poll(struct pollfd *fds, nfds_t n, int ms) {
 	}
 	for (nfds_t i = 0; i < n; i++) fds[i].revents = all[i].revents;
 	return r;
+}
+
+static int qm_main_fd(void) {
+	if (qm_wake < 0) return -1;
+	if (qm_is_main < 0) qm_is_main = syscall(178 /* gettid */) == getpid();
+	if (!qm_is_main) return -1;
+	qm_run_pending(); // a request that came in while this thread was busy
+	return qm_wake;
+}
+static void qm_main_fired(void) {
+	unsigned long v;
+	r_read(qm_wake, &v, 8);
+	qm_run_pending();
 }
 
 // Ask the main thread to switch to MPC enum value v (0-14).

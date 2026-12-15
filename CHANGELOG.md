@@ -16,6 +16,8 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
   any other). It also sees every mode change, from the page, the overlay or the mode buttons, so
   the mode Sidekick shows is exact. Other builds keep the overlay route.
 - MPC OS 3.11 (build 20261129170449) is a tested firmware.
+- `mise run mpc:test`: a regression test of the base use cases on a real MPC (all Q-Link modes,
+  banks, a turn, a fast mixed sequence, no stuck popup, nothing undelivered in the add-in's log).
 
 ## [0.2.0-beta] - 2026-12-15
 

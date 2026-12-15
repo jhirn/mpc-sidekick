@@ -262,6 +262,10 @@ run = "ssh $MPC_HOST \"cat /dev/shm/mpc-sidekick/panel.json; journalctl -u acvs 
 description = "Catalog Q-Link layouts: bank A, turn the 2nd knob on each screen/mode; prints row or column (docs/qlink-layouts.md)"
 run = "ssh $MPC_HOST sh -s < tools/qlink-probe.sh"
 
+[tasks."mpc:test"]
+description = "Regression test of the base use cases on the MPC: Q-Link modes, banks, a turn, no stuck popup (changes the Q-Link mode and bank)"
+run = "python3 tools/device_test.py"
+
 [tasks."mpc:panel-cmd"]
 description = "Send the panel add-in a command, e.g. 'qlink mode 15', 'trace 1', 'hold 300' or 'raw 90 00 7f'"
 usage = 'arg "<cmd>..." var=#true'
