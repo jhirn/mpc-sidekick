@@ -21,7 +21,7 @@
   ];
   onMount(async () => {
     try {
-      const r = await fetch("/pair", { cache: "no-store" });
+      const r = await fetch("pair", { cache: "no-store" });
       if (!r.ok) return;
       const p = (await r.json()) as { mode: PairMode; paired: boolean };
       pairMode = p.mode;
@@ -35,7 +35,7 @@
       return;
     }
     pairError = "";
-    const r = await post("/pair/mode", { mode: next, label: deviceLabel() }).catch(() => null);
+    const r = await post("pair/mode", { mode: next, label: deviceLabel() }).catch(() => null);
     if (!r?.ok) {
       pairError = r ? (((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`) : "The MPC didn't answer.";
       e.currentTarget.value = pairMode;
@@ -56,7 +56,7 @@
     return "Browser";
   }
   async function unpair() {
-    await post("/pair/forget").catch(() => {});
+    await post("pair/forget").catch(() => {});
     location.reload();
   }
 

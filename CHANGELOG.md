@@ -9,6 +9,12 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+### Added
+
+- MPC Gateway serves Sidekick under its own address, at `https://<device>/sidekick/`, instead of
+  on a port of its own (`ADDIN_WEB_PATH`). The page uses relative URLs, so
+  `http://<device>:6740/` works as before.
+
 ## [0.1.0-beta] - 2026-12-14
 
 First public beta. Tested on an MPC Live III with MPC OS 3.10.1 (build 20261106132031).

@@ -80,7 +80,7 @@ class Live {
   // ---------------------------------------------------------------- commands
   async send(action: string, args: Record<string, string> = {}) {
     try {
-      const r = await post("/cmd", { a: action, ...args });
+      const r = await post("cmd", { a: action, ...args });
       if (r.status === 401) return void this.pairingNeeded();
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) {
@@ -201,7 +201,7 @@ class Live {
   }
   private connect() {
     if (!window.EventSource) return void this.poll();
-    const es = (this.es = new EventSource("/events"));
+    const es = (this.es = new EventSource("events"));
     es.onmessage = (e) => {
       try {
         this.apply(JSON.parse(e.data));
@@ -209,7 +209,7 @@ class Live {
     };
     es.onerror = () => {
       // A 401 looks like any other failure here: ask whether pairing is what's missing.
-      void fetch("/pair", { cache: "no-store" })
+      void fetch("pair", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((p) => p && p.mode !== "never" && !p.paired && this.pairingNeeded())
         .catch(() => {});
@@ -224,7 +224,7 @@ class Live {
   }
   private async poll() {
     try {
-      const r = await fetch("/state", { cache: "no-store" });
+      const r = await fetch("state", { cache: "no-store" });
       if (r.status === 401) return void this.pairingNeeded();
       if (!r.ok) throw new Error("HTTP " + r.status);
       this.apply(await r.json());

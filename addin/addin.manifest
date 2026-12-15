@@ -7,3 +7,4 @@ ADDIN_DONE="Open http://<local-ip>:6740 on any device on your network (<local-ip
 ADDIN_NETWORK=1
 ADDIN_WEB_PORT=6740
 ADDIN_WEB_PORT_SETTING=port
+ADDIN_WEB_PATH=/sidekick/

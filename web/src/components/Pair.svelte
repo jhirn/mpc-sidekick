@@ -31,7 +31,7 @@
     busy = true;
     error = "";
     try {
-      await send("/pair/start");
+      await send("pair/start");
       step = "code";
       code = "";
     } catch (e) {
@@ -45,7 +45,7 @@
     busy = true;
     error = "";
     try {
-      await send("/pair/finish", { code, label });
+      await send("pair/finish", { code, label });
       location.reload();
       return;
     } catch (err) {

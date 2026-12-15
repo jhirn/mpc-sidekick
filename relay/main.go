@@ -54,7 +54,8 @@ func main() {
 	log.Printf("sidekick %s listening on %s, sharing %s", version, *addr, *dir)
 	// Pairing is set in the page (Settings > Pairing; Never by default).
 	handler := r.withPairing(r.Handler(web), pairsPath(*dir), filepath.Join(*dir, "pairs.json"))
-	handler = protect(handler) // other websites: relay/guard.go
+	handler = protect(handler)     // other websites: relay/guard.go
+	handler = withWebPath(handler) // under MPC Gateway: relay/webpath.go
 	log.Fatal(http.ListenAndServe(*addr, handler))
 }
 

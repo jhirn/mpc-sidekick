@@ -12,6 +12,9 @@ const relay = process.env.SIDEKICK_RELAY ?? (mpc ? `http://${mpc}:6740` : "http:
 
 export default defineConfig({
   plugins: [svelte(), tailwindcss(), viteSingleFile()],
+  // Relative URLs everywhere: the page is served at http://<device>:6740/ and, behind MPC
+  // Gateway, at https://<device>/sidekick/ (relay/webpath.go). The API calls are relative too.
+  base: "./",
   build: {
     outDir: "../relay/web",
     emptyOutDir: true,
