@@ -39,7 +39,7 @@
   });
 </script>
 
-<Header onsettings={() => settingsDialog.open()} onstatus={showStatus} />
+<Header onsettings={() => settingsDialog.open()} onstatus={showStatus} onsecurity={() => settingsDialog.open("security")} />
 
 {#if live.connected && live.midiTrackOn && !trackWarningClosed}
   <div class="flex items-start gap-3 border-b border-banner-line bg-banner-bg px-3.5 py-2 text-[13px] text-banner-fg" role="note">

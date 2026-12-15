@@ -96,7 +96,8 @@
   }
 
   let dialog: HTMLDialogElement;
-  export function open() {
+  export function open(which?: "general" | "security") {
+    if (which) tab = which;
     dialog.showModal();
   }
   const row = "my-2.5 grid min-h-10 grid-cols-[minmax(0,1fr)_minmax(130px,1fr)] items-center gap-3 phone:grid-cols-1 phone:gap-1.5";
@@ -158,12 +159,6 @@
     <p class="text-xs text-dim">
       <b class="font-semibold text-fg">Once per device</b>: a device stays paired until you unpair it.
       <b class="font-semibold text-fg">Every reboot</b>: each MPC reboot unpairs every device.
-    </p>
-    <p class="mt-2 rounded-lg border border-line bg-bg p-2.5 text-xs text-dim">
-      Pairing helps, but it isn't a guarantee: it keeps out devices that haven't been paired, not someone determined.
-      The page isn't encrypted, so a device on the same network that captures traffic could copy a paired device's key.
-      At a gig, use a network of your own (a travel router or the iPad's hotspot). For a password and encryption, use
-      MPC Gateway (below).
     </p>
     {#if paired && pairMode !== "never"}
       <div class={row}>

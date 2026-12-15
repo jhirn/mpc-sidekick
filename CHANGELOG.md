@@ -18,6 +18,9 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
   HTTP is sent to the gateway's address. It can only be turned on through the gateway, it stands
   aside while the gateway isn't installed, and `relay.sh https-off` turns it off over SSH.
 
+- A yellow warning triangle, top left, when the page is opened over plain HTTP from another
+  device: Sidekick is unprotected, with a link to set up MPC Gateway.
+
 ### Changed
 
 - The Pairing tab in Settings is now **Security**, with pairing and HTTPS only.
