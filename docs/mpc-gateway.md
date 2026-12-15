@@ -27,4 +27,4 @@ both. On an iPad this is the same chore that made us leave HTTPS out of Sidekick
 
 To go back to Sidekick on its own, set `bind=0.0.0.0` again and restart the relay and the MPC app.
 
-Not yet tested end to end with Sidekick.
+Tested end to end on an MPC Live III (MPC OS 3.10.1), 2026-12-14.
