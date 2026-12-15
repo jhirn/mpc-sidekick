@@ -75,13 +75,13 @@ func TestPairingWithACodeShownOnTheMPC(t *testing.T) {
 	if post(ipad, "/pair/mode", url.Values{"mode": {"device"}, "label": {"iPad"}}) != 200 {
 		t.Fatal("turn on")
 	}
-	if get(ipad, "/state") != 200 || get(stranger, "/state") != 401 || get(stranger, "/") != 200 {
+	if get(ipad, "/state") != 200 || get(stranger, "/state") != 403 || get(stranger, "/") != 200 {
 		t.Fatal("on: the iPad stays in, the stranger gets the page but no data")
 	}
 	if get(http.DefaultClient, "/state") != 200 {
 		t.Fatal("from the MPC itself (an SSH tunnel) no pairing is needed")
 	}
-	if post(stranger, "/pair/mode", url.Values{"mode": {"never"}}) != 401 {
+	if post(stranger, "/pair/mode", url.Values{"mode": {"never"}}) != 403 {
 		t.Fatal("only a paired device changes the mode")
 	}
 	// A second device pairs with the code from the MPC.
@@ -90,7 +90,7 @@ func TestPairingWithACodeShownOnTheMPC(t *testing.T) {
 	if post(phone, "/pair/start", nil) != 200 {
 		t.Fatal("start")
 	}
-	if post(phone, "/pair/finish", url.Values{"code": {"000000x"}}) != 401 {
+	if post(phone, "/pair/finish", url.Values{"code": {"000000x"}}) != 403 {
 		t.Fatal("a wrong code is refused")
 	}
 	if post(phone, "/pair/finish", url.Values{"code": {code()}, "label": {"Phone"}}) != 200 || get(phone, "/state") != 200 {
@@ -103,7 +103,7 @@ func TestPairingWithACodeShownOnTheMPC(t *testing.T) {
 		t.Fatal("a used code doesn't pair another device")
 	}
 	// Every reboot: everyone is unpaired, the one switching too, and pairs again (kept in tmpfs).
-	if post(ipad, "/pair/mode", url.Values{"mode": {"reboot"}}) != 200 || get(ipad, "/state") != 401 || get(phone, "/state") != 401 {
+	if post(ipad, "/pair/mode", url.Values{"mode": {"reboot"}}) != 200 || get(ipad, "/state") != 403 || get(phone, "/state") != 403 {
 		t.Fatal("switching to every reboot unpairs everyone")
 	}
 	post(ipad, "/pair/start", nil)
@@ -123,11 +123,11 @@ func TestPairingWithACodeShownOnTheMPC(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(keepDir, "pairs.json")); err != nil {
 		t.Fatal("moved to the addin folder")
 	}
-	if post(ipad, "/pair/forget", nil) != 200 || get(ipad, "/state") != 401 {
+	if post(ipad, "/pair/forget", nil) != 200 || get(ipad, "/state") != 403 {
 		t.Fatal("unpairing")
 	}
 	// Never again: pairing off, every pairing forgotten, open to everyone.
-	if post(phone, "/pair/mode", url.Values{"mode": {"never"}}) != 401 {
+	if post(phone, "/pair/mode", url.Values{"mode": {"never"}}) != 403 {
 		t.Fatal("the phone was unpaired by the switch to every reboot")
 	}
 	if post(http.DefaultClient, "/pair/mode", url.Values{"mode": {"never"}}) != 200 || get(stranger, "/state") != 200 {
@@ -171,7 +171,7 @@ func TestPairingAppliesThroughTheGateway(t *testing.T) {
 		}
 		return req
 	}
-	if rec := serve(h, viaGateway("GET", "/sidekick/state", "")); rec.Code != http.StatusUnauthorized {
+	if rec := serve(h, viaGateway("GET", "/sidekick/state", "")); rec.Code != http.StatusForbidden || rec.Header().Get("X-Sidekick-Pairing") != "required" {
 		t.Fatalf("unpaired through the gateway: %d", rec.Code)
 	}
 	tunnel := httptest.NewRequest("GET", "http://localhost:6740/state", nil)

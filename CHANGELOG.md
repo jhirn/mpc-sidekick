@@ -27,6 +27,11 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 - Pairing applies through MPC Gateway too (before, the gateway counted as the MPC itself and
   skipped it). Through the gateway the pairing cookie is `Secure` and kept to `/sidekick/`.
 
+### Fixed
+
+- "Pair this device first" and "wrong code" answer 403 instead of 401, so MPC Gateway's
+  password prompt doesn't come back while pairing.
+
 ## [0.1.0-beta] - 2026-12-14
 
 First public beta. Tested on an MPC Live III with MPC OS 3.10.1 (build 20261106132031).

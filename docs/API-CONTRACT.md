@@ -163,7 +163,8 @@ counters.
 **HTTP** (relay, `bind:port` from `sidekick.conf`, default `0.0.0.0:6740`; every path also under
 `/sidekick/`, where MPC Gateway mounts it). With pairing on
 (Settings > Security > Pairing: Never by default, Once per device, Every reboot) everything but the page
-and `/pair*` answers 401 until the browser is paired; requests from the MPC itself (loopback,
+and `/pair*` answers 403 with `X-Sidekick-Pairing: required` until the browser is paired (never
+401: MPC Gateway's Basic-auth login would take it as its password failing); requests from the MPC itself (loopback,
 an SSH tunnel) need no pairing, but requests through MPC Gateway (loopback with
 `X-Forwarded-*` headers) do. Through the gateway the cookie is `Secure` with `Path=/sidekick/`.
 
@@ -179,7 +180,7 @@ an SSH tunnel) need no pairing, but requests through MPC Gateway (loopback with
 | `POST /cmd a=qtwist\|qset …` | the script's `Twist` / `SetValue` directly |
 | `GET /pair` | `{"mode": "never"\|"device"\|"reboot", "paired"}` |
 | `POST /pair/start` | shows a 6-digit code on the MPC's screen (script command `pair`; at most one new code every 5 s) |
-| `POST /pair/finish code=&label=` | pairs this browser: a 10-year `sidekick_pair` cookie (HttpOnly, SameSite=Strict); 401 wrong code, 410 expired or used (2 min, 5 tries) |
+| `POST /pair/finish code=&label=` | pairs this browser: a 10-year `sidekick_pair` cookie (HttpOnly, SameSite=Strict); 403 wrong code, 410 expired or used (2 min, 5 tries) |
 | `POST /pair/forget` | unpairs this browser |
 | `GET /security` | `{"httpsOnly", "viaGateway", "gatewayInstalled"}` (Settings > Security > HTTPS only) |
 | `POST /security/https-only on=1\|0` | HTTPS only on or off. On only through MPC Gateway (409 otherwise). While on, and while the gateway is installed, requests from the network get a 302 to `https://<host>[:<gateway port>]/sidekick/<path>` (GET) or 403; the gateway and the MPC itself (SSH tunnels) still get through. `relay.sh https-off` turns it off |

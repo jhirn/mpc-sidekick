@@ -12,6 +12,10 @@ package main
 // the MPC itself (an SSH tunnel) need no pairing, but requests through MPC Gateway do: the
 // gateway's password says who knows it, pairing says which devices someone at the MPC approved.
 //
+// "Not paired" and "wrong code" answer 403 with X-Sidekick-Pairing: required, never 401: MPC
+// Gateway's login is HTTP Basic auth, and a browser that gets a 401 back takes it as its gateway
+// login failing and asks for the password again.
+//
 // Over plain HTTP, someone capturing traffic on the same Wi-Fi could copy a token. Through the
 // gateway the cookie is Secure (HTTPS only) and kept to /sidekick/, so it can't be.
 
@@ -63,6 +67,14 @@ type pairStore struct {
 	expires time.Time
 	tries   int
 	issued  time.Time
+}
+
+// notPaired answers 403 with the header the page looks for (never 401: see the top).
+func notPaired(w http.ResponseWriter, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Sidekick-Pairing", "required")
+	w.WriteHeader(http.StatusForbidden)
+	fmt.Fprintf(w, `{"error":%q}`, msg)
 }
 
 // pairsPath: pairs.json in the installed addin folder, else in the shared folder (development).
@@ -198,7 +210,7 @@ func (p *pairStore) paired(req *http.Request) bool {
 
 // guard lets everything through while pairing is Never, and paired browsers otherwise. Others
 // get the page (it holds no data, and shows the pairing screen) and the pairing endpoints;
-// everything else answers 401.
+// everything else answers 403 (notPaired).
 func (p *pairStore) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		path := req.URL.Path
@@ -207,9 +219,7 @@ func (p *pairStore) guard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, req)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusUnauthorized)
-		fmt.Fprint(w, `{"error":"pair this device first"}`)
+		notPaired(w, "pair this device first")
 	})
 }
 
@@ -340,7 +350,7 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 				return
 			}
 			time.Sleep(500 * time.Millisecond)
-			reply(http.StatusUnauthorized, fmt.Sprintf("wrong code (%d tries left)", pairTries-p.tries))
+			notPaired(w, fmt.Sprintf("wrong code (%d tries left)", pairTries-p.tries))
 			return
 		}
 		p.code, p.expires = -1, time.Time{}
@@ -360,7 +370,7 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 			return
 		}
 		if p.mode() != pairNever && !p.paired(req) {
-			reply(http.StatusUnauthorized, "pair this device first")
+			notPaired(w, "pair this device first")
 			return
 		}
 		p.mu.Lock()

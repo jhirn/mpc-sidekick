@@ -1,7 +1,7 @@
 // Live data from the relay: Server-Sent Events (/events), polling /state as a fallback.
 // Also the Q-Link bank and mode the page shows.
 
-import { post } from "./api";
+import { needsPairing, post } from "./api";
 import { bankLayout } from "./modes";
 import { resolveMode } from "./modeGuess";
 import { bankOf, bankQLinks, LIVE_ONE } from "./qlinkLayout";
@@ -81,7 +81,7 @@ class Live {
   async send(action: string, args: Record<string, string> = {}) {
     try {
       const r = await post("cmd", { a: action, ...args });
-      if (r.status === 401) return void this.pairingNeeded();
+      if (needsPairing(r)) return void this.pairingNeeded();
       if (!r.ok) throw new Error("HTTP " + r.status);
     } catch (e) {
       this.setStatus("bad", "Command failed", `Couldn't send '${action}': ${(e as Error).message}`);
@@ -208,7 +208,7 @@ class Live {
       } catch {}
     };
     es.onerror = () => {
-      // A 401 looks like any other failure here: ask whether pairing is what's missing.
+      // A refusal looks like any other failure here: ask whether pairing is what's missing.
       void fetch("pair", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((p) => p && p.mode !== "never" && !p.paired && this.pairingNeeded())
@@ -225,7 +225,7 @@ class Live {
   private async poll() {
     try {
       const r = await fetch("state", { cache: "no-store" });
-      if (r.status === 401) return void this.pairingNeeded();
+      if (needsPairing(r)) return void this.pairingNeeded();
       if (!r.ok) throw new Error("HTTP " + r.status);
       this.apply(await r.json());
     } catch {
