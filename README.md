@@ -85,23 +85,20 @@ explained in [docs/security.md](docs/security.md).
 
 Next:
 
-- **Step sequencer pages and Q-Link Learn** in the strip under the Q-Links, where the bank
-  buttons are now.
+- **Step sequencer paging:** page through the steps, with Prev and Next, while in Step Seq mode.
+- **Q-Link Learn from any screen.**
 - **Faster mode switching** for the modes that still go through the overlay (Volume, Pan,
   the Sends, MIDI, Step Seq, Track FX).
-- **Check the idle CPU.** The MPC showed 5-7% at idle with one drum program; how much of that
-  is Sidekick?
 
 Later:
 
 - **More MPCs and firmware:** the Live II, One and X, and newer firmware.
 - **Settings without SSH:** from the page, or a tile in the MPC's MENU.
-- **More Screen-mode layouts:** only Main and Track Edit are mapped so far
-  ([docs/qlink-layouts.md](docs/qlink-layouts.md)).
 - **The MPC XL's extra buttons** on the Controls tab, for the Live and One.
-- **Other controllers' layouts:** 4x4 (Midi Fighter Twister), 8x2 (Launch Control XL), 16x1
-  (MPC XL).
-- **The Open MPC catalog**, so Sidekick installs without SSH.
+- **More layouts:** 4x4 (like the Midi Fighter Twister), 8x2 (like the Launch Control XL),
+  16x1 (like the MPC XL).
+- **A stable release in the Open MPC catalog** (listed as experimental for now), so Sidekick
+  installs without SSH.
 
 ## Contributing
 
