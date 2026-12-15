@@ -52,8 +52,10 @@ func main() {
 	go r.WatchMidiSettings(mpcSettings, 5*time.Second)
 	go WatchUninstall(*dir, 2*time.Second)
 	log.Printf("sidekick %s listening on %s, sharing %s", version, *addr, *dir)
-	// Pairing is set in the page (Settings > Pairing; Never by default).
-	handler := r.withPairing(r.Handler(web), pairsPath(*dir), filepath.Join(*dir, "pairs.json"))
+	// Pairing is set in the page (Settings > Security > Pairing; Never by default).
+	sec := newSecurity(filepath.Dir(pairsPath(*dir))) // Settings > Security: relay/security.go
+	handler := r.withPairing(sec.routes(r.Handler(web)), pairsPath(*dir), filepath.Join(*dir, "pairs.json"))
+	handler = sec.gate(handler)
 	handler = protect(handler)     // other websites: relay/guard.go
 	handler = withWebPath(handler) // under MPC Gateway: relay/webpath.go
 	log.Fatal(http.ListenAndServe(*addr, handler))

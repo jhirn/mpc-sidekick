@@ -1,6 +1,6 @@
 package main
 
-// Pairing (Settings > Pairing): Never (the default: anyone who reaches the page can use it),
+// Pairing (Settings > Security > Pairing): Never (the default: anyone who reaches the page can use it),
 // Once per device, or Every reboot. While it's on, a browser must be paired before it can see
 // or move anything, like a controller that needs its cable. To pair, the browser asks for a
 // code; the MPC shows a 6-digit code on its own screen (the controller script's popup), so only
@@ -280,7 +280,7 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	if req.URL.Path != "/pair/mode" && p.mode() == pairNever {
-		reply(http.StatusConflict, "pairing is off (Settings > Pairing)")
+		reply(http.StatusConflict, "pairing is off (Settings > Security > Pairing)")
 		return
 	}
 	switch req.URL.Path {

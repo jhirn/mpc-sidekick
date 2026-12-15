@@ -76,8 +76,9 @@ Sidekick is open to your network by default, like a controller you plug in. It c
 and turn Q-Links and switch banks and modes; it can't touch your files, your screen or
 anything else. On your own network, the worst case is someone else turning your knobs.
 
-To keep other devices out, turn on **Settings > Pairing**: a new device then has to enter a
-code shown on the MPC's screen. For a password and HTTPS, put it behind MPC Gateway. Both are
+To keep other devices out, turn on **Settings > Security > Pairing**: a new device then has to
+enter a code shown on the MPC's screen. For a password and HTTPS, put it behind
+[MPC Gateway](docs/mpc-gateway.md) and turn on **Settings > Security > HTTPS only**. Both are
 explained in [docs/security.md](docs/security.md).
 
 > [!WARNING]

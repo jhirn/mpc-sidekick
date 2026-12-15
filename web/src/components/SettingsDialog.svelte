@@ -3,10 +3,10 @@
   import { post } from "../lib/api";
   import { settings, type Arrange, type Theme } from "../lib/settings.svelte";
 
-  let tab = $state<"general" | "pairing">("general");
+  let tab = $state<"general" | "security">("general");
   const TABS = [
     ["general", "General"],
-    ["pairing", "Pairing"],
+    ["security", "Security"],
   ] as const;
 
   // Pairing: Never (default), Once per device, Every reboot (relay/pairing.go).
@@ -19,15 +19,50 @@
     ["device", "Once per device"],
     ["reboot", "Every reboot"],
   ];
+  // HTTPS only (relay/security.go): Sidekick answers only through MPC Gateway. It can only be
+  // turned on from a page that came through the gateway, so the gateway is known to work.
+  const GATEWAY_DOCS = "https://github.com/jhirn/mpc-sidekick/blob/main/docs/mpc-gateway.md";
+  const HTTPS_OFF = "sh /data/mpc-addins/sidekick/relay.sh https-off";
+  let httpsOnly = $state(false);
+  let viaGateway = $state(false);
+  let gatewayInstalled = $state(false);
+  let httpsError = $state("");
   onMount(async () => {
     try {
       const r = await fetch("pair", { cache: "no-store" });
-      if (!r.ok) return;
-      const p = (await r.json()) as { mode: PairMode; paired: boolean };
-      pairMode = p.mode;
-      paired = p.paired;
+      if (r.ok) {
+        const p = (await r.json()) as { mode: PairMode; paired: boolean };
+        pairMode = p.mode;
+        paired = p.paired;
+      }
+    } catch {}
+    try {
+      const r = await fetch("security", { cache: "no-store" });
+      if (r.ok) ({ httpsOnly, viaGateway, gatewayInstalled } = (await r.json()) as { httpsOnly: boolean; viaGateway: boolean; gatewayInstalled: boolean });
     } catch {}
   });
+  async function setHttpsOnly(e: Event & { currentTarget: HTMLInputElement }) {
+    const on = e.currentTarget.checked;
+    if (
+      on &&
+      !confirm(
+        "Turn on HTTPS only?\n\nSidekick will only open through MPC Gateway. If the gateway stops working or you forget its password, Sidekick can't be reached until you run this over SSH:\n\n" +
+          HTTPS_OFF +
+          "\n\nor uninstall and reinstall Sidekick.",
+      )
+    ) {
+      e.currentTarget.checked = false;
+      return;
+    }
+    httpsError = "";
+    const r = await post("security/https-only", { on: on ? "1" : "0" }).catch(() => null);
+    if (!r?.ok) {
+      httpsError = r ? (((await r.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${r.status}`) : "The MPC didn't answer.";
+      e.currentTarget.checked = httpsOnly;
+      return;
+    }
+    httpsOnly = on;
+  }
   async function setPairMode(e: Event & { currentTarget: HTMLSelectElement }) {
     const next = e.currentTarget.value as PairMode;
     if (pairMode === "device" && next === "reboot" && !confirm("Every device, this one included, is unpaired now and needs a new code from the MPC. Switch?")) {
@@ -119,6 +154,7 @@
       </select>
     </label>
     {#if pairError}<p class="text-xs text-bad" role="alert">{pairError}</p>{/if}
+    {#if viaGateway}<p class="text-xs text-dim">You're connected through MPC Gateway: its password stands in for pairing.</p>{/if}
     <p class="text-xs text-dim">
       <b class="font-semibold text-fg">Once per device</b>: a device stays paired until you unpair it.
       <b class="font-semibold text-fg">Every reboot</b>: each MPC reboot unpairs every device.
@@ -126,7 +162,8 @@
     <p class="mt-2 rounded-lg border border-line bg-bg p-2.5 text-xs text-dim">
       Pairing helps, but it isn't a guarantee: it keeps out devices that haven't been paired, not someone determined.
       The page isn't encrypted, so a device on the same network that captures traffic could copy a paired device's key.
-      At a gig, use a network of your own (a travel router or the iPad's hotspot).
+      At a gig, use a network of your own (a travel router or the iPad's hotspot). For a password and encryption, use
+      MPC Gateway (below).
     </p>
     {#if paired && pairMode !== "never"}
       <div class={row}>
@@ -134,5 +171,34 @@
         <button type="button" class="justify-self-end rounded-lg border border-line px-3 py-1.5 text-[13px]" onclick={unpair}>Unpair</button>
       </div>
     {/if}
+    <h3 class="mt-4 border-t border-line pt-3 text-[15px] font-semibold">HTTPS</h3>
+    <label class={row}>
+      <span
+        >HTTPS only<small class="block text-xs text-dim"
+          >Only open through <a class="text-accent underline" href={GATEWAY_DOCS} target="_blank" rel="noopener">MPC Gateway</a>
+          (encrypted, behind its password). Plain http://…:6740 is sent to the gateway.</small
+        ></span
+      >
+      <input
+        type="checkbox"
+        class="size-5 justify-self-end accent-accent disabled:opacity-40"
+        checked={httpsOnly}
+        disabled={!httpsOnly && !viaGateway}
+        onchange={setHttpsOnly}
+      />
+    </label>
+    {#if httpsError}<p class="text-xs text-bad" role="alert">{httpsError}</p>{/if}
+    {#if !httpsOnly && !viaGateway}
+      <p class="text-xs text-dim">
+        {gatewayInstalled ? "MPC Gateway is installed: open Sidekick through it" : "Set up MPC Gateway, then open Sidekick through it"}
+        (https://&lt;MPC&gt;/sidekick/) to turn this on.
+        <a class="text-accent underline" href={GATEWAY_DOCS} target="_blank" rel="noopener">How to set up MPC Gateway</a>
+      </p>
+    {/if}
+    <p class="mt-2 rounded-lg border border-bad/60 bg-bg p-2.5 text-xs text-dim" role="note">
+      <b class="font-semibold text-bad">Warning:</b> with HTTPS only on, Sidekick can't be reached if MPC Gateway stops
+      working or you forget its password. Getting it back then takes SSH (<code class="text-fg">{HTTPS_OFF}</code>) or
+      uninstalling and reinstalling Sidekick.
+    </p>
   {/if}
 </dialog>

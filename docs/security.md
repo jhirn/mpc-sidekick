@@ -13,14 +13,14 @@ like the wrong trade, so Sidekick works out of the box and leaves the locks to y
 
 ## Pairing
 
-To keep other devices out, turn on **Settings > Pairing**:
+To keep other devices out, turn on **Settings > Security > Pairing**:
 
 - **Once per device:** a new device has to enter a code from the MPC's screen once.
 - **Every reboot:** the same, but every MPC reboot unpairs everything.
 
 <table>
 <tr>
-<td><img src="screenshots/settings-pairing.png" alt="Settings, Pairing tab: Never, Once per device or Every reboot"></td>
+<td><img src="screenshots/settings-pairing.png" alt="Settings, Security tab: Never, Once per device or Every reboot"></td>
 <td><img src="screenshots/pairing-code.png" alt="A device that isn't paired asks for the 6-digit code shown on the MPC"></td>
 </tr>
 <tr>
@@ -45,9 +45,10 @@ HTTPS address in front of all of them, so each add-on doesn't need its own login
 certificates.
 
 Sidekick is already set up for it. It declares its page to the gateway, so it shows up on the
-gateway's start page as soon as both are installed, and it works through the gateway's
-proxy as it is. The one step left to you is closing Sidekick's own door (`bind=127.0.0.1`), so it
-can only be reached through the gateway. Setup: [mpc-gateway.md](mpc-gateway.md).
+gateway's start page as soon as both are installed, at `https://<MPC>/sidekick/`. The one step
+left to you is closing Sidekick's own door: open it through the gateway and turn on
+**Settings > Security > HTTPS only**, so plain HTTP is sent to the gateway instead.
+Setup: [mpc-gateway.md](mpc-gateway.md).
 
 ## Why not HTTPS out of the box?
 

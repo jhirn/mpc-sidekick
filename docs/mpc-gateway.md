@@ -7,12 +7,13 @@ jacob-sabella: one password and one HTTPS address in front of every add-on you r
 1. Install MPC Gateway, open it on the network (its installer asks; installed from the Plugin
    Manager, set `bind=0.0.0.0` on the gateway's Settings page) and change its password (the
    default user and password are `mpc`).
-2. Close Sidekick's own door, so it can only be reached through the gateway: in
-   `/data/mpc-addins/sidekick/sidekick.conf` set `bind=127.0.0.1`, then restart the relay
-   (`sh /data/mpc-addins/sidekick/relay.sh restart`) and the MPC app.
-3. Open the gateway at `https://<local-ip>` (or the MPC's name, such as
+2. Open the gateway at `https://<local-ip>` (or the MPC's name, such as
    `https://mpc-live-iii.local`) and log in. Sidekick is listed there and opens at
    `https://<local-ip>/sidekick/`: on the gateway's own address, under its own path.
+3. Close Sidekick's own door: in Sidekick, opened through the gateway, turn on
+   **Settings > Security > HTTPS only**. From then on, `http://<local-ip>:6740` is sent to the
+   gateway's address, and nothing gets in without the gateway's password. (It can only be
+   turned on through the gateway, so you know the gateway works first.)
 
 Behind the gateway its password is the lock, so Sidekick's own pairing doesn't apply.
 
@@ -25,6 +26,22 @@ the gateway's certificate on each device to make it go away. The gateway's
 both. On an iPad this is the same chore that made us leave HTTPS out of Sidekick itself (see
 [security.md](security.md)), which is why it's optional.
 
-To go back to Sidekick on its own, set `bind=0.0.0.0` again and restart the relay and the MPC app.
+## Going back, or getting back in
+
+To go back to Sidekick on its own, turn **HTTPS only** off in Settings > Security.
+
+If the gateway stops working or you forget its password while HTTPS only is on, Sidekick can't
+be reached from the network. To get it back, over SSH:
+
+```sh
+sh /data/mpc-addins/sidekick/relay.sh https-off
+```
+
+or uninstall Sidekick and install it again. Uninstalling MPC Gateway also turns HTTPS only off:
+Sidekick only enforces it while the gateway is installed.
+
+For a stricter setup, you can also make Sidekick listen on the MPC only: `bind=127.0.0.1` in
+`/data/mpc-addins/sidekick/sidekick.conf`, then `sh /data/mpc-addins/sidekick/relay.sh restart`.
+Then nothing on the network reaches it at all, not even to be redirected.
 
 Tested end to end on an MPC Live III (MPC OS 3.10.1), 2026-12-14.

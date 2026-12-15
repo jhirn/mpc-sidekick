@@ -37,7 +37,7 @@ Target: MPC Live III, MPC OS 3.10.1.12. Each limit has its source (tags as in
 |---|---|---|
 | The MPC lists "MPC Sidekick" as a MIDI input with Track on by default **[dv]** | Its CCs might reach the armed track **[p0]** | The relay reads the setting from `MPC.settings` (read only) and the page asks the user to turn Track off; Sidekick never writes Akai's settings |
 | Open MPC's uninstaller has no hook for files outside the addin folder | The script copy and runtime files would stay | The relay (its own unit) notices the uninstall and removes them, then exits |
-| The page is plain HTTP, and pairing is off by default | Anyone who reaches the page can use it; with pairing on, someone capturing traffic on the same Wi-Fi could copy a paired browser's key | Settings > Pairing (Once per device or Every reboot); a network of your own at gigs; `bind=127.0.0.1` behind MPC Gateway for a password and HTTPS. HTTPS was tried and parked (iOS trust and Home Screen problems): branch `feature/https-password-awake` |
+| The page is plain HTTP, and pairing is off by default | Anyone who reaches the page can use it; with pairing on, someone capturing traffic on the same Wi-Fi could copy a paired browser's key | Settings > Security > Pairing (Once per device or Every reboot); a network of your own at gigs; MPC Gateway with Settings > Security > HTTPS only for a password and HTTPS. HTTPS was tried and parked (iOS trust and Home Screen problems): branch `feature/https-password-awake` |
 
 ## Sidekick's own limits
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status|unpair-all
+# Control the sidekick relay ON the MPC: sh relay.sh start|stop|restart|status|unpair-all|https-off
 # Installed next to the binary as relay.sh in the addin folder (/data/mpc-addins/sidekick).
 # The panel add-in starts it when the MPC app starts. Address and port come from
 # sidekick.conf in the same folder (bind=, port=).
@@ -110,8 +110,12 @@ unpair-all)
 	# Forget every paired browser (the relay notices; no restart needed).
 	rm -f "$DIR/pairs.json" /dev/shm/mpc-sidekick/pairs.json && echo "every device is unpaired"
 	;;
+https-off)
+	# Turn off Settings > Security > HTTPS only: plain http://<device>:6740 works again (no restart).
+	rm -f "$DIR/https-only" && echo "HTTPS only is off: http://<device>:6740 works again"
+	;;
 *)
-	echo "usage: $0 start|stop|restart|status|unpair-all" >&2
+	echo "usage: $0 start|stop|restart|status|unpair-all|https-off" >&2
 	exit 2
 	;;
 esac

@@ -14,6 +14,13 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 - MPC Gateway serves Sidekick under its own address, at `https://<device>/sidekick/`, instead of
   on a port of its own (`ADDIN_WEB_PATH`). The page uses relative URLs, so
   `http://<device>:6740/` works as before.
+- **HTTPS only** (Settings > Security): Sidekick then only answers through MPC Gateway, and plain
+  HTTP is sent to the gateway's address. It can only be turned on through the gateway, it stands
+  aside while the gateway isn't installed, and `relay.sh https-off` turns it off over SSH.
+
+### Changed
+
+- The Pairing tab in Settings is now **Security**, with pairing and HTTPS only.
 
 ## [0.1.0-beta] - 2026-12-14
 
