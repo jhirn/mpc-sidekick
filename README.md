@@ -52,6 +52,10 @@ purpose, and it shrinks as Akai's API grows. More in [docs/overview.md](docs/ove
 Sidekick is an [Open MPC](https://open-mpc.github.io) add-on. You need root SSH access to the
 MPC.
 
+> [!CAUTION]
+> Sidekick modifies your MPC's software. Install it at your own risk: see the
+> [Disclaimer](#disclaimer).
+
 1. Download `MPC-Sidekick-<version>-mpc-aarch64.zip` from
    [Releases](https://github.com/jhirn/mpc-sidekick/releases).
 2. Copy it to the MPC and run its installer (`<local-ip>` is the MPC's IP address on your
@@ -97,8 +101,6 @@ Later:
 - **The MPC XL's extra buttons** on the Controls tab, for the Live and One.
 - **More layouts:** 4x4 (like the Midi Fighter Twister), 8x2 (like the Launch Control XL),
   16x1 (like the MPC XL).
-- **A stable release in the Open MPC catalog** (listed as experimental for now), so Sidekick
-  installs without SSH.
 
 ## Contributing
 
@@ -126,6 +128,14 @@ Sidekick builds on what others worked out first:
 - [Open MPC](https://open-mpc.github.io): the addin installer and catalog.
 - [QEngine](https://github.com/Peyton-C/QEngine): its panel emulation's note map gave the Q-Link
   mode buttons.
+
+## Disclaimer
+
+Sidekick is unofficial software that runs as root on your MPC and changes how the MPC software
+starts. Installing and using it is entirely at your own risk. It is provided "as is", without
+warranty of any kind, and the author is not responsible for any damage, data loss, lost
+sessions, bricked or unusable devices, voided warranties, or any other harm that comes from
+installing, using or removing it. Back up your projects before you install it.
 
 This project is not affiliated with or endorsed by Akai Professional or inMusic.
 
