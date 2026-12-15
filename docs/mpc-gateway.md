@@ -15,7 +15,10 @@ jacob-sabella: one password and one HTTPS address in front of every add-on you r
    gateway's address, and nothing gets in without the gateway's password. (It can only be
    turned on through the gateway, so you know the gateway works first.)
 
-Behind the gateway its password is the lock, so Sidekick's own pairing doesn't apply.
+Pairing still applies behind the gateway, and it's at its strongest there: the gateway's password
+says who knows it, pairing says which devices someone at the MPC approved, and over HTTPS the
+pairing cookie can't be copied off the network. (A gateway left on its default password is
+still guarded by pairing.)
 
 ## The certificate warning
 

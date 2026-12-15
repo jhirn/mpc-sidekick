@@ -149,3 +149,55 @@ func (r remote) RoundTrip(req *http.Request) (*http.Response, error) {
 
 func fmtSscanf(s, f string, a ...any) (int, error) { return fmt.Sscanf(s, f, a...) }
 func pad6(n int) string                            { return fmt.Sprintf("%06d", n) }
+
+// Through MPC Gateway a device pairs like any other, and its cookie is Secure and kept to
+// /sidekick/; an SSH tunnel (the MPC itself, no proxy headers) still needs no pairing.
+func TestPairingAppliesThroughTheGateway(t *testing.T) {
+	dir, keepDir := t.TempDir(), t.TempDir()
+	r := NewRelay(dir)
+	inner := http.NewServeMux()
+	inner.HandleFunc("/state", func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "data") })
+	h := withWebPath(r.withPairing(inner, filepath.Join(keepDir, "pairs.json"), filepath.Join(dir, "pairs.json")))
+	os.WriteFile(filepath.Join(keepDir, "pairing-mode"), []byte("device\n"), 0o600)
+
+	viaGateway := func(method, path, body string) *http.Request {
+		req := httptest.NewRequest(method, "http://127.0.0.1:6740"+path, strings.NewReader(body))
+		req.RemoteAddr = "127.0.0.1:40000"
+		req.Header.Set("X-Forwarded-For", "192.168.1.40")
+		req.Header.Set("X-Forwarded-Proto", "https")
+		req.Header.Set("X-MPC-Gateway-User", "mpc")
+		if body != "" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		return req
+	}
+	if rec := serve(h, viaGateway("GET", "/sidekick/state", "")); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("unpaired through the gateway: %d", rec.Code)
+	}
+	tunnel := httptest.NewRequest("GET", "http://localhost:6740/state", nil)
+	tunnel.RemoteAddr = "127.0.0.1:40001"
+	if rec := serve(h, tunnel); rec.Code != 200 {
+		t.Fatalf("SSH tunnel: %d", rec.Code)
+	}
+
+	serve(h, viaGateway("POST", "/sidekick/pair/start", ""))
+	b, _ := os.ReadFile(filepath.Join(dir, "cmd"))
+	var seq int64
+	var a, bb, c int
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		fmtSscanf(line, "%d pair %d %d %d", &seq, &a, &bb, &c)
+	}
+	rec := serve(h, viaGateway("POST", "/sidekick/pair/finish", fmt.Sprintf("code=%06d&label=iPad", a<<16|bb<<8|c)))
+	if rec.Code != 200 {
+		t.Fatalf("pairing through the gateway: %d %s", rec.Code, rec.Body)
+	}
+	cookies := rec.Result().Cookies()
+	if len(cookies) != 1 || !cookies[0].Secure || cookies[0].Path != "/sidekick/" || !cookies[0].HttpOnly {
+		t.Fatalf("cookie through the gateway: %+v", cookies)
+	}
+	paired := viaGateway("GET", "/sidekick/state", "")
+	paired.AddCookie(cookies[0])
+	if rec := serve(h, paired); rec.Code != 200 {
+		t.Fatalf("paired through the gateway: %d", rec.Code)
+	}
+}

@@ -164,7 +164,8 @@ counters.
 `/sidekick/`, where MPC Gateway mounts it). With pairing on
 (Settings > Security > Pairing: Never by default, Once per device, Every reboot) everything but the page
 and `/pair*` answers 401 until the browser is paired; requests from the MPC itself (loopback,
-an SSH tunnel) need no pairing.
+an SSH tunnel) need no pairing, but requests through MPC Gateway (loopback with
+`X-Forwarded-*` headers) do. Through the gateway the cookie is `Secure` with `Path=/sidekick/`.
 
 | Request | Result |
 |---|---|

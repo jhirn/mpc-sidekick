@@ -24,6 +24,8 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 ### Changed
 
 - The Pairing tab in Settings is now **Security**, with pairing and HTTPS only.
+- Pairing applies through MPC Gateway too (before, the gateway counted as the MPC itself and
+  skipped it). Through the gateway the pairing cookie is `Secure` and kept to `/sidekick/`.
 
 ## [0.1.0-beta] - 2026-12-14
 

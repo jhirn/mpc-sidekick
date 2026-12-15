@@ -33,8 +33,10 @@ Since the code only appears on the MPC, nobody can pair without being in front o
 a device from Settings, or forget them all over SSH with
 `sh /data/mpc-addins/sidekick/relay.sh unpair-all`.
 
-Pairing keeps out devices that haven't paired. It doesn't encrypt anything: someone on the
-same network who captures your traffic could copy a paired device's key.
+Pairing keeps out devices that haven't paired. Over plain HTTP it doesn't encrypt anything:
+someone on the same network who captures your traffic could copy a paired device's key. Behind
+MPC Gateway it can't be copied (the key only travels over HTTPS), and pairing still applies
+there, on top of the gateway's password.
 
 ## A password and HTTPS: MPC Gateway
 

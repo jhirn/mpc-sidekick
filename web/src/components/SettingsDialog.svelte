@@ -155,7 +155,6 @@
       </select>
     </label>
     {#if pairError}<p class="text-xs text-bad" role="alert">{pairError}</p>{/if}
-    {#if viaGateway}<p class="text-xs text-dim">You're connected through MPC Gateway: its password stands in for pairing.</p>{/if}
     <p class="text-xs text-dim">
       <b class="font-semibold text-fg">Once per device</b>: a device stays paired until you unpair it.
       <b class="font-semibold text-fg">Every reboot</b>: each MPC reboot unpairs every device.

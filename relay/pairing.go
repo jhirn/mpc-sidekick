@@ -9,10 +9,11 @@ package main
 // Once per device, in the tmpfs folder for Every reboot (so a reboot unpairs everyone). The
 // mode is the file pairing-mode in the addin folder ("device" or "reboot"; none = Never).
 // Everything goes with an uninstall; `relay.sh unpair-all` forgets every device. Requests from
-// the MPC itself (an SSH tunnel) need no pairing.
+// the MPC itself (an SSH tunnel) need no pairing, but requests through MPC Gateway do: the
+// gateway's password says who knows it, pairing says which devices someone at the MPC approved.
 //
-// The page is plain HTTP, so someone capturing traffic on the same Wi-Fi could copy a token.
-// Pairing stops scanners and passers-by, not that.
+// Over plain HTTP, someone capturing traffic on the same Wi-Fi could copy a token. Through the
+// gateway the cookie is Secure (HTTPS only) and kept to /sidekick/, so it can't be.
 
 import (
 	"crypto/rand"
@@ -147,16 +148,41 @@ func tokenKey(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// fromMPC: the request comes from the MPC itself (an SSH tunnel, or tools on the MPC).
+// fromMPC: the request comes from the MPC itself (an SSH tunnel, MPC Gateway, or tools on the MPC).
 func fromMPC(req *http.Request) bool {
 	host, _, err := net.SplitHostPort(req.RemoteAddr)
 	ip := net.ParseIP(host)
 	return err == nil && ip != nil && ip.IsLoopback()
 }
 
+// proxied: a proxy on the MPC (MPC Gateway) passed this request on from another device.
+func proxied(req *http.Request) bool {
+	return req.Header.Get("X-Forwarded-For") != "" || req.Header.Get("X-Forwarded-Proto") != "" || req.Header.Get("X-MPC-Gateway-User") != ""
+}
+
+// trustedLocal: someone on the MPC itself (an SSH tunnel), who needs no pairing. A device
+// coming through MPC Gateway is not: it pairs like any other.
+func trustedLocal(req *http.Request) bool {
+	return fromMPC(req) && !proxied(req)
+}
+
+// pairCookieFor: the pairing cookie for this request. Through MPC Gateway (HTTPS) it's Secure
+// and kept to the gateway's path, so it never travels unencrypted or to the gateway's other
+// addins; straight to the relay (plain HTTP) it covers the whole site.
+func pairCookieFor(req *http.Request, value string, maxAge int) *http.Cookie {
+	c := &http.Cookie{Name: pairCookie, Value: value, Path: "/", MaxAge: maxAge, HttpOnly: true, SameSite: http.SameSiteStrictMode}
+	if fromMPC(req) && req.Header.Get("X-Forwarded-Proto") == "https" {
+		c.Secure, c.Path = true, webPath+"/"
+	}
+	if maxAge > 0 {
+		c.Expires = time.Now().Add(time.Duration(maxAge) * time.Second)
+	}
+	return c
+}
+
 // paired: this browser holds a pairing (the MPC itself always counts as paired).
 func (p *pairStore) paired(req *http.Request) bool {
-	if fromMPC(req) {
+	if trustedLocal(req) {
 		return true
 	}
 	c, err := req.Cookie(pairCookie)
@@ -193,9 +219,9 @@ func randomCode() int {
 	return int(binary.BigEndian.Uint32(b[:]) % 1_000_000)
 }
 
-// issue pairs the browser of this response: a new token, its hash saved, the cookie set.
+// issue pairs the browser of this request: a new token, its hash saved, the cookie set.
 // Call with mu held.
-func (p *pairStore) issue(w http.ResponseWriter, label string) error {
+func (p *pairStore) issue(w http.ResponseWriter, req *http.Request, label string) error {
 	tok := make([]byte, 32)
 	rand.Read(tok)
 	token := base64.RawURLEncoding.EncodeToString(tok)
@@ -207,10 +233,7 @@ func (p *pairStore) issue(w http.ResponseWriter, label string) error {
 	if err := p.save(); err != nil {
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: pairCookie, Value: token, Path: "/", MaxAge: 10 * 365 * 24 * 3600,
-		Expires: time.Now().AddDate(10, 0, 0), HttpOnly: true, SameSite: http.SameSiteStrictMode,
-	})
+	http.SetCookie(w, pairCookieFor(req, token, 10*365*24*3600))
 	return nil
 }
 
@@ -240,8 +263,8 @@ func (p *pairStore) setMode(w http.ResponseWriter, req *http.Request, next strin
 		os.Remove(p.keep)
 		os.Remove(p.tmp)
 		p.devices, p.cur = nil, ""
-		if !fromMPC(req) {
-			if err := p.issue(w, strings.TrimSpace(req.FormValue("label"))); err != nil {
+		if !trustedLocal(req) {
+			if err := p.issue(w, req, strings.TrimSpace(req.FormValue("label"))); err != nil {
 				return err
 			}
 		}
@@ -322,7 +345,7 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 		}
 		p.code, p.expires = -1, time.Time{}
 		label := strings.TrimSpace(req.FormValue("label"))
-		if err := p.issue(w, label); err != nil {
+		if err := p.issue(w, req, label); err != nil {
 			reply(http.StatusInternalServerError, err.Error())
 			return
 		}
@@ -357,7 +380,7 @@ func (p *pairStore) handle(w http.ResponseWriter, req *http.Request) {
 			}
 			p.mu.Unlock()
 		}
-		http.SetCookie(w, &http.Cookie{Name: pairCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		http.SetCookie(w, pairCookieFor(req, "", -1))
 		fmt.Fprint(w, `{}`)
 	default:
 		reply(http.StatusNotFound, "not found")
