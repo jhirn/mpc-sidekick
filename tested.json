@@ -1,4 +1,1 @@
-[
-  {"version": "0.1.0", "device": "MPC Live III (Gen2)", "firmware": "3.10.1.12", "date": "2026-12-14"},
-  {"version": "0.2.0", "device": "MPC Live III (Gen2)", "firmware": "3.10.1.12", "date": "2026-12-15"}
-]
+[ { "id": "sidekick", "version": "0.3.0", "device": "MPC Live III (Gen2)", "firmware": "3.11", "date": "2026-12-16" } ]
