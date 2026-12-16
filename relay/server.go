@@ -174,6 +174,8 @@ var panelCommands = map[string]string{
 	"bank-2":    "qlink bank 2",
 	"bank-3":    "qlink bank 3",
 	"bank-4":    "qlink bank 4",
+	"page-next": "qlink page next",
+	"page-prev": "qlink page prev",
 	"mode-1":    "qlink mode 1",
 	"mode-2":    "qlink mode 2",
 	"mode-3":    "qlink mode 3",

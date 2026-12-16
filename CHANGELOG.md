@@ -15,6 +15,8 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
   button: the add-in calls MPC's own mode setter (found in the 3.11 build; per-build, refused on
   any other). It also sees every mode change, from the page, the overlay or the mode buttons, so
   the mode Sidekick shows is exact. Other builds keep the overlay route.
+- **◀ Bar / Bar ▶ in Step Seq mode**: the MPC's Previous / Next buttons, for the bar the step
+  sequencer edits.
 - MPC OS 3.11 (build 20261129170449) is a tested firmware.
 - The bank buttons are disabled, and empty columns or rows don't select a bank, when the mode has
   only one bank in use (Volume, Pan and the Sends page by track, 16 to a bank).

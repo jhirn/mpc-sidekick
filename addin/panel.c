@@ -247,6 +247,9 @@ static void trace_set(int on) {
 
 #define NOTE_QLINK 0x00
 #define NOTE_SHIFT 0x31
+// Step sequencer Previous / Next (Live III, top right above the Q-Link button): the edited bar.
+#define NOTE_STEP_NEXT 0x6c
+#define NOTE_STEP_PREV 0x6d
 #define CC_BANK1 0x5a
 
 // Scan what the app sends the panel for bank LED changes. Sysex is skipped; running
@@ -946,6 +949,16 @@ static void qlink(const char *arg) {
 		for (const char *p = arg + 5; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
 		if (v >= 1 && v <= NMODES) select_mode(v);
 		else say("qlink mode: expects 1-15");
+		return;
+	}
+	if (same(arg, "page next") || same(arg, "page prev")) {
+		u8 note = arg[5] == 'n' ? NOTE_STEP_NEXT : NOTE_STEP_PREV;
+		u8 on[] = {0x90, note, 0x7f}, off[] = {0x80, note, 0x00};
+		if (overlay() < 0) {
+			say("qlink page: a popup is open on the MPC; not touching it");
+			return;
+		}
+		if (inject(on, 3)) sleep_ms(30), inject(off, 3);
 		return;
 	}
 	if (!can_select()) {

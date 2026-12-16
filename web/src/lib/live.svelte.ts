@@ -148,6 +148,10 @@ class Live {
     const n = LIVE_ONE.banks;
     this.bank = ((this.bank ?? 0) + (dir === "next" ? 1 : n - 1)) % n;
   }
+  /** Step sequencer: the edited bar, as the MPC's Previous / Next buttons. */
+  stepPage(dir: "next" | "prev") {
+    if (this.canSelectBank) this.send(dir === "next" ? "page-next" : "page-prev");
+  }
   selectMode(m: number) {
     if (!this.canSelectMode) return;
     // Always send, even to the mode shown: what the page shows can be wrong, and the MPC
