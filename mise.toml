@@ -325,7 +325,7 @@ PRE=""
 rm -f dist/*.zip
 python "$O/tools/release_addin.py" --dir dist/addin --version "$PKG" --repo "$SIDEKICK_REPO" --license MIT \
   --about "A second screen for the MPC: the 16 Q-Links in a browser, with Q-Link bank and mode switching.$PRE" \
-  --requires "MPC Live III, MPC OS 3.10.1. Bank and mode switching is tested on firmware build 20261106132031 only. Addin Restore, so it comes back after a reboot." \
+  --requires "MPC Live III, MPC OS 3.11 (build 20261129170449). Addin Restore, so it comes back after a reboot." \
   -o dist
 ZIP=$(ls dist/*-mpc-aarch64.zip)
 python "$O/tools/catalog_check.py" "$ZIP" --catalog --expect-id sidekick --expect-repo "$SIDEKICK_REPO"

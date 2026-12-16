@@ -1,7 +1,8 @@
 # API contract
 
 What Sidekick relies on, on the MPC and between its own parts. Target: MPC Live III
-(product code ACVG), MPC OS 3.10.1.12, firmware build `20261106132031`.
+(product code ACVG), MPC OS 3.11, firmware build `20261129170449` (earlier entries were found
+on 3.10.1, build `20261106132031`, and still hold unless noted).
 
 Tags: **[dv]** verified on that device (dated in [findings/FINDINGS.md](findings/FINDINGS.md));
 **[xv]** verified by another project, credited in [findings/COMMUNITY.md](findings/COMMUNITY.md);

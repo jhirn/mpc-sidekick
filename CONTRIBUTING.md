@@ -11,7 +11,7 @@ MPC app ── MpcSidekick.lua ──► /dev/shm/mpc-sidekick/state.json ──
    └── panel.so (add-in) ◄──── /dev/shm/mpc-sidekick/panel-cmd ◄──┘  (bank and mode switching)
 ```
 
-- **`script/MpcSidekick.lua`:** an MPC 3.10 controller script. Every 50 ms it reads the
+- **`script/MpcSidekick.lua`:** an MPC OS 3.11 controller script. Every 50 ms it reads the
   Q-Links, the screen and the current track, writes them as JSON, and runs queued commands.
 - **`bridge/`:** a small C library the script loads to read and write those files, because
   the MPC's Lua has no `io`.
@@ -37,7 +37,7 @@ update the contract or limitations with its tag. Credit other projects in `COMMU
 
 - [mise](https://mise.jdx.dev). It installs Go, Node, pnpm, Python, Lua and StyLua for this repo.
 - clang, plus `ld.lld` or a Rust toolchain (for its `rust-lld`), to cross-compile the bridge and add-in.
-- For work on the MPC: an MPC Live III on MPC OS 3.10.x with root SSH (`ssh root@<local-ip>`, with `MPC_HOST = "root@<local-ip>"` in `mise.local.toml`).
+- For work on the MPC: an MPC Live III on MPC OS 3.11 with root SSH (`ssh root@<local-ip>`, with `MPC_HOST = "root@<local-ip>"` in `mise.local.toml`).
 
 ## Quick start
 

@@ -1,6 +1,6 @@
 # Limitations
 
-Target: MPC Live III, MPC OS 3.10.1.12. Each limit has its source (tags as in
+Target: MPC Live III, MPC OS 3.11. Each limit has its source (tags as in
 [API-CONTRACT.md](API-CONTRACT.md)), what it means for Sidekick, and the workaround that ships.
 
 ## MPC API walls (the controller script can't cross)

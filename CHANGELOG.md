@@ -26,6 +26,7 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ### Changed
 
+- **Requires MPC OS 3.11** (build 20261129170449). 3.10.1 is no longer a tested firmware.
 - The bank ◀ / ▶ buttons are gone: tap a bank on the Q-Link grid instead. Empty columns or rows
   don't select a bank when the mode has only one bank in use (Volume, Pan and the Sends page by
   track, 16 to a bank).

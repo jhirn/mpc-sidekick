@@ -114,7 +114,7 @@ struct epoll_event { // aarch64: not packed, data at offset 8
 
 // Firmware builds (/etc/version) and devices (device tree inmusic,product-code) the panel
 // note map and the mode tiles were checked on. ACVG is the MPC Live III.
-static const char *const TESTED[] = {"20261106132031", "20261129170449"}; // MPC OS 3.10.1, 3.11
+static const char *const TESTED[] = {"20261129170449"}; // MPC OS 3.11
 static const char *const TESTED_DEVICES[] = {"ACVG"};
 
 #ifndef VERSION
