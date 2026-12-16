@@ -1,6 +1,6 @@
 <script lang="ts">
   import { live } from "../lib/live.svelte";
-  import { bankOf, gridCell, knobCell } from "../lib/qlinkLayout";
+  import { bankOf, gridCell, knobCell, neighbor, type Direction } from "../lib/qlinkLayout";
   import { settings } from "../lib/settings.svelte";
   import QLinkCell from "./QLinkCell.svelte";
 
@@ -13,11 +13,43 @@
   const lane = (b: number) =>
     row ? `grid-row: ${4 - b}; grid-column: 1 / -1` : `grid-column: ${b + 1}; grid-row: 1 / -1`;
   const label = (b: number) => (row ? `grid-row: ${4 - b}; grid-column: 1` : `grid-row: 1; grid-column: ${b + 1}`);
+  const at = (i: number) => (knobs ? knobCell(live.layout, i) : gridCell(i));
   const cell = (i: number) => {
-    const { row: r, col: c } = knobs ? knobCell(live.layout, i) : gridCell(i);
+    const { row: r, col: c } = at(i);
     return `grid-row: ${r + 1 + (row ? 0 : 1)}; grid-column: ${c + 1 + (row ? 1 : 0)}`;
   };
+
+  // Keyboard: Shift + arrows pick a Q-Link (and its bank, as a tap does), arrows turn it like
+  // a drag: up/down coarse (COARSE knob steps), left/right one step. Escape lets go.
+  const COARSE = 5;
+  const DIRS: Record<string, Direction> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+  function key(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest("input, textarea, select, [contenteditable], dialog[open]")) return;
+    if (e.key === "Escape") {
+      live.focused = null;
+      return;
+    }
+    const dir = DIRS[e.key];
+    if (!dir) return;
+    e.preventDefault();
+    const start = live.focused ?? (live.bank !== null ? bankFirst(live.bank) : 0);
+    if (e.shiftKey || live.focused === null) {
+      // The first press only shows which Q-Link the arrows work on.
+      const next = live.focused !== null ? neighbor(at, start, dir) : start;
+      live.focused = next;
+      if (bankOf(live.layout, next) !== live.bank) live.selectBank(bankOf(live.layout, next));
+      return;
+    }
+    const n = dir === "up" ? COARSE : dir === "down" ? -COARSE : dir === "right" ? 1 : -1;
+    if (live.mpc?.qlinks?.[live.focused!]?.n) live.turnQlink(live.focused!, n);
+  }
+  /** Bank b's first Q-Link. */
+  const bankFirst = (b: number) => Array.from({ length: 16 }, (_, i) => i).find((i) => bankOf(live.layout, i) === b) ?? 0;
 </script>
+
+<svelte:window onkeydown={key} />
 
 <div
   class={[
@@ -39,7 +71,15 @@
   {/each}
   {#each Array.from({ length: 16 }, (_, i) => i) as i (i)}
     <div style={cell(i)} class="z-10 grid min-h-0 min-w-0 p-[3px] phone:p-0.5 short:p-0.5">
-      <QLinkCell q={live.mpc?.qlinks?.[i]} index={i} onselect={() => live.selectBank(bankOf(live.layout, i))} />
+      <QLinkCell
+        q={live.mpc?.qlinks?.[i]}
+        index={i}
+        focused={live.focused === i}
+        onselect={() => {
+          if (live.focused !== null) live.focused = i;
+          live.selectBank(bankOf(live.layout, i));
+        }}
+      />
     </div>
   {/each}
 </div>

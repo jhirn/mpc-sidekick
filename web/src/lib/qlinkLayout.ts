@@ -56,3 +56,22 @@ export interface Controller {
   knobsPerBank: number;
 }
 export const LIVE_ONE: Controller = { name: "MPC Live / One", banks: 4, knobsPerBank: 4 };
+
+export type Direction = "up" | "down" | "left" | "right";
+/** The Q-Link next to i on screen, in a direction, given where each one is drawn; i at an edge. */
+export function neighbor(cellOf: (i: number) => { row: number; col: number }, i: number, dir: Direction): number {
+  const { row, col } = cellOf(i);
+  const want =
+    dir === "up"
+      ? { row: row - 1, col }
+      : dir === "down"
+        ? { row: row + 1, col }
+        : dir === "left"
+          ? { row, col: col - 1 }
+          : { row, col: col + 1 };
+  for (let j = 0; j < 16; j++) {
+    const c = cellOf(j);
+    if (c.row === want.row && c.col === want.col) return j;
+  }
+  return i;
+}

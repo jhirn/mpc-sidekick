@@ -4,7 +4,12 @@
   import type { QLink } from "../lib/types";
   import { TILES } from "./tiles/registry";
 
-  let { q, index, onselect }: { q: QLink | undefined; index: number; onselect: () => void } = $props();
+  let {
+    q,
+    index,
+    focused = false,
+    onselect,
+  }: { q: QLink | undefined; index: number; focused?: boolean; onselect: () => void } = $props();
 
   let view = $derived(viewQLink(q?.n ?? "", q?.v ?? "", q?.p));
   let Tile = $derived(TILES[view.kind]);
@@ -122,7 +127,7 @@
   class={[
     "relative flex min-h-0 min-w-0 cursor-pointer touch-none items-center justify-center overflow-hidden rounded-lg border p-0 text-fg select-none [container-type:size] [-webkit-touch-callout:none] phone:rounded-md short:rounded-md",
     flash ? "bg-cell-hi" : "bg-cell transition-[background] duration-[350ms]",
-    dragging ? "border-accent" : "border-transparent",
+    dragging ? "border-accent" : focused ? "border-fg" : "border-transparent",
     adjustable && "cursor-move",
   ]}
   onpointerdown={down}

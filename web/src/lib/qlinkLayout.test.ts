@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { bankLayout } from "./modes";
-import { bankOf, bankQLinks, gridCell, knobCell, SCREEN_GRID, usedBanks } from "./qlinkLayout";
+import { bankOf, bankQLinks, gridCell, knobCell, neighbor, SCREEN_GRID, usedBanks } from "./qlinkLayout";
 
 const oneBased = (a: number[]) => a.map((i) => i + 1);
 
@@ -54,5 +54,21 @@ describe("usedBanks", () => {
   });
   test("nothing assigned: no banks", () => {
     expect(usedBanks(names([]), "row").size).toBe(0);
+  });
+});
+
+describe("neighbor", () => {
+  test("moves around the MPC's screen grid (Q-Link 1 bottom left) and stops at the edges", () => {
+    expect(neighbor(gridCell, 0, "up")).toBe(4);
+    expect(neighbor(gridCell, 0, "right")).toBe(1);
+    expect(neighbor(gridCell, 0, "down")).toBe(0);
+    expect(neighbor(gridCell, 0, "left")).toBe(0);
+    expect(neighbor(gridCell, 15, "up")).toBe(15);
+    expect(neighbor(gridCell, 15, "left")).toBe(14);
+  });
+  test("follows the knob layout too", () => {
+    const cell = (i: number) => knobCell("row", i);
+    const below = neighbor(cell, 0, "down");
+    expect(knobCell("row", below)).toEqual({ ...knobCell("row", 0), row: knobCell("row", 0).row + 1 });
   });
 });

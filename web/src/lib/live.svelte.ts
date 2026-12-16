@@ -104,6 +104,8 @@ class Live {
   // MIDI port bound to the Q-Links, else the add-in turning the real knob (which needs the
   // bank and knob for the current layout), else the script's Twist. See relay/server.go.
   // Turns go out one request at a time, in order; steps that pile up meanwhile are summed.
+  /** The Q-Link the keyboard works on (Shift + arrows pick it, arrows turn it); null: none. */
+  focused = $state<number | null>(null);
   private turnPending = new Map<number, number>();
   private turnBusy = false;
   /** Turn Q-Link i (0-15) by n knob steps (negative: counter-clockwise). */

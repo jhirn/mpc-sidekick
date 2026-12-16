@@ -21,6 +21,9 @@ It starts with the Q-Links, on your iPad, phone or any browser, with more to com
   overlay.
 - Drag to turn them: up and down for big moves, left and right to nudge one step. Multi-touch,
   so you can work several at once.
+- On a keyboard: Shift + arrows pick a Q-Link, arrows turn it.
+- In Step Seq mode, step through the bars with ◀ Bar / Bar ▶ and see which bar (and page)
+  you're editing.
 
 **Fast, and wherever you are**
 
@@ -98,14 +101,12 @@ explained in [docs/security.md](docs/security.md).
 
 Next:
 
-- **Step sequencer paging:** page through the steps, with Prev and Next, while in Step Seq mode.
-- **Q-Link Learn from any screen.**
-- **The Q-Link bank, set directly** the way modes now are on MPC OS 3.11.
+- **Q-Link Learn from the page:** map a Q-Link without going back and forth to the Q-Link
+  screen, in the modes that can learn.
 
 Later:
 
 - **More MPCs and firmware:** the Live II, One and X, and newer firmware.
-- **Settings without SSH:** from the page, or a tile in the MPC's MENU.
 - **The MPC XL's extra buttons** on the Controls tab, for the Live and One.
 - **More layouts:** 4x4 (like the Midi Fighter Twister), 8x2 (like the Launch Control XL),
   16x1 (like the MPC XL).
