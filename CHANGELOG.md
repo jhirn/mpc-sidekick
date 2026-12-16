@@ -18,6 +18,10 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 - **A bar under the Q-Links with the current mode's actions.** Step Seq: ◀ Bar / Bar ▶ (the MPC's
   Previous / Next buttons) and the bar being edited, with its page when a bar has more than 16
   steps, read from MPC (3.11). Other modes: empty for now.
+- **Q-Link Learn from the page** in Project 1 and 2: a Learn toggle (MPC's own LEARN, set
+  directly on MPC OS 3.11) and a link to the Q-Link Edit screen. While learning, tapping a
+  Q-Link touches it on the MPC, so touch a control on the MPC, then tap a Q-Link to map it.
+- **Keyboard:** Shift + arrows pick a Q-Link, arrows turn it (Up/Down 5 steps, Left/Right 1).
 - `mise run deploy:dev`: add-in, script and relay onto the MPC in about 30 s, without the installer.
 - MPC OS 3.11 (build 20261129170449) is a tested firmware.
 - `mise run mpc:test`: a regression test of the base use cases on a real MPC (all Q-Link modes,

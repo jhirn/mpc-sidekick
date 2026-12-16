@@ -18,24 +18,28 @@ import (
 )
 
 // Commands the page may send. The script owns what each one does.
-// allowedCommands: plain script commands the page may send (none today: Q-Link edits, banks
-// and modes have their own routes below).
-var allowedCommands = map[string]bool{}
+// allowedCommands: plain script commands the page may send (Q-Link edits, banks and modes have
+// their own routes below). qedit opens the MPC's Q-Link Edit screen.
+var allowedCommands = map[string]bool{"qedit": true}
 
 // qlinkCommand turns a Q-Link edit from the page into a script command, or "" if it isn't one.
 //
 //	a=qset&q=<0-15>&v=<0-1>        -> "qset <q> <hi> <lo>"   (v as 0-1000, split into bytes)
 //	a=qtwist&q=<0-15>&n=<-127-127> -> "qtwist <q> <n+128>"
+//	a=qtouch&q=<0-15>              -> "qtouch <q>"           (a touch of the knob, as Learn takes it)
 //
 // The script's bridge reads numbers 0-255 only, hence the encoding.
 func qlinkCommand(req *http.Request) (string, error) {
 	action := strings.TrimSpace(req.FormValue("a"))
-	if action != "qset" && action != "qtwist" {
+	if action != "qset" && action != "qtwist" && action != "qtouch" {
 		return "", nil
 	}
 	q, err := strconv.Atoi(req.FormValue("q"))
 	if err != nil || q < 0 || q > 15 {
 		return "", errors.New("q must be 0-15")
+	}
+	if action == "qtouch" {
+		return fmt.Sprintf("qtouch %d", q), nil
 	}
 	if action == "qset" {
 		v, err := strconv.ParseFloat(req.FormValue("v"), 64)
@@ -174,6 +178,8 @@ var panelCommands = map[string]string{
 	"bank-2":    "qlink bank 2",
 	"bank-3":    "qlink bank 3",
 	"bank-4":    "qlink bank 4",
+	"learn-on":  "qlink learn on",
+	"learn-off": "qlink learn off",
 	"page-next": "qlink page next",
 	"page-prev": "qlink page prev",
 	"mode-1":    "qlink mode 1",

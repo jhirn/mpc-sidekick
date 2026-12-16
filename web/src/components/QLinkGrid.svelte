@@ -77,7 +77,8 @@
         focused={live.focused === i}
         onselect={() => {
           if (live.focused !== null) live.focused = i;
-          live.selectBank(bankOf(live.layout, i));
+          if (live.learning) live.touchQlink(i);
+          else live.selectBank(bankOf(live.layout, i));
         }}
       />
     </div>

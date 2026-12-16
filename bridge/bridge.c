@@ -123,7 +123,7 @@ static int cmd_args[NARGS]; // the last polled command's numeric arguments, 0-25
 // Lines are "<seq> <action>[ <n>...]", up to NARGS numbers 0-255 after the action.
 static int next_command(const void *L, int nargs) {
 	// Order must match POLL in MpcSidekick.lua.
-	static const char *const names[] = {"new", "qset", "qtwist", "pair", "pairdone"};
+	static const char *const names[] = {"new", "qset", "qtwist", "pair", "pairdone", "qtouch", "qedit"};
 	char p[256], buf[4096];
 	if (!path(L, nargs, "/cmd", p)) return 0;
 	int fd = open(p, 0);

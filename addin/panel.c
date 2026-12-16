@@ -720,6 +720,7 @@ static int can_select_mode(void) { return qm_ready() || (can_select() && touch_e
 
 static int qm_exact(void); // below (MPC OS 3.11): 1 when the mode comes from MPC's own setter
 static void ss_json(char *out, int n); // below (MPC OS 3.11)
+static volatile long lm_prop; // below: MPC's Q-Link learn property
 static volatile unsigned ss_notices;      // step sequencer notices seen: the status goes out at once
 static void write_status(void) {
 	char ss[96];
@@ -731,13 +732,14 @@ static void write_status(void) {
 	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"device\":\"%s\",\"tested\":%s,\"control\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
-	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s%s,\"t\":%ld}\n",
+	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s,\"learn\":%s%s,\"t\":%ld}\n",
 	                 VERSION, st.fw, st.device, st.tested ? "true" : "false", st.control ? "true" : "false",
 	                 panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
 	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr,
 	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false",
-	                 st.scripts_allowed < 0 ? "null" : st.scripts_allowed ? "true" : "false", ss, now_ms());
+	                 st.scripts_allowed < 0 ? "null" : st.scripts_allowed ? "true" : "false",
+	                 !lm_prop ? "null" : *(volatile int *)(lm_prop + 0x1c) ? "true" : "false", ss, now_ms());
 	int fd = r_open(STATUS_FILE ".tmp", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (fd < 0) return;
 	r_write(fd, b, (usize)n);
@@ -912,6 +914,7 @@ static void knob_release(void) {
 }
 
 static void qlink(const char *arg);
+static void lm_command(const char *arg); // below (MPC OS 3.11)
 
 // Turn knob (1-4) of bank (1-4) by steps, as a hand on the knob would: select the bank,
 // touch the knob, turn, and let go after KNOB_IDLE_MS without turns.
@@ -950,6 +953,10 @@ static void turn(int bank, int knob, int steps) {
 
 static void qlink(const char *arg) {
 	char m[96];
+	if (prefix(arg, "learn ")) {
+		lm_command(arg + 6);
+		return;
+	}
 	if (prefix(arg, "mode ")) {
 		int v = 0;
 		for (const char *p = arg + 5; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
@@ -1496,11 +1503,43 @@ static void ss_json(char *out, int n) {
 	snprintf(out, n, ",\"step_seq\":{\"bar\":%ld,\"page\":%ld,\"pages\":%ld}", bar + 1, page + 1, pages);
 }
 
+// Q-Link Learn: MPC's LEARN button is ControlAssignmentProperties.CurrentLearnMode (0 off, 1 on;
+// measured: the button toggles it), a property at +0x58 of ControlAssignmentProperties, value at
+// +0x1c of it. Its setter (Ghidra 0x1f28320) is hooked; the settings loader (Ghidra 0x1f27c40)
+// calls it for that property at start, which shows us the property. Set on the main thread,
+// like the mode.
+#define LM_SET 0x1e28320ul
+#define LM_LOAD 0x1e27c40ul
+#define LM_LOAD_END 0x1e27d40ul
+static const unsigned LM_SET_INS[4] = {0xd503233f, 0xd10183ff, 0xa9027bfd, 0x910083fd};
+static volatile long lm_prop;
+static volatile int lm_pending; // value + 1, 0 = none
+static void (*lm_set_orig)(long, int);
+static void lm_set_hook(long prop, int value) {
+	if (!lm_prop) {
+		unsigned long lr = (unsigned long)__builtin_return_address(0);
+		if (lr >= qm_base + LM_LOAD && lr < qm_base + LM_LOAD_END) lm_prop = prop, say("learn: found the learn mode property");
+	}
+	int changed = prop == lm_prop && lm_prop && *(int *)(prop + 0x1c) != value;
+	lm_set_orig(prop, value);
+	if (changed) {
+		say(value ? "learn on" : "learn off");
+		__atomic_add_fetch(&ss_notices, 1, __ATOMIC_RELEASE); // the status goes out at once
+	}
+}
+static void lm_install(void) {
+	if (!qm_base || !qm_matches(qm_base + LM_SET, LM_SET_INS)) return;
+	void *t = qm_patch(qm_base + LM_SET, -1, 0, (void *)lm_set_hook);
+	if (t) lm_set_orig = (void (*)(long, int))t;
+}
+
 static int qm_ready(void) { return qm_prop && qm_set_mode && qm_wake >= 0 && st.control; }
 static int qm_exact(void) { return qm_prop != 0; }
 
 // On the main thread, at the top of its loop (qm_main_poll).
 static void qm_run_pending(void) {
+	int l = __atomic_exchange_n(&lm_pending, 0, __ATOMIC_ACQ_REL);
+	if (l && lm_prop && lm_set_orig) lm_set_hook(lm_prop, l - 1);
 	int p = __atomic_exchange_n(&qm_pending, 0, __ATOMIC_ACQ_REL);
 	if (!p || !qm_prop) return;
 	int v = p - 1;
@@ -1549,6 +1588,22 @@ static void qm_request(int v) {
 	r_write(qm_wake, &one, 8);
 }
 
+// qlink learn on|off: MPC's LEARN button.
+static void lm_command(const char *arg) {
+	int v = same(arg, "on") ? 1 : same(arg, "off") ? 0 : -1;
+	if (v < 0) {
+		say("qlink learn: expects on or off");
+		return;
+	}
+	if (!lm_prop || qm_wake < 0 || !st.control) {
+		say("learn: not found yet");
+		return;
+	}
+	__atomic_store_n(&lm_pending, v + 1, __ATOMIC_RELEASE);
+	unsigned long one = 1;
+	r_write(qm_wake, &one, 8);
+}
+
 // qmode <0-14>: MPC's enum directly (development).
 static void qm_command(const char *arg) {
 	int v = 0;
@@ -1577,6 +1632,7 @@ __attribute__((constructor)) static void on_load(void) {
 	addin_dir[last > 0 ? last : 0] = 0;
 	qm_install();
 	ss_install();
+	lm_install();
 	install_script();
 	start_relay();
 }

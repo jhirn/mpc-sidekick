@@ -325,6 +325,38 @@ local ACTIONS = {
 		local popups = H.safeIndex(H.safeIndex(mpc, "ui"), "popups")
 		H.call(H.callable(popups, "CloseCurrentPopup"))
 	end,
+	-- qtouch <q>: touch Q-Link q's knob once, as a finger does (Q-Link Learn takes it).
+	qtouch = function()
+		if popupOpen() then
+			return H.logOnce("qset-popup", "Q-Link edits are ignored while a popup is open")
+		end
+		local q, i = cmdQlink()
+		local touch = H.callable(q, "Touch")
+		if not touch then
+			return H.logOnce("qtouch", "Q-Link Touch() missing")
+		end
+		local ok, err = pcall(touch)
+		if not ok then
+			ok, err = pcall(touch, q)
+		end
+		H.log("qtouch " .. tostring(i) .. ": " .. tostring(ok) .. (ok and "" or (" " .. tostring(err))))
+	end,
+	-- qedit: open the Q-Link Edit screen.
+	qedit = function()
+		if popupOpen() then
+			return H.log("qedit refused: popup open")
+		end
+		local em = H.safeIndex(mpc, "engineMode")
+		local req = H.callable(em, "RequestModeChange")
+		if not req then
+			return H.logOnce("qedit", "engineMode.RequestModeChange missing")
+		end
+		local ok, err = pcall(req, "Q-Link Edit")
+		if not ok then
+			ok, err = pcall(req, em, "Q-Link Edit")
+		end
+		H.log("qedit: " .. tostring(ok) .. (ok and "" or (" " .. tostring(err))))
+	end,
 	-- qtwist <q> <steps+128>: turn Q-Link q by steps, like its knob.
 	qtwist = function()
 		if popupOpen() then
@@ -339,7 +371,7 @@ local ACTIONS = {
 }
 
 -- Order must match names[] in bridge/bridge.c (bridge.poll returns an index into this).
-local POLL = { "new", "qset", "qtwist", "pair", "pairdone" }
+local POLL = { "new", "qset", "qtwist", "pair", "pairdone", "qtouch", "qedit" }
 
 local function runCommands()
 	for _ = 1, 32 do -- the relay keeps at most 32

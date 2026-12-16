@@ -23,6 +23,8 @@ export interface Panel {
   mode_exact?: boolean;
   /** MPC's Unverified Controller Scripts enhancement (needed for the unsigned script); null: unknown. */
   scripts_allowed?: boolean | null;
+  /** MPC's Q-Link LEARN button (MPC OS 3.11); null: not found. */
+  learn?: boolean | null;
   /** Step sequencer: the bar being edited (1-based), the bar count and its 16-step pages, where known. */
   step_seq?: { bar: number; bars?: number; page?: number; pages?: number };
   can_select_mode: boolean;

@@ -19,5 +19,18 @@
       {/if}
     </div>
     <PressButton title="The MPC's Next button: the bar after" disabled={!live.canSelectBank} onclick={() => live.stepPage("next")}>Bar ▶</PressButton>
+  {:else if live.learnModes}
+    <PressButton
+      title="The MPC's Q-Link LEARN: touch a control on the MPC, then tap a Q-Link here to map it"
+      disabled={!live.canLearn}
+      pressed={live.learning}
+      onclick={() => live.setLearn(!live.learning)}
+    >
+      {live.learning ? "Learning…" : "Learn"}
+    </PressButton>
+    <div class="flex items-center px-3 text-sm text-dim">
+      {#if live.learning}Touch a control on the MPC, then tap a Q-Link{/if}
+    </div>
+    <PressButton title="Open the MPC's Q-Link Edit screen" onclick={() => live.openQlinkEdit()}>Q-Link Edit ↗</PressButton>
   {/if}
 </div>

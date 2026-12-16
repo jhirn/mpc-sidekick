@@ -22,6 +22,8 @@ It starts with the Q-Links, on your iPad, phone or any browser, with more to com
 - Drag to turn them: up and down for big moves, left and right to nudge one step. Multi-touch,
   so you can work several at once.
 - On a keyboard: Shift + arrows pick a Q-Link, arrows turn it.
+- Map Q-Links with Learn from the page (Project 1 and 2): turn Learn on, touch a control on the
+  MPC, tap a Q-Link. Q-Link Edit is a tap away for the final touches.
 - In Step Seq mode, step through the bars with ◀ Bar / Bar ▶ and see which bar (and page)
   you're editing.
 
@@ -101,8 +103,8 @@ explained in [docs/security.md](docs/security.md).
 
 Next:
 
-- **Q-Link Learn from the page:** map a Q-Link without going back and forth to the Q-Link
-  screen, in the modes that can learn.
+- **Macro contents on the page:** while learning, see what a macro Q-Link controls, without
+  opening Q-Link Edit.
 
 Later:
 

@@ -119,6 +119,8 @@ def run():
     check(p.get("mode_exact") is True, "the mode is MPC's own (exact, MPC OS 3.11)")
     check(p.get("can_select_bank") is True, "bank switching is available")
     check(not popup(s), f"no popup open ({popup(s)!r})")
+    screen = (s.get("state") or {}).get("mode")
+    check(screen == "Main Mode", f"the MPC is on its Main screen (the bank and turn checks expect it; got {screen!r})")
     if failures:
         return
 
@@ -168,6 +170,15 @@ def run():
     check(ok, f"back on bar 1 (two forward, two back; {panel(s).get('step_seq')})")
     s, ok = wait_for(lambda s: not popup(s), 2)
     check(ok and panel(s).get("mode") == 8, f"still Step Seq, no popup (mode {panel(s).get('mode')}, {popup(s)!r})")
+
+    print("Q-Link Learn (Project 1)")
+    cmd("mode-4")
+    wait_for(lambda s: panel(s).get("mode") == 4)
+    check(isinstance(panel(s).get("learn"), bool), f"the learn state is reported ({panel(s).get('learn')!r})")
+    for action, want in (("learn-on", True), ("learn-off", False)):
+        cmd(action)
+        s, ok = wait_for(lambda s: panel(s).get("learn") is want, 3)
+        check(ok, f"{action} -> learn {want} (got {panel(s).get('learn')!r})")
 
     print("a fast hand")
     random.seed(5)

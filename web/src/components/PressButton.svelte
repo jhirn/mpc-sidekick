@@ -1,13 +1,21 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   // A big touch button that shows pressed while the finger is down.
-  let { onclick, title, disabled = false, children }: { onclick: () => void; title?: string; disabled?: boolean; children: Snippet } = $props();
+  // `pressed`: stays lit (a toggle that's on).
+  let {
+    onclick,
+    title,
+    disabled = false,
+    pressed: on = false,
+    children,
+  }: { onclick: () => void; title?: string; disabled?: boolean; pressed?: boolean; children: Snippet } = $props();
   let pressed = $state(false);
 </script>
 
 <button
   type="button"
-  class={["tile-btn", pressed && "pressed"]}
+  class={["tile-btn", (pressed || on) && "pressed"]}
+  aria-pressed={on || undefined}
   {title}
   {disabled}
   onpointerdown={() => (pressed = true)}

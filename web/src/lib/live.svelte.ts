@@ -144,6 +144,29 @@ class Live {
     this.bank = bank;
     if (this.canSelectBank) this.send("bank-" + (bank + 1));
   }
+  // ---- Q-Link Learn (Project 1 and 2, the modes whose Q-Links you assign). With LEARN on, touch
+  // a control on the MPC, then a Q-Link (a tile here) to map it.
+  /** Shown until the MPC confirms it. */
+  private pendingLearn = $state<boolean | null>(null);
+  learnModes = $derived(this.mode === 4 || this.mode === 12);
+  canLearn = $derived(typeof this.panel?.learn === "boolean");
+  learning = $derived(this.pendingLearn ?? this.panel?.learn === true);
+  setLearn(on: boolean) {
+    if (!this.canLearn) return;
+    this.pendingLearn = on;
+    setTimeout(() => {
+      if (this.pendingLearn === on) this.pendingLearn = null;
+    }, 2000);
+    this.send(on ? "learn-on" : "learn-off");
+  }
+  /** Touch Q-Link i's knob, as Learn takes it. */
+  touchQlink(i: number) {
+    this.send("qtouch", { q: String(i) });
+  }
+  openQlinkEdit() {
+    this.send("qedit");
+  }
+
   /** Step sequencer: the edited bar, as the MPC's Previous / Next buttons. */
   stepPage(dir: "next" | "prev") {
     if (this.canSelectBank) this.send(dir === "next" ? "page-next" : "page-prev");
@@ -187,6 +210,7 @@ class Live {
       this.cpuHistory = [...this.cpuHistory.slice(-(CPU_HISTORY - 1)), this.relayCpu];
     }
     if (this.pendingMode !== null && this.panel?.mode === this.pendingMode) this.pendingMode = null;
+    if (this.pendingLearn !== null && this.panel?.learn === this.pendingLearn) this.pendingLearn = null;
     if (j.state) this.render(j.state);
     const scriptsOff =
       "MPC won't load Sidekick's script: turn on Preferences > Enhancements > Unverified Controller Scripts, then restart MPC.";
