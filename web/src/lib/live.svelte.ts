@@ -142,12 +142,6 @@ class Live {
     this.bank = bank;
     if (this.canSelectBank) this.send("bank-" + (bank + 1));
   }
-  stepBank(dir: "next" | "prev") {
-    if (this.mpc?.qlinks && !this.multiBank) return;
-    if (this.canSelectBank) return this.send(dir === "next" ? "bank-next" : "bank-prev");
-    const n = LIVE_ONE.banks;
-    this.bank = ((this.bank ?? 0) + (dir === "next" ? 1 : n - 1)) % n;
-  }
   /** Step sequencer: the edited bar, as the MPC's Previous / Next buttons. */
   stepPage(dir: "next" | "prev") {
     if (this.canSelectBank) this.send(dir === "next" ? "page-next" : "page-prev");

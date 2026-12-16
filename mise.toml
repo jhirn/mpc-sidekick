@@ -144,6 +144,26 @@ run = ["gofmt -w relay", "stylua script tests tools", "cd web && pnpm exec vp fm
 description = "What CI runs"
 depends = ["lint", "lint:web", "test"]
 
+[tasks."deploy:dev"]
+description = "Dev: put panel.so, the script and the relay (with the page) on the MPC and restart the MPC app (~30 s; save your project first). For the page alone, use `mise run dev:web` instead: no deploy at all"
+confirm = "Restart the MPC app? Save your project first."
+depends = ["build:addin", "build:script", "build:relay"]
+run = '''
+set -eu
+scp -q dist/panel.so "$MPC_HOST:$MPC_ADDIN_DIR/panel.so.new"
+scp -q dist/script/MpcSidekick.lua "$MPC_HOST:$MPC_ADDIN_DIR/MpcSidekick.lua.new"
+scp -q dist/relay/sidekick "$MPC_HOST:$MPC_ADDIN_DIR/sidekick.new"
+# Renamed over, never written in place: MPC has panel.so mapped (writing it crashes MPC). The
+# relay isn't restarted on its own: its MIDI port going away unloads the script until MPC
+# restarts. The add-in restarts a replaced relay when MPC starts.
+ssh $MPC_HOST "cd '$MPC_ADDIN_DIR' && mv panel.so.new panel.so && mv MpcSidekick.lua.new MpcSidekick.lua && mv sidekick.new sidekick && systemctl restart acvs"
+for i in $(seq 1 90); do
+  ssh $MPC_HOST "journalctl -u acvs -o cat --since '-2min' | grep -q 'MpcSidekick: loaded'" && { echo "MPC up, script loaded (${i} s)"; exit 0; }
+  sleep 1
+done
+echo "MPC didn't report the script loaded within 90 s" >&2; exit 1
+'''
+
 # -------------------------------------------------------------------- dev ---
 
 [tasks."dev:web"]

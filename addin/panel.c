@@ -718,20 +718,24 @@ static int qm_ready(void); // below (MPC OS 3.11)
 static int can_select_mode(void) { return qm_ready() || (can_select() && touch_ep >= 0); }
 
 static int qm_exact(void); // below (MPC OS 3.11): 1 when the mode comes from MPC's own setter
+static void ss_json(char *out, int n); // below (MPC OS 3.11)
+static volatile unsigned ss_notices;      // step sequencer notices seen: the status goes out at once
 static void write_status(void) {
-	char b[700], bankstr[8] = "null", modestr[8] = "null";
+	char ss[96];
+	ss_json(ss, sizeof ss);
+	char b[800], bankstr[8] = "null", modestr[8] = "null";
 	if (st.bank) snprintf(bankstr, sizeof bankstr, "%d", st.bank);
 	if (st.mode) snprintf(modestr, sizeof modestr, "%d", st.mode);
 	int n = snprintf(b, sizeof b,
 	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"device\":\"%s\",\"tested\":%s,\"control\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
-	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"t\":%ld}\n",
+	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s%s,\"t\":%ld}\n",
 	                 VERSION, st.fw, st.device, st.tested ? "true" : "false", st.control ? "true" : "false",
 	                 panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
 	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr,
-	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false", now_ms());
+	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false", ss, now_ms());
 	int fd = r_open(STATUS_FILE ".tmp", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (fd < 0) return;
 	r_write(fd, b, (usize)n);
@@ -1097,6 +1101,7 @@ static void *control(void *arg) {
 	read_cmds(1); // skip anything queued before this start
 	long next_status = 0;
 	int shown_bank = -1, saved_mode = st.mode;
+	unsigned shown_notices = 0;
 	for (;;) {
 		struct pollfd p = {in, POLLIN, 0};
 		r_poll(&p, in >= 0 ? 1 : 0, 40);
@@ -1116,8 +1121,9 @@ static void *control(void *arg) {
 			if (fd >= 0) r_write(fd, b, (usize)n), r_close(fd);
 			next_status = 0;
 		}
-		if (now_ms() >= next_status || st.bank != shown_bank) {
+		if (now_ms() >= next_status || st.bank != shown_bank || ss_notices != shown_notices) {
 			shown_bank = st.bank;
+			shown_notices = ss_notices;
 			write_status();
 			next_status = now_ms() + 1000;
 		}
@@ -1437,6 +1443,35 @@ static void qm_install(void) {
 	say("qmode: hooked MPC's Q-Link mode setter");
 }
 
+// Step sequencer: the bar being edited. MPC's "Editing bar 2, page 1" notice (Ghidra 0x2213890)
+// is handed the step sequencer, and reads it there: the bar at +0x160, the 16-step page at
+// +0x10b70, steps per bar at +0x138 (more than 16: pages). Hooked, the first notice shows us
+// the object; from then on its fields are read for the page.
+#define SS_NOTICE 0x2113890ul
+static const unsigned SS_NOTICE_INS[4] = {0xd503233f, 0xd10143ff, 0xaa0103e3, 0x9002fc82};
+static volatile long ss_obj;
+static void (*ss_notice_orig)(long, long);
+static void ss_notice_hook(long self, long obj) {
+	ss_obj = obj;
+	ss_notice_orig(self, obj);
+	__atomic_add_fetch(&ss_notices, 1, __ATOMIC_RELEASE);
+}
+static void ss_install(void) {
+	if (!qm_base || !qm_matches(qm_base + SS_NOTICE, SS_NOTICE_INS)) return;
+	void *t = qm_patch(qm_base + SS_NOTICE, 3, qm_base + QM_ADRP_PAGE, (void *)ss_notice_hook);
+	if (t) ss_notice_orig = (void (*)(long, long))t;
+}
+// ,"step_seq":{...} for panel.json, or "" before the first notice.
+static void ss_json(char *out, int n) {
+	out[0] = 0;
+	long o = ss_obj;
+	if (!o) return;
+	long bar = *(long *)(o + 0x160), page = *(long *)(o + 0x10b70), steps = *(long *)(o + 0x138);
+	if (bar < 0 || bar > 9999 || page < 0 || steps < 1 || steps > 4096) return;
+	long pages = (steps + 15) / 16;
+	snprintf(out, n, ",\"step_seq\":{\"bar\":%ld,\"page\":%ld,\"pages\":%ld}", bar + 1, page + 1, pages);
+}
+
 static int qm_ready(void) { return qm_prop && qm_set_mode && qm_wake >= 0 && st.control; }
 static int qm_exact(void) { return qm_prop != 0; }
 
@@ -1517,6 +1552,7 @@ __attribute__((constructor)) static void on_load(void) {
 	}
 	addin_dir[last > 0 ? last : 0] = 0;
 	qm_install();
+	ss_install();
 	install_script();
 	start_relay();
 }

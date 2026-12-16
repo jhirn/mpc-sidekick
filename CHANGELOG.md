@@ -15,13 +15,21 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
   button: the add-in calls MPC's own mode setter (found in the 3.11 build; per-build, refused on
   any other). It also sees every mode change, from the page, the overlay or the mode buttons, so
   the mode Sidekick shows is exact. Other builds keep the overlay route.
-- **◀ Bar / Bar ▶ in Step Seq mode**: the MPC's Previous / Next buttons, for the bar the step
-  sequencer edits.
+- **A bar under the Q-Links with the current mode's actions.** Step Seq: ◀ Bar / Bar ▶ (the MPC's
+  Previous / Next buttons) and the bar being edited, with its page when a bar has more than 16
+  steps, read from MPC (3.11). Other modes: empty for now.
+- `mise run deploy:dev`: add-in, script and relay onto the MPC in about 30 s, without the installer.
 - MPC OS 3.11 (build 20261129170449) is a tested firmware.
-- The bank buttons are disabled, and empty columns or rows don't select a bank, when the mode has
-  only one bank in use (Volume, Pan and the Sends page by track, 16 to a bank).
 - `mise run mpc:test`: a regression test of the base use cases on a real MPC (all Q-Link modes,
-  banks, a turn, a fast mixed sequence, no stuck popup, nothing undelivered in the add-in's log).
+  banks, step sequencer bars, a turn, a fast mixed sequence, no stuck popup, nothing undelivered in
+  the add-in's log).
+
+### Changed
+
+- The bank ◀ / ▶ buttons are gone: tap a bank on the Q-Link grid instead. Empty columns or rows
+  don't select a bank when the mode has only one bank in use (Volume, Pan and the Sends page by
+  track, 16 to a bank).
+- The relay passes the add-in's status through as it is, so new add-in fields need no relay change.
 
 ## [0.2.0-beta] - 2026-12-15
 

@@ -157,12 +157,15 @@ def run():
         s, ok = wait_for(lambda s: abs((s["state"]["qlinks"][q].get("p") or 0) - before) < 0.02)
         check(ok, f"Q-Link {q + 1} back where it was")
 
-    print("step sequencer bars (Previous / Next; the edited bar isn't reported, so only that they land)")
+    print("step sequencer bars (Previous / Next; the edited bar comes from MPC's own notice)")
     cmd("mode-8")
     wait_for(lambda s: panel(s).get("mode") == 8)
     for action in ("page-next", "page-next", "page-prev", "page-prev"):
         check(cmd(action) == 200, f"{action} accepted")
-        time.sleep(0.4)
+        s, ok = wait_for(lambda s: bool(panel(s).get("step_seq")), 2)
+        check(ok, f"the edited bar is reported ({panel(s).get('step_seq')})")
+    s, ok = wait_for(lambda s: (panel(s).get("step_seq") or {}).get("bar") == 1, 2)
+    check(ok, f"back on bar 1 (two forward, two back; {panel(s).get('step_seq')})")
     s, ok = wait_for(lambda s: not popup(s), 2)
     check(ok and panel(s).get("mode") == 8, f"still Step Seq, no popup (mode {panel(s).get('mode')}, {popup(s)!r})")
 

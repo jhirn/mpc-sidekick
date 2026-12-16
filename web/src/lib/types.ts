@@ -21,6 +21,8 @@ export interface Panel {
   mode: number | null; // 1-15, see MODES
   /** The mode is MPC's own (the add-in hooks its mode setter, MPC OS 3.11): no guessing needed. */
   mode_exact?: boolean;
+  /** Step sequencer: the bar being edited (1-based), the bar count and its 16-step pages, where known. */
+  step_seq?: { bar: number; bars?: number; page?: number; pages?: number };
   can_select_mode: boolean;
 }
 export interface Payload {

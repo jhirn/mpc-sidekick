@@ -196,8 +196,12 @@ var panelCommands = map[string]string{
 // The add-in rewrites panel.json every second; older than this, it isn't running.
 const panelStaleAfter = 3 * time.Second
 
-// What the page gets from panel.json. The add-in's counters are left out, so they
-// don't push an update every second.
+// panel.json goes to the page as the add-in writes it, so a new field needs no relay change,
+// except these: counters and the write time change every second and would push an update
+// each time.
+var panelChurn = []string{"reads", "writes", "injected", "delivered", "pending", "polls_hooked", "t"}
+
+// What the page reads from panel.json (documentation and tests; the relay passes it through).
 type panelStatus struct {
 	Version       string `json:"version"`
 	Firmware      string `json:"firmware"`
@@ -207,6 +211,11 @@ type panelStatus struct {
 	Mode          *int   `json:"mode"`
 	ModeExact     bool   `json:"mode_exact"` // the add-in reads the mode from MPC's own setter (MPC OS 3.11)
 	CanSelectMode bool   `json:"can_select_mode"`
+	StepSeq       *struct {
+		Bar   int `json:"bar"`
+		Page  int `json:"page"`
+		Pages int `json:"pages"`
+	} `json:"step_seq,omitempty"` // the bar the step sequencer edits (MPC OS 3.11)
 }
 
 const keepCommands = 32
@@ -294,13 +303,16 @@ func (r *Relay) refreshPanel() bool {
 	b, err := os.ReadFile(r.panelPath())
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var p panelStatus
+	var p map[string]json.RawMessage
 	if err != nil || json.Unmarshal(b, &p) != nil {
 		return false
 	}
 	r.panelMod = fi.ModTime()
-	r.panelCanTurn = p.CanSelectBank
-	out, _ := json.Marshal(p)
+	r.panelCanTurn = string(p["can_select_bank"]) == "true"
+	for _, k := range panelChurn {
+		delete(p, k)
+	}
+	out, _ := json.Marshal(p) // keys sorted: same content, same bytes
 	if string(out) == string(r.panel) {
 		return false
 	}
