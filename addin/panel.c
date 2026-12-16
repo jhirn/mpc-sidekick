@@ -17,8 +17,8 @@
 //   * the panel input fd must have been found;
 //   * sidekick.conf must not say control=0.
 //
-// When the gate is closed the add-in only observes. It also copies the signed controller
-// script from its folder into MPC's Devices folder when MPC starts (install_script). Everything it learns goes to
+// When the gate is closed the add-in only observes. It also copies the controller
+// script (unsigned: MPC OS 3.11 loads it with Unverified Controller Scripts on) from its folder into MPC's Devices folder when MPC starts (install_script). Everything it learns goes to
 // /dev/shm/mpc-sidekick/panel.json, which the relay reads; the controller script and its
 // Q-Link rendering don't depend on this library at all.
 //
@@ -199,6 +199,7 @@ static struct {
 	long reads, writes, injected, delivered, polls_hooked;
 	int tested, inject_ok;
 	int control;           // settings: control=1 (default) lets the page switch banks and modes
+	int scripts_allowed;   // MPC's Unverified Controller Scripts enhancement: 1 on, 0 off, -1 unknown
 	int untested_firmware; // settings: untested_firmware=1 switches on untested builds/devices too
 	char device[16];
 	int bank; // 1-4 from the bank LEDs, 0 until one is seen
@@ -730,12 +731,13 @@ static void write_status(void) {
 	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"device\":\"%s\",\"tested\":%s,\"control\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
-	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s%s,\"t\":%ld}\n",
+	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s%s,\"t\":%ld}\n",
 	                 VERSION, st.fw, st.device, st.tested ? "true" : "false", st.control ? "true" : "false",
 	                 panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
 	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr,
-	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false", ss, now_ms());
+	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false",
+	                 st.scripts_allowed < 0 ? "null" : st.scripts_allowed ? "true" : "false", ss, now_ms());
 	int fd = r_open(STATUS_FILE ".tmp", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (fd < 0) return;
 	r_write(fd, b, (usize)n);
@@ -1237,7 +1239,28 @@ static int copy_file(const char *from, const char *to) {
 	return ok && rename(tmp, to) == 0;
 }
 
-// The addin folder holds the signed script; MPC only loads it from its Devices folder, which is
+// MPC loads the unsigned script only with Preferences > Enhancements > Unverified Controller
+// Scripts on (and Enhancements on). MPC reads its settings at start and writes them on a clean
+// exit, so the file shows what's in effect now.
+static int has(const char *s, const char *needle) {
+	for (; *s; s++) {
+		int i = 0;
+		while (needle[i] && s[i] == needle[i]) i++;
+		if (!needle[i]) return 1;
+	}
+	return 0;
+}
+static void check_scripts_allowed(void) {
+	static char b[256 * 1024];
+	st.scripts_allowed = -1;
+	if (read_file("/data/Settings/MPC/MPC.settings", b, sizeof b) <= 0) return;
+	st.scripts_allowed = has(b, "\"Enhancements.Enabled\" val=\"1\"") &&
+	                     has(b, "\"Enhancements.UnverifiedControllerScripts\" val=\"1\"");
+	if (!st.scripts_allowed)
+		say("Unverified Controller Scripts is off (Preferences > Enhancements): MPC won't load the script");
+}
+
+// The addin folder holds the script; MPC only loads it from its Devices folder, which is
 // on exFAT (no symlinks). So it is copied there, before MPC scans for scripts. After an
 // uninstall the copy stays but does nothing: the bridge it loads is gone with the addin.
 static void install_script(void) {
@@ -1257,7 +1280,8 @@ static void install_script(void) {
 	snprintf(dev, sizeof dev, "%s/Devices/" SCRIPT_NAME, docs);
 	mkdir(dev, 0755);
 	int changed = 0;
-	const char *ext[] = {".lua", ".ini"}; // the .lua first: a new .ini signs the new .lua
+	check_scripts_allowed();
+	const char *ext[] = {".lua", ".ini"};
 	for (int i = 0; i < 2; i++) {
 		snprintf(from, sizeof from, "%s/" SCRIPT_NAME "%s", addin_dir, ext[i]);
 		snprintf(to, sizeof to, "%s/" SCRIPT_NAME "%s", dev, ext[i]);

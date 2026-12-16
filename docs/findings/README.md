@@ -6,4 +6,4 @@
   credited per project.
 
 The settled facts move to [../API-CONTRACT.md](../API-CONTRACT.md) and
-[../LIMITATIONS.md](../LIMITATIONS.md). The signing salt is never written here.
+[../LIMITATIONS.md](../LIMITATIONS.md).

@@ -49,23 +49,31 @@ purpose, and it shrinks as Akai's API grows. More in [docs/overview.md](docs/ove
 
 ## Install
 
-Sidekick is an [Open MPC](https://open-mpc.github.io) add-on. You need root SSH access to the
-MPC.
+Sidekick is an [Open MPC](https://open-mpc.github.io) add-on. You need:
+
+- an MPC Live III on **MPC OS 3.11**;
+- root SSH access to the MPC.
 
 > [!CAUTION]
 > Sidekick modifies your MPC's software. Install it at your own risk: see the
 > [Disclaimer](#disclaimer).
 
-1. Download `MPC-Sidekick-<version>-mpc-aarch64.zip` from
+1. **Allow unsigned controller scripts.** Sidekick's controller script isn't signed by Akai, so
+   MPC only loads it with this on. On the MPC, open **Preferences > Enhancements**, turn on
+   **Enable Enhancements**, then **Unverified Controller Scripts**. MPC saves its settings when
+   it shuts down cleanly, so then turn the MPC off with its power button (don't unplug it) and
+   back on. Check the setting is still on.
+2. Download `MPC-Sidekick-<version>-mpc-aarch64.zip` from
    [Releases](https://github.com/jhirn/mpc-sidekick/releases).
-2. Copy it to the MPC and run its installer (`<local-ip>` is the MPC's IP address on your
+3. Copy it to the MPC and run its installer (`<local-ip>` is the MPC's IP address on your
    network). The MPC app restarts, so save your project first.
    ```sh
    scp MPC-Sidekick-*-mpc-aarch64.zip root@<local-ip>:/data/
    ssh root@<local-ip> 'cd /data && unzip -o MPC-Sidekick-*.zip && cd MPC-Sidekick-*/ && sh install.sh'
    ```
-3. Open `http://<local-ip>:6740` on your iPad, phone or computer.
-4. In the MPC's **Preferences > MIDI**, turn **Track** off for the "MPC Sidekick" input.
+4. Open `http://<local-ip>:6740` on your iPad, phone or computer. If the page says the script
+   is off, Unverified Controller Scripts didn't stick: repeat step 1.
+5. In the MPC's **Preferences > MIDI**, turn **Track** off for the "MPC Sidekick" input.
 
 Settings: [docs/settings.md](docs/settings.md). To remove it:
 `sh /data/mpc-addins/sidekick/uninstall.sh`, which leaves nothing behind.
@@ -115,7 +123,7 @@ Sidekick builds on what others worked out first:
   API reference and community findings (virtual buttons, `RequestModeChange`, track functions
   that take a name).
 - [fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3): the
-  script signing scheme and the native Q-Link CC binding (`AddInfiniteCCToQLink`).
+  the native Q-Link CC binding (`AddInfiniteCCToQLink`).
 - [JoeKays/mpc-oxi-e16](https://github.com/JoeKays/mpc-oxi-e16): device-verified API limits
   (bound Q-Link functions, the popup guard, per-parameter write behavior) and the native CC
   binding as the only Q-Link turn path.

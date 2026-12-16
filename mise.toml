@@ -1,6 +1,5 @@
 #  mpc-sidekick tasks:  `mise tasks` to list,  `mise run <task>` to run.
-#  Personal settings go in mise.local.toml (gitignored): the signing salt
-#  (via `mise run mpc:bootstrap <firmware.img>`) and an optional MIDI port.
+#  Personal settings go in mise.local.toml (gitignored): MPC_HOST.
 #  Copy mise.local.toml.example to start.
 
 [tools]
@@ -17,13 +16,12 @@ SIDEKICK_PORT = "6740"
 MPC_DEVICES_DIR = "/nvme/MPC Documents/Devices"
 MPC_ADDIN_DIR = "/data/mpc-addins/sidekick" # where the addin installer puts it
 SIDEKICK_REPO = "jhirn/mpc-sidekick"   # the public repo releases are published from
-SIDEKICK_MIDI_PORT = "MPC Sidekick"    # the relay's own MIDI port; the script binds to it
 
 # ------------------------------------------------------------------ build ---
 
 [tasks.build]
 description = "Build every piece into dist/ (see `dist` for the addin folder)"
-depends = ["build:relay", "build:bridge", "build:addin", "build:script"]
+depends = ["build:relay", "build:bridge", "build:addin"]
 
 [tasks."build:web"]
 description = "Build the page (web/: Vite+, Svelte, Tailwind) into relay/web/index.html, which the relay embeds"
@@ -88,15 +86,11 @@ sources = ["bridge/bridge.c"]
 outputs = ["tmp/bridge-host.so"]
 run = "mkdir -p tmp && cc -shared -fPIC -O2 -Wall -Wextra -o tmp/bridge-host.so bridge/bridge.c"
 
-[tasks."build:script"]
-description = "Sign script/MpcSidekick.lua into dist/script/ (needs MPC_SALT or MPC_BIN)"
-run = "python tools/sign.py build dist/script"
-
 # ------------------------------------------------------------- test & lint ---
 
 [tasks.test]
 description = "Run all tests (no hardware needed)"
-depends = ["test:relay", "test:script", "test:sign", "test:web"]
+depends = ["test:relay", "test:script", "test:web"]
 
 [tasks."test:web"]
 description = "Unit tests for the page"
@@ -111,10 +105,6 @@ run = "go test -C relay ./..."
 description = "Run MpcSidekick.lua against the fake MPC in tests/mock_mpc.lua"
 depends = ["build:bridge-host"]
 run = "mise exec -- lua tests/run.lua" # `mise exec`: a Homebrew lua can come first in PATH
-
-[tasks."test:sign"]
-description = "Signer tests with a dummy salt"
-run = "python tools/test_sign.py"
 
 [tasks.lint]
 description = "go vet, gofmt, luac syntax, stylua"
@@ -147,11 +137,12 @@ depends = ["lint", "lint:web", "test"]
 [tasks."deploy:dev"]
 description = "Dev: put panel.so, the script and the relay (with the page) on the MPC and restart the MPC app (~30 s; save your project first). For the page alone, use `mise run dev:web` instead: no deploy at all"
 confirm = "Restart the MPC app? Save your project first."
-depends = ["build:addin", "build:script", "build:relay"]
+depends = ["build:addin", "build:relay"]
 run = '''
 set -eu
 scp -q dist/panel.so "$MPC_HOST:$MPC_ADDIN_DIR/panel.so.new"
-scp -q dist/script/MpcSidekick.lua "$MPC_HOST:$MPC_ADDIN_DIR/MpcSidekick.lua.new"
+scp -q script/MpcSidekick.lua "$MPC_HOST:$MPC_ADDIN_DIR/MpcSidekick.lua.new"
+scp -q script/MpcSidekick.ini "$MPC_HOST:$MPC_ADDIN_DIR/MpcSidekick.ini"
 scp -q dist/relay/sidekick "$MPC_HOST:$MPC_ADDIN_DIR/sidekick.new"
 # Renamed over, never written in place: MPC has panel.so mapped (writing it crashes MPC). The
 # relay isn't restarted on its own: its MIDI port going away unloads the script until MPC
@@ -206,39 +197,8 @@ echo '== devices dir';   ls -la '$MPC_DEVICES_DIR' 2>&1 | head -n 20
 '''
 
 [tasks."mpc:ports"]
-description = "List the MPC's ALSA sequencer ports (pick SIDEKICK_MIDI_PORT from these)"
+description = "List the MPC's ALSA sequencer ports "
 run = "ssh $MPC_HOST cat /proc/asound/seq/clients"
-
-[tasks."mpc:bootstrap"]
-description = "One-time: get the signing salt from a 3.10.0.49 Gen2 firmware image (or its extracted MPC binary) and record it in mise.local.toml. See docs/signing.md."
-usage = 'arg "<firmware>" help="the 3.10.0.49 Gen2 firmware .img, or an MPC binary pulled from it"'
-run = '''
-set -eu
-SRC="${usage_firmware:?pass the 3.10.0.49 Gen2 firmware .img or MPC binary}"
-[ -f "$SRC" ] || { echo "no such file: $SRC" >&2; exit 2; }
-mkdir -p tmp tmp/shipped
-BIN="$(python tools/unpack_firmware.py "$SRC" tmp/mpc-bin)"
-trap 'rm -f tmp/mpc-bin' EXIT
-for e in lua ini; do
-  ssh $MPC_HOST "f=\$(find /usr/share/Akai/SME0/Devices -name 'mpkMiniMkIV.$e' | head -n 1); test -n \"\$f\" && cat \"\$f\"" > tmp/shipped/mpkMiniMkIV.$e
-done
-MPC_BIN="$BIN" python tools/sign.py verify tmp/shipped/mpkMiniMkIV.lua tmp/shipped/mpkMiniMkIV.ini
-MPC_BIN="$BIN" python tools/sign.py write-config --salt mise.local.toml
-echo "Recorded MPC_SALT in mise.local.toml. You can delete $SRC now."
-echo "Next: save your project, then run 'mise run deploy' (it restarts the MPC app after deployment)."
-'''
-
-[tasks."mpc:verify-salt"]
-description = "Check your salt reproduces Akai's own shipped mpkMiniMkIV checksum"
-run = '''
-set -eu
-mkdir -p tmp/shipped
-for ext in lua ini; do
-  ssh $MPC_HOST "f=\$(find /usr/share/Akai/SME0/Devices -name 'mpkMiniMkIV.$ext' | head -n 1); test -n \"\$f\" && cat \"\$f\"" \
-    > tmp/shipped/mpkMiniMkIV.$ext
-done
-python tools/sign.py verify tmp/shipped/mpkMiniMkIV.lua tmp/shipped/mpkMiniMkIV.ini
-'''
 
 [tasks."mpc:logs"]
 description = "Follow the script's log lines on the MPC"
@@ -298,14 +258,14 @@ ssh $MPC_HOST "f=/dev/shm/mpc-sidekick/panel-dev-cmd; echo \"$(python -c 'import
 
 [tasks.dist]
 description = "Assemble dist/addin/: the addin folder, everything prebuilt (what the release zip holds)"
-depends = ["build:relay", "build:bridge", "build:addin", "build:script"]
+depends = ["build:relay", "build:bridge", "build:addin"]
 run = '''
 set -eu
 D=dist/addin
 rm -rf "$D" && mkdir -p "$D"
 cp dist/panel.so dist/bridge.so dist/relay/sidekick "$D/"
 cp tools/mpc-relay.sh "$D/relay.sh" && chmod 755 "$D/relay.sh" "$D/sidekick"
-cp dist/script/MpcSidekick.lua dist/script/MpcSidekick.ini "$D/"
+cp script/MpcSidekick.lua script/MpcSidekick.ini "$D/"
 cp addin/addin.manifest addin/sidekick.conf LICENSE "$D/"
 ls -l "$D"
 '''
@@ -325,7 +285,7 @@ PRE=""
 rm -f dist/*.zip
 python "$O/tools/release_addin.py" --dir dist/addin --version "$PKG" --repo "$SIDEKICK_REPO" --license MIT \
   --about "A second screen for the MPC: the 16 Q-Links in a browser, with Q-Link bank and mode switching.$PRE" \
-  --requires "MPC Live III, MPC OS 3.11 (build 20261129170449). Addin Restore, so it comes back after a reboot." \
+  --requires "MPC Live III, MPC OS 3.11 (build 20261129170449), with Preferences > Enhancements > Unverified Controller Scripts on. Addin Restore, so it comes back after a reboot." \
   -o dist
 ZIP=$(ls dist/*-mpc-aarch64.zip)
 python "$O/tools/catalog_check.py" "$ZIP" --catalog --expect-id sidekick --expect-repo "$SIDEKICK_REPO"

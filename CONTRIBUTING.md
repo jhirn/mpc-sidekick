@@ -75,18 +75,23 @@ it's out of date.
 
 ## Working on the MPC
 
-The controller script has to be signed. Only release builders need the signing salt; users
-get pre-signed scripts in the release zip. Set it up once:
+The MPC needs MPC OS 3.11 with **Preferences > Enhancements > Unverified Controller Scripts**
+on: the controller script ships unsigned. Set `MPC_HOST` in `mise.local.toml`.
+
+Keep the cycle short; every MPC app restart loses the open project unless it's saved:
+
+- **The page:** `mise run dev:web` serves it on your computer with hot reload, against the
+  relay on the MPC. No deploy. New add-in fields reach the page without relay changes (the
+  relay passes `panel.json` through).
+- **The add-in, script or relay:** `mise run --yes deploy:dev` (about 30 s plus the build).
+  Restarting only the relay unloads the script (its MIDI port goes away), so this restarts the
+  MPC app.
+- **Step sequencer tests** need more than one bar: Rec to Arrange, then the sequence length on
+  Q-Link 14 in Screen mode.
 
 ```sh
-mise run mpc:bootstrap /path/to/MPC-3.10.0-Gen2-update.img   # records the salt in mise.local.toml
-mise run mpc:verify-salt                                     # checks it against Akai's own script
-```
-
-The salt is never committed, printed or shared. `mise.local.toml` is gitignored.
-
-```sh
-mise run --yes deploy    # build the release zip and install it with its own installer (restarts the MPC app)
+mise run --yes deploy    # the release zip with its own installer, as a user installs it (restarts the MPC app)
+mise run mpc:test        # the regression test on the MPC
 mise run mpc:logs        # the script's log
 mise run mpc:panel       # the panel add-in's status and log
 mise run mpc:panel-cmd qlink mode 15   # send the add-in a command
@@ -113,7 +118,6 @@ Publish the zip from `dist/` as a GitHub pre-release on `jhirn/mpc-sidekick` (th
 | `mpc:logs`, `mpc:relay`, `mpc:panel`, `mpc:diag` | Inspect the MPC |
 | `mpc:restart`, `mpc:stop`, `mpc:uninstall` | Control the MPC app and relay, or uninstall |
 | `mpc:panel-cmd`, `mpc:qlink-probe` | Drive the panel add-in, catalog Q-Link layouts |
-| `mpc:bootstrap`, `mpc:verify-salt` | Signing setup |
 
 `mise tasks ls` lists them all.
 
@@ -123,11 +127,11 @@ Publish the zip from `dist/` as a GitHub pre-release on `jhirn/mpc-sidekick` (th
 addin/     panel.c (the panel add-in), addin.manifest, sidekick.conf
 bridge/    bridge.c, the script's file access
 relay/     Go relay and its tests, plus web/index.html (built, embedded)
-script/    MpcSidekick.lua and its .ini template (signed at build time)
+script/    MpcSidekick.lua and its .ini (unsigned)
 web/       the page source
 tests/     mock_mpc.lua (fake MPC API) and run.lua (script tests)
-tools/     signer, simulator, relay launcher, Open MPC tooling, Q-Link probe
-docs/      overview, API contract, limitations, findings, architecture, Q-Link layouts, signing, hardware checklist, screenshots
+tools/     simulator, relay launcher, Open MPC tooling, Q-Link probe
+docs/      overview, API contract, limitations, findings, architecture, Q-Link layouts, hardware checklist, screenshots
 ```
 
 ## Commits

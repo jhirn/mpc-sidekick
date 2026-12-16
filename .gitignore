@@ -1,7 +1,6 @@
 dist/
 tmp/
 mise.local.toml
-*.salt
 .DS_Store
 *.img
 

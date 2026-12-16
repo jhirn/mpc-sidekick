@@ -17,7 +17,7 @@ How Sidekick's pieces fit together, in brief. The details are in
 
 Sidekick talks to the MPC app through two very different doors.
 
-**The controller script** is Akai's official extension point: a signed Lua script the MPC
+**The controller script** is Akai's official extension point: a Lua script the MPC
 loads like a MIDI controller's script. It uses the MPC's own API (`mpc.*`), so it is stable
 across firmware updates and safe. It can:
 - read the 16 Q-Links (target names, values), the current screen, the current track and
@@ -71,7 +71,7 @@ default). It refuses POSTs without its own header and requests to unknown host n
 websites can't drive it (`relay/guard.go`). With pairing on (Settings > Security > Pairing; off by default) a browser pairs with a code the
 script shows on the MPC's screen before it can use the API (`relay/pairing.go`).
 
-**Controller script** (`script/MpcSidekick.lua`, signed by `MpcSidekick.ini`). Runs on a
+**Controller script** (`script/MpcSidekick.lua` and `MpcSidekick.ini`, unsigned: MPC OS 3.11 with Unverified Controller Scripts on). Runs on a
 50 ms timer inside the MPC app. Loads only while the relay's MIDI port exists, and then binds
 the Q-Links to it. Each tick it reads the Q-Links, screen and track, writes `state.json` when
 something changed, and runs queued `cmd` commands. Leaves the project alone while a popup is
@@ -84,7 +84,7 @@ measures the script's CPU use, and starts the relay. It only reads Lua's memory,
 writes it.
 
 **Panel add-in** (`addin/panel.c`, `panel.so`). Described above. When the app starts it also
-copies the signed controller script into the MPC's `Devices` folder and starts the relay,
+copies the controller script into the MPC's `Devices` folder and starts the relay,
 waiting for its MIDI port so the MPC finds it. Writes `panel.json`
 (bank, mode, what it may do) every second and reads `panel-cmd`.
 

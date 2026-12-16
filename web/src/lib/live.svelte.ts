@@ -4,7 +4,7 @@
 import { needsPairing, post } from "./api";
 import { bankLayout } from "./modes";
 import { resolveMode } from "./modeGuess";
-import { bankOf, bankQLinks, LIVE_ONE, usedBanks } from "./qlinkLayout";
+import { bankOf, bankQLinks, usedBanks } from "./qlinkLayout";
 import { validQlinkIndex } from "./qlink";
 import type { MpcState, Panel, Payload } from "./types";
 
@@ -186,7 +186,11 @@ class Live {
     }
     if (this.pendingMode !== null && this.panel?.mode === this.pendingMode) this.pendingMode = null;
     if (j.state) this.render(j.state);
-    if (!j.state)
+    const scriptsOff =
+      "MPC won't load Sidekick's script: turn on Preferences > Enhancements > Unverified Controller Scripts, then restart MPC.";
+    if (j.panel?.scripts_allowed === false && (!j.state || (j.age_ms ?? 0) > 3000))
+      this.setStatus("warn", "Script off", scriptsOff);
+    else if (!j.state)
       this.setStatus(
         "warn",
         "Relay up",

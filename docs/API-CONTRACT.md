@@ -16,8 +16,9 @@ this file records the subset Sidekick uses and what it found beyond it.
 
 - A `.ini` + `.lua` pair in `<user root>/MPC Documents/Devices/MpcSidekick/` (the add-in copies
   it there from `/data/mpc-addins/sidekick/` when the app starts). **[dv]**
-- `checksum = sha256(lua bytes || 36-char salt)`; only the `.lua` is signed, so the `.ini`'s
-  port lines can be edited. **[dv]** [xv: LCXL, OXI]
+- Unsigned, with no `checksum=` line: MPC OS 3.11 loads it when Preferences > Enhancements >
+  Unverified Controller Scripts is on (read from `/data/Settings/MPC/MPC.settings`; the add-in
+  reports it as `scripts_allowed`). **[dv]**
 - `input=`/`output=` name an ALSA sequencer port; the script loads (`OnLoad`) only when that
   port exists **while the MPC app starts**. A port that appears later is subscribed by the
   MPC (within a second) but the script isn't loaded. **[dv]**

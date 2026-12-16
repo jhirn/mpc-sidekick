@@ -7,8 +7,6 @@ Sidekick re-verified one on its device, the entry says so.
 
 [github.com/fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontrolxl-mk3)
 
-- **Script signing:** `checksum = sha256(lua || salt)`, the salt's location in the binary.
-  Sidekick's signer follows it.
 - **Native Q-Link CC binding:** `AddInfiniteCCToQLink(channel, cc, qlink)` with
   `IsQLinkMappedInfinite` to verify. Re-verified by Sidekick, with absolute bindings too.
 - **Documentation structure:** this folder's API contract and limitations follow its

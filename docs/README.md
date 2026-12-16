@@ -18,7 +18,6 @@ and [fuzboxz/mpc-launchcontrolxl-mk3](https://github.com/fuzboxz/mpc-launchcontr
 | [qlink-layouts.md](qlink-layouts.md) | Row/column Q-Link layouts per mode and screen |
 | [switching-and-firmware.md](switching-and-firmware.md) | How bank and mode switching works, the tested firmware, and its settings |
 | [controls-inventory.md](controls-inventory.md) | MPC XL buttons the Live III lacks, for the Controls tab |
-| [signing.md](signing.md) | Signing the controller script (release builders only) |
 | [hardware-checklist.md](hardware-checklist.md) | What to check on a device |
 
 Tags used throughout: **[dv]** verified on our device, **[xv]** verified by another project

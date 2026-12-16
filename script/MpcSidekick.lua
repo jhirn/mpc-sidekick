@@ -1,5 +1,5 @@
 -----------------------------------------------------------------------------------------------
--- MpcSidekick.lua -- MPC OS 3.11 controller script: mirrors the 16 Q-Links to the sidekick relay.
+-- MpcSidekick.lua -- MPC OS 3.11 controller script (unsigned): mirrors the 16 Q-Links to the sidekick relay.
 --
 -- It owns no hardware controls. Every tick it reads each Q-Link's target name and value
 -- string, and writes them as JSON to tmpfs for the sidekick relay to serve. It also reads a

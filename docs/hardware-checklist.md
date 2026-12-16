@@ -5,9 +5,9 @@ Things only the real MPC can answer. Results below are from an **MPC Live III on
 
 | # | Question | How to check | Result |
 |---|---|---|---|
-| 1 | Does the relay run? | `mise run deploy:relay`, open `http://<local-ip>:6740` | **Yes** |
-| 2 | Is the salt right? | `mise run mpc:verify-salt` | **Yes** (from the 3.10.0.49 Gen2 image) |
-| 3 | Which port does the script bind to? | `mise run mpc:ports`, set `SIDEKICK_MIDI_PORT` | **None** — loads with no `input=`/`output=` lines |
+| 1 | Does the relay run? | `mise run deploy`, open `http://<local-ip>:6740` | **Yes** |
+| 2 | Does MPC load the unsigned script? | Unverified Controller Scripts on, `mise run mpc:logs` | **Yes** on 3.11 |
+| 3 | Which port does the script bind to? | `mise run mpc:ports` | `MPC Sidekick`, the relay's own port |
 | 4 | Does the script load? | `mise run mpc:logs` shows `MpcSidekick: loaded` | **Yes**: `loaded; bridge=true qlinks=true` |
 | 5 | Does the file bridge load? | Same log line: `bridge=true` | **Yes**, inside the MPC app. `/dev/shm` is a shared mount, so the relay sees the script's writes |
 | 6 | Do names and values match the MPC screen? | Compare the page with the screen in Mixer, Program and FX modes | Main Mode names/values look right (TRACK LEVEL, PLAYHEAD, SWING…); spot-check other modes |
