@@ -53,6 +53,15 @@
   --sk-mode-active: #a69d87;
 }
 
+/* The MPC's UI font, for controls that mirror the MPC's own (LEARN, and the like). Latin only,
+   bold: about 11 KB, inlined. Roboto is Apache-2.0 (@fontsource/roboto). */
+@font-face {
+  font-family: "Roboto MPC";
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/roboto/files/roboto-latin-700-normal.woff2") format("woff2");
+}
+
 @theme inline {
   --color-bg: var(--sk-bg);
   --color-panel: var(--sk-panel);
@@ -64,6 +73,7 @@
   --color-faint: var(--sk-faint);
   --color-accent: var(--sk-accent);
   --color-learn: #f7d84a; /* the MPC's LEARN yellow */
+  --font-mpc: "Roboto MPC", Roboto, system-ui, sans-serif;
   --color-ok: var(--sk-ok);
   --color-warn: var(--sk-warn);
   --color-bad: var(--sk-bad);

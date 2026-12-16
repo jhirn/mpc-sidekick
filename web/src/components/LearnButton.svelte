@@ -10,7 +10,7 @@
   <button
     type="button"
     class={[
-      "px-5 text-[13px] font-bold tracking-wide uppercase",
+      "px-5 font-mpc text-[13px] font-bold tracking-wide uppercase",
       live.learning ? "bg-learn text-black" : "bg-black/60 text-learn",
     ]}
     title="The MPC's Q-Link LEARN: touch a control on the MPC, then tap a Q-Link here to map it"
