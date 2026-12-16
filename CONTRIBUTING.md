@@ -71,7 +71,7 @@ it's out of date.
 - **Theme:** colors are CSS variables in `web/src/app.css`, exposed to Tailwind as `bg-panel`,
   `text-dim`, `border-line` and so on. Screen-size variants: `phone:`, `short:`, `compact:`,
   `narrow:`, plus Tailwind's `portrait:` and `landscape:`.
-- **Budget:** keep the page under 100 KB gzipped (it's about 67 KB; about 30 KB of that is Roboto Bold, the MPC's font, for MPC-styled controls).
+- **Budget:** keep the page's code (Svelte, libraries, our own scripts) under 100 KB gzipped, so no big packages creep in. Assets such as fonts and icons don't count.
 
 ## Working on the MPC
 
