@@ -63,6 +63,7 @@
   --color-dim: var(--sk-dim);
   --color-faint: var(--sk-faint);
   --color-accent: var(--sk-accent);
+  --color-learn: #f7d84a; /* the MPC's LEARN yellow */
   --color-ok: var(--sk-ok);
   --color-warn: var(--sk-warn);
   --color-bad: var(--sk-bad);

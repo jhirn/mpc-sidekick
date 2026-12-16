@@ -25,6 +25,8 @@ export interface Panel {
   scripts_allowed?: boolean | null;
   /** MPC's Q-Link LEARN button (MPC OS 3.11); null: not found. */
   learn?: boolean | null;
+  /** The last Q-Link knob touched on the MPC: bank 1-4, knob 1-4, and a running count of touches. */
+  knob?: { bank: number; knob: number; n: number } | null;
   /** Step sequencer: the bar being edited (1-based), the bar count and its 16-step pages, where known. */
   step_seq?: { bar: number; bars?: number; page?: number; pages?: number };
   can_select_mode: boolean;

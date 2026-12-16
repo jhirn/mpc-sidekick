@@ -159,8 +159,12 @@ class Live {
     }, 2000);
     this.send(on ? "learn-on" : "learn-off");
   }
+  /** The Q-Link Learn assigns to: the last one touched, on the MPC or tapped here. */
+  learnTarget = $state<number | null>(null);
+  private knobTouches = -1;
   /** Touch Q-Link i's knob, as Learn takes it. */
   touchQlink(i: number) {
+    this.learnTarget = i;
     this.send("qtouch", { q: String(i) });
   }
   openQlinkEdit() {
@@ -211,6 +215,11 @@ class Live {
     }
     if (this.pendingMode !== null && this.panel?.mode === this.pendingMode) this.pendingMode = null;
     if (this.pendingLearn !== null && this.panel?.learn === this.pendingLearn) this.pendingLearn = null;
+    const k = this.panel?.knob;
+    if (k && k.n !== this.knobTouches) {
+      if (this.knobTouches >= 0) this.learnTarget = bankQLinks(this.layout, k.bank - 1)[k.knob - 1] ?? null;
+      this.knobTouches = k.n;
+    }
     if (j.state) this.render(j.state);
     const scriptsOff =
       "MPC won't load Sidekick's script: turn on Preferences > Enhancements > Unverified Controller Scripts, then restart MPC.";

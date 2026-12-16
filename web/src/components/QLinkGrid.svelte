@@ -74,7 +74,7 @@
       <QLinkCell
         q={live.mpc?.qlinks?.[i]}
         index={i}
-        focused={live.focused === i}
+        focused={live.focused === i || (live.learning && live.learnTarget === i)}
         onselect={() => {
           if (live.focused !== null) live.focused = i;
           if (live.learning) live.touchQlink(i);
