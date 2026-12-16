@@ -9,6 +9,11 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+The first release that isn't a beta. Tested on an MPC Live III with MPC OS 3.11 (build
+20261129170449).
+
 ### Added
 
 - **Every Q-Link mode switches instantly on MPC OS 3.11**, with no overlay and no held Q-Link
@@ -119,6 +124,7 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short:
 - After a cold boot the MPC app restarts once (Open MPC's Addin Restore) before add-ins,
   Sidekick included, are running.
 
-[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.2.0-beta...HEAD
+[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/jhirn/mpc-sidekick/compare/v0.2.0-beta...v0.3.0
 [0.2.0-beta]: https://github.com/jhirn/mpc-sidekick/compare/v0.1.0-beta...v0.2.0-beta
 [0.1.0-beta]: https://github.com/jhirn/mpc-sidekick/releases/tag/v0.1.0-beta

@@ -105,7 +105,7 @@ Coming from an install before the addin packaging? Run `mise run mpc:migrate` on
 mise run release    # dist/addin/ packaged as the Open MPC addin zip, checked with catalog_check
 ```
 
-Publish the zip from `dist/` as a GitHub pre-release on `jhirn/mpc-sidekick` (the beta channel).
+Publish the zip from `dist/` as a GitHub release on `jhirn/mpc-sidekick`; mark a pre-release (`x.y.z-beta`) as one.
 
 ## Tasks
 
