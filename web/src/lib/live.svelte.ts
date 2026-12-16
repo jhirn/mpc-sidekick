@@ -167,6 +167,11 @@ class Live {
     this.learnTarget = i;
     this.send("qtouch", { q: String(i) });
   }
+  /** LEARN's ▼ boxes. Toggle and Trigger exclude each other, as on the MPC. */
+  setLearnOption(box: "add" | "range" | "toggle" | "trigger", on: boolean) {
+    if (box === "add" || box === "range") return this.send(`learn-${box}-${on ? "on" : "off"}`);
+    this.send(`learn-behaviour-${on ? box : "none"}`);
+  }
   openQlinkEdit() {
     this.send("qedit");
   }

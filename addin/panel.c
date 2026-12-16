@@ -734,12 +734,22 @@ static int can_select_mode(void) { return qm_ready() || (can_select() && touch_e
 static int qm_exact(void); // below (MPC OS 3.11): 1 when the mode comes from MPC's own setter
 static void ss_json(char *out, int n); // below (MPC OS 3.11)
 static volatile long lm_prop; // below: MPC's Q-Link learn properties
-static void (*lb_set)(long, int);
+static void (*lb_set)(long, int), (*mo_set)(long, int);
 // MPC's LEARN: 1 on, 0 off, -1 unknown.
+// Learn's whole state (LEARN, type, MOMENTARY) as one number, to see a change.
+static int learn_sig(void);
 static int learn_state(void) { return lm_prop && lb_set ? *(volatile u8 *)(lm_prop - 0x20 + 0x1b) != 0 : -1; }
 // ss_notices: step sequencer notices, learn and knob touches seen; the status goes out at once
 static void write_status(void) {
 	char ss[96], knob[64] = "null";
+	const char *ladd = "null", *lrange = "null", *lbeh = "null";
+	if (lm_prop) {
+		static const char *const BEH[] = {"\"none\"", "\"toggle\"", "\"trigger\""};
+		int bh = mo_set ? *(volatile int *)(lm_prop + 0x40 + 0x1c) : -1;
+		ladd = *(volatile int *)(lm_prop + 0x1c) == 0 ? "true" : "false";
+		if (lb_set) lrange = *(volatile u8 *)(lm_prop + 0x20 + 0x1b) ? "true" : "false";
+		if (bh >= 0 && bh <= 2) lbeh = BEH[bh];
+	}
 	ss_json(ss, sizeof ss);
 	if (last_knob >= 0 && last_knob_bank)
 		snprintf(knob, sizeof knob, "{\"bank\":%d,\"knob\":%d,\"n\":%u}", last_knob_bank, last_knob + 1, knob_touches);
@@ -750,14 +760,14 @@ static void write_status(void) {
 	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"device\":\"%s\",\"tested\":%s,\"control\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
-	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s,\"learn\":%s,\"knob\":%s%s,\"t\":%ld}\n",
+	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s,\"learn\":%s,\"learn_add\":%s,\"learn_range\":%s,\"learn_behaviour\":%s,\"knob\":%s%s,\"t\":%ld}\n",
 	                 VERSION, st.fw, st.device, st.tested ? "true" : "false", st.control ? "true" : "false",
 	                 panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
 	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr,
 	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false",
 	                 st.scripts_allowed < 0 ? "null" : st.scripts_allowed ? "true" : "false",
-	                 learn_state() < 0 ? "null" : learn_state() ? "true" : "false", knob, ss, now_ms());
+	                 learn_state() < 0 ? "null" : learn_state() ? "true" : "false", ladd, lrange, lbeh, knob, ss, now_ms());
 	int fd = r_open(STATUS_FILE ".tmp", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (fd < 0) return;
 	r_write(fd, b, (usize)n);
@@ -1149,8 +1159,8 @@ static void *control(void *arg) {
 			if (fd >= 0) r_write(fd, b, (usize)n), r_close(fd);
 			next_status = 0;
 		}
-		if (now_ms() >= next_status || st.bank != shown_bank || ss_notices != shown_notices || learn_state() != shown_learn) {
-			shown_learn = learn_state();
+		if (now_ms() >= next_status || st.bank != shown_bank || ss_notices != shown_notices || learn_sig() != shown_learn) {
+			shown_learn = learn_sig();
 			shown_bank = st.bank;
 			shown_notices = ss_notices;
 			write_status();
@@ -1526,13 +1536,23 @@ static void ss_json(char *out, int n) {
 // Q-Link Learn. ControlAssignmentProperties holds, among others:
 //   +0x38  a bool property: MPC's LEARN button (value at +0x1b of it; measured: a tap of LEARN
 //          flips the byte at +0x53 and nothing else);
-//   +0x58  CurrentLearnMode, the learn type (Add, Range, Toggle, Trigger; value at +0x1c).
+//   +0x58  CurrentLearnMode: LEARN's Add box, 0 checked, 1 not (value at +0x1c);
+//   +0x78  LearnRange: the Range box, a bool property (value at +0x1b);
+//   +0x98  LearnBehaviour: the Toggle / Trigger boxes, 0 neither, 1 Toggle, 2 Trigger (value
+//          at +0x1c; its setter Ghidra 0x1f28480).
+// Measured by ticking each box on the MPC; set from here, the MPC's menu shows it.
 // The int property setter (Ghidra 0x1f28320) is hooked: the settings loader (Ghidra 0x1f27c40)
 // calls it for CurrentLearnMode at start, which shows us the object. LEARN is set with a bool
 // property setter (Ghidra 0x15e2700; every copy notifies listeners the same, virtually), on the
 // main thread like the mode.
 #define LM_SET 0x1e28320ul
 #define LB_SET 0x14e2700ul
+#define MO_SET 0x1e28480ul
+#define MO_PROP_OFF 0x40 // LearnBehaviour's property, from CurrentLearnMode's
+#define LR_PROP_OFF 0x20 // LearnRange's
+static const unsigned MO_SET_INS[4] = {0xd503233f, 0xd10183ff, 0xa9027bfd, 0x910083fd};
+static void (*mo_set)(long, int);
+static volatile int lt_pending, mo_pending, lr_pending; // value + 1, 0 = none
 #define LB_PROP_OFF (-0x20) // LEARN's property, from CurrentLearnMode's
 static const unsigned LB_SET_INS[4] = {0xd503233f, 0xd10183ff, 0xa9027bfd, 0x910083fd};
 #define LM_LOAD 0x1e27c40ul
@@ -1559,6 +1579,7 @@ static void lm_install(void) {
 	void *t = qm_patch(qm_base + LM_SET, -1, 0, (void *)lm_set_hook);
 	if (t) lm_set_orig = (void (*)(long, int))t;
 	if (t && qm_matches(qm_base + LB_SET, LB_SET_INS)) lb_set = (void (*)(long, int))(qm_base + LB_SET);
+	if (t && qm_matches(qm_base + MO_SET, MO_SET_INS)) mo_set = (void (*)(long, int))(qm_base + MO_SET);
 }
 
 static int qm_ready(void) { return qm_prop && qm_set_mode && qm_wake >= 0 && st.control; }
@@ -1568,6 +1589,12 @@ static int qm_exact(void) { return qm_prop != 0; }
 static void qm_run_pending(void) {
 	int l = __atomic_exchange_n(&lm_pending, 0, __ATOMIC_ACQ_REL);
 	if (l && lm_prop && lb_set) lb_set(lm_prop + LB_PROP_OFF, l - 1);
+	int t = __atomic_exchange_n(&lt_pending, 0, __ATOMIC_ACQ_REL);
+	if (t && lm_prop && lm_set_orig) lm_set_hook(lm_prop, t - 1);
+	int b = __atomic_exchange_n(&mo_pending, 0, __ATOMIC_ACQ_REL);
+	if (b && lm_prop && mo_set) mo_set(lm_prop + MO_PROP_OFF, b - 1);
+	int r = __atomic_exchange_n(&lr_pending, 0, __ATOMIC_ACQ_REL);
+	if (r && lm_prop && lb_set) lb_set(lm_prop + LR_PROP_OFF, r - 1);
 	int p = __atomic_exchange_n(&qm_pending, 0, __ATOMIC_ACQ_REL);
 	if (!p || !qm_prop) return;
 	int v = p - 1;
@@ -1616,8 +1643,31 @@ static void qm_request(int v) {
 	r_write(qm_wake, &one, 8);
 }
 
+static int learn_sig(void) {
+	if (!lm_prop) return -1;
+	return learn_state() + 4 * *(volatile int *)(lm_prop + 0x1c) + 4096 * (mo_set ? *(volatile int *)(lm_prop + 0x40 + 0x1c) : 0) +
+	       65536 * *(volatile u8 *)(lm_prop + 0x20 + 0x1b);
+}
+
+// Queue a learn setting for the main thread.
+static void lm_queue(volatile int *pending, int v) {
+	__atomic_store_n(pending, v + 1, __ATOMIC_RELEASE);
+	unsigned long one = 1;
+	r_write(qm_wake, &one, 8);
+}
+
 // qlink learn on|off: MPC's LEARN button.
 static void lm_command(const char *arg) {
+	// qlink learn add on|off, range on|off, behaviour none|toggle|trigger: LEARN's ▼ boxes.
+	if (lm_prop && qm_wake >= 0 && st.control) {
+		if (same(arg, "add on") || same(arg, "add off")) return lm_queue(&lt_pending, same(arg, "add off"));
+		if (lb_set && (same(arg, "range on") || same(arg, "range off"))) return lm_queue(&lr_pending, same(arg, "range on"));
+		if (mo_set && prefix(arg, "behaviour ")) {
+			const char *b = arg + 10;
+			int v = same(b, "none") ? 0 : same(b, "toggle") ? 1 : same(b, "trigger") ? 2 : -1;
+			if (v >= 0) return lm_queue(&mo_pending, v);
+		}
+	}
 	int v = same(arg, "on") ? 1 : same(arg, "off") ? 0 : -1;
 	if (v < 0) {
 		say("qlink learn: expects on or off");

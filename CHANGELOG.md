@@ -22,7 +22,8 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
   the MPC's own (set directly on MPC OS 3.11, and it follows the MPC's), and a link to the
   Q-Link Edit screen. While learning, tapping a Q-Link touches it on the MPC, so touch a control
   on the MPC, then tap a Q-Link to map it. The Q-Link Learn will assign to is outlined, whether
-  you tapped it here or touched its knob on the MPC.
+  you tapped it here or touched its knob on the MPC. LEARN's ▼ sets its options from here too:
+  Add, Range, and Toggle or Trigger.
 - **Keyboard:** Shift + arrows pick a Q-Link, arrows turn it (Up/Down 5 steps, Left/Right 1).
 - `mise run deploy:dev`: add-in, script and relay onto the MPC in about 30 s, without the installer.
 - MPC OS 3.11 (build 20261129170449) is a tested firmware.
