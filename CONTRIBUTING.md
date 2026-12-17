@@ -153,6 +153,10 @@ metadata, `0.1.0-beta+1a2b3c4`).
    uninstall and reinstall once.
 4. Tag `v<VERSION>` (`v0.1.0-beta`), push the tag, and attach the zip to a GitHub release with
    the changelog section as its notes; mark pre-releases as such.
+5. Start the next development cycle: set `VERSION` to the next patch with `-dev` (`0.3.0` →
+   `0.3.1-dev`) and commit. Builds then report it (the add-in, the relay), and `mise run deploy:dev`
+   writes it into the MPC's `addin.manifest`, so the Plugin Manager shows the development build
+   rather than the last release. The next release sets the real version in step 1.
 
 ## To do
 

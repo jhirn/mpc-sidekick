@@ -148,7 +148,8 @@ scp -q dist/relay/sidekick "$MPC_HOST:$MPC_ADDIN_DIR/sidekick.new"
 # Renamed over, never written in place: MPC has panel.so mapped (writing it crashes MPC). The
 # relay isn't restarted on its own: its MIDI port going away unloads the script until MPC
 # restarts. The add-in restarts a replaced relay when MPC starts.
-ssh $MPC_HOST "cd '$MPC_ADDIN_DIR' && mv panel.so.new panel.so && mv bridge.so.new bridge.so && mv MpcSidekick.lua.new MpcSidekick.lua && mv sidekick.new sidekick && systemctl restart acvs"
+# The manifest's version follows VERSION (0.3.1-dev), so the Plugin Manager shows the build that's on the MPC.
+ssh $MPC_HOST "cd '$MPC_ADDIN_DIR' && mv panel.so.new panel.so && mv bridge.so.new bridge.so && mv MpcSidekick.lua.new MpcSidekick.lua && mv sidekick.new sidekick && sed -i 's/^ADDIN_VERSION=.*/ADDIN_VERSION=$(cat VERSION)/' addin.manifest && systemctl restart acvs"
 for i in $(seq 1 90); do
   ssh $MPC_HOST "journalctl -u acvs -o cat --since '-2min' | grep -q 'MpcSidekick: loaded'" && { echo "MPC up, script loaded (${i} s)"; exit 0; }
   sleep 1
@@ -283,6 +284,7 @@ VERSION=$(cat VERSION)
 PKG=${VERSION%%-*}
 PRE=""
 [ "$PKG" = "$VERSION" ] || PRE=" Pre-release: ${VERSION#*-}."
+case "$VERSION" in *-dev) echo "VERSION is $VERSION: a development build, for this MPC only. To publish, set VERSION to the release (CONTRIBUTING, Releasing)." >&2 ;; esac
 rm -f dist/*.zip
 python "$O/tools/release_addin.py" --dir dist/addin --version "$PKG" --repo "$SIDEKICK_REPO" --license MIT \
   --about "A second screen for the MPC: the 16 Q-Links in a browser, with Q-Link bank and mode switching.$PRE" \
