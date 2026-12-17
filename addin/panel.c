@@ -738,6 +738,9 @@ static void (*lb_set)(long, int), (*mo_set)(long, int);
 // MPC's LEARN: 1 on, 0 off, -1 unknown.
 // Learn's whole state (LEARN, type, MOMENTARY) as one number, to see a change.
 static int learn_sig(void);
+static int qc_ready(void); // below (MPC OS 3.11): Q-Link clear is available
+static int qc_mode(void);  // below: MPC's enum of the current Q-Link mode, -1 unknown
+static int qmo[16];        // below: each Q-Link's momentary setting, -1 unknown
 static int learn_state(void) { return lm_prop && lb_set ? *(volatile u8 *)(lm_prop - 0x20 + 0x1b) != 0 : -1; }
 // ss_notices: step sequencer notices, learn and knob touches seen; the status goes out at once
 static void write_status(void) {
@@ -753,21 +756,28 @@ static void write_status(void) {
 	ss_json(ss, sizeof ss);
 	if (last_knob >= 0 && last_knob_bank)
 		snprintf(knob, sizeof knob, "{\"bank\":%d,\"knob\":%d,\"n\":%u}", last_knob_bank, last_knob + 1, knob_touches);
-	char b[800], bankstr[8] = "null", modestr[8] = "null";
+	char mo[80] = "null";
+	if (qc_ready() && qmo[0] >= 0) {
+		int k = 0;
+		for (int q = 0; q < 16; q++) k += snprintf(mo + k, sizeof mo - k, "%c%d", q ? ',' : '[', qmo[q]);
+		snprintf(mo + k, sizeof mo - k, "]");
+	}
+	char b[900], bankstr[8] = "null", modestr[8] = "null";
 	if (st.bank) snprintf(bankstr, sizeof bankstr, "%d", st.bank);
 	if (st.mode) snprintf(modestr, sizeof modestr, "%d", st.mode);
 	int n = snprintf(b, sizeof b,
 	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"device\":\"%s\",\"tested\":%s,\"control\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
-	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s,\"learn\":%s,\"learn_add\":%s,\"learn_range\":%s,\"learn_behaviour\":%s,\"knob\":%s%s,\"t\":%ld}\n",
+	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s,\"learn\":%s,\"learn_add\":%s,\"learn_range\":%s,\"learn_behaviour\":%s,\"learn_clear\":%s,\"qmode_enum\":%d,\"momentary\":%s,\"knob\":%s%s,\"t\":%ld}\n",
 	                 VERSION, st.fw, st.device, st.tested ? "true" : "false", st.control ? "true" : "false",
 	                 panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
 	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr,
 	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false",
 	                 st.scripts_allowed < 0 ? "null" : st.scripts_allowed ? "true" : "false",
-	                 learn_state() < 0 ? "null" : learn_state() ? "true" : "false", ladd, lrange, lbeh, knob, ss, now_ms());
+	                 learn_state() < 0 ? "null" : learn_state() ? "true" : "false", ladd, lrange, lbeh,
+	                 qc_ready() ? "true" : "false", qc_mode(), mo, knob, ss, now_ms());
 	int fd = r_open(STATUS_FILE ".tmp", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (fd < 0) return;
 	r_write(fd, b, (usize)n);
@@ -1582,6 +1592,115 @@ static void lm_install(void) {
 	if (t && qm_matches(qm_base + MO_SET, MO_SET_INS)) mo_set = (void (*)(long, int))(qm_base + MO_SET);
 }
 
+// Clear a Q-Link: remove every assignment from it, as MPC does before a learn with Add off.
+// QLinkModeController's Q-Link-touched handler (Ghidra 0x1f672a8, its vtable slot 7) does, with
+// LEARN on, Add off and a learnable mode (MPC enum 1-6: Project 1 and 2, Track, Pad Scene,
+// Pad Param, Track FX):
+//   group = assignableGroupFor(this, this->mode)   Ghidra 0x1f628c0 (mode at this + 0xb8)
+//   removeAllAssignments(group, qlink, true)        Ghidra 0x1f726ec
+// then MPC's notice "Removed assignments from ...". The same calls here, on the main thread.
+#define QC_GROUP 0x1e628c0ul
+#define QC_CLEAR 0x1e726ecul
+#define QC_MODE_OFF 0xb8
+static const unsigned QC_GROUP_INS[4] = {0xd503245f, 0x51000821, 0x71002c3f, 0x54000069};
+static const unsigned QC_CLEAR_INS[4] = {0xd503233f, 0xd10143ff, 0xb0031183, 0xf9442c63};
+static long (*qc_group)(long, int);
+static void (*qc_clear)(long, long, int);
+static volatile int qc_pending; // Q-Link (0-15) + 1, 0 = none
+static void qc_install(void) {
+	if (!qm_base) return;
+	if (qm_matches(qm_base + QC_GROUP, QC_GROUP_INS) && qm_matches(qm_base + QC_CLEAR, QC_CLEAR_INS))
+		qc_group = (long (*)(long, int))(qm_base + QC_GROUP), qc_clear = (void (*)(long, long, int))(qm_base + QC_CLEAR);
+}
+// The MPC enum of the current Q-Link mode, from the controller, or -1.
+static int qc_mode(void) { return qm_prop ? *(volatile int *)(qm_prop - QM_PROP_OFF + QC_MODE_OFF) : -1; }
+static int qc_ready(void) { return qc_clear && qm_prop && qm_wake >= 0 && st.control; }
+static void qc_run(int q) {
+	int mode = qc_mode();
+	if (mode < 1 || mode > 6) return say("learn clear: not a mode with assignable Q-Links");
+	long g = qc_group(qm_prop - QM_PROP_OFF, mode);
+	if (!g) return say("learn clear: no Q-Link group");
+	qc_clear(g, q, 1);
+	char m[48];
+	snprintf(m, sizeof m, "learn clear: Q-Link %d (mode %d)", q + 1, mode);
+	say(m);
+}
+
+// Momentary, per Q-Link: what a Q-Link does when it's let go (off, back to its minimum, back to
+// where it was). MPC's Momentary button runs SetAssignableControlMomentaryCommand, which calls
+// the Q-Link group's setMomentary(qlink, value) (virtual, +0x168 on the group interface at
+// group + 0x138; Ghidra 0x20571c0): getControl(qlink) (virtual, +0xe8; returns a shared_ptr), then
+// the int property at control + 0x1a8 (value at +0x1c), which notifies MPC's screen.
+#define QG_IFACE_OFF 0x138
+#define QG_VTABLE 0x7cbb440ul // UndoableAssignableControlGroup: changes go through MPC's commands (undoable)
+#define QG_GET 0xe8
+#define QG_SET_MOMENTARY 0x168
+#define QC_MOMENTARY_OFF (0x1a8 + 0x1c)
+static int qmo[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // read on the main thread
+static volatile int qmo_pending; // (Q-Link 0-15) * 16 + value + 1, 0 = none
+// The current mode's Q-Link group interface, if it is the class these offsets are for.
+static long qc_iface(void) {
+	int mode = qc_mode();
+	if (!qc_group || mode < 1 || mode > 6) return 0;
+	long g = qc_group(qm_prop - QM_PROP_OFF, mode);
+	if (!g) return 0;
+	long i = g + QG_IFACE_OFF;
+	if (*(unsigned long *)i == qm_base + QG_VTABLE) return i;
+	static int told;
+	if (!told++) {
+		char m[96];
+		snprintf(m, sizeof m, "momentary: group vtable %#lx, +0x138 %#lx, expected %#lx", *(unsigned long *)g - qm_base,
+		         *(unsigned long *)i - qm_base, QG_VTABLE);
+		say(m);
+	}
+	return 0;
+}
+// A virtual call that returns a C++ object through x8 (here a shared_ptr: object, control block).
+static void call_sret(void *fn, long out[2], long a0, long a1) {
+	register long x0 __asm__("x0") = a0;
+	register long x1 __asm__("x1") = a1;
+	register long *x8 __asm__("x8") = out;
+	register void *x16 __asm__("x16") = fn;
+	__asm__ volatile("blr x16"
+	                 : "+r"(x0), "+r"(x1), "+r"(x8), "+r"(x16)
+	                 :
+	                 : "x2", "x3", "x4", "x5", "x6", "x7", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x17", "x30",
+	                   "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v16", "v17", "v18", "v19", "v20", "v21", "v22",
+	                   "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31", "memory", "cc");
+}
+// Q-Link q's control object, or 0. The reference it came with is given back at once: the group
+// keeps the control alive (and if ours were the last reference, it is kept rather than freed).
+static long qc_control(long iface, int q) {
+	long out[2] = {0, 0};
+	call_sret(*(void **)(*(long *)iface + QG_GET), out, iface, q);
+	if (out[1]) {
+		volatile int *use = (volatile int *)(out[1] + 8);
+		int u = __atomic_load_n(use, __ATOMIC_RELAXED);
+		while (u > 1 && !__atomic_compare_exchange_n(use, &u, u - 1, 0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)) {
+		}
+	}
+	return out[0];
+}
+static long qmo_read_at;
+static void qmo_read(void) { // main thread, at most 4 times a second
+	if (now_ms() - qmo_read_at < 250) return;
+	qmo_read_at = now_ms();
+	long i = qc_iface();
+	for (int q = 0; q < 16; q++) {
+		long c = i ? qc_control(i, q) : 0;
+		qmo[q] = c ? *(volatile int *)(c + QC_MOMENTARY_OFF) : -1;
+	}
+}
+static void qmo_run(int q, int v) {
+	long i = qc_iface();
+	if (!i) return say("learn momentary: not a mode with assignable Q-Links");
+	((void (*)(long, long, int))(*(void **)(*(long *)i + QG_SET_MOMENTARY)))(i, q, v);
+	qmo_read_at = 0;
+	char m[48];
+	snprintf(m, sizeof m, "learn momentary: Q-Link %d = %d", q + 1, v);
+	say(m);
+}
+
 static int qm_ready(void) { return qm_prop && qm_set_mode && qm_wake >= 0 && st.control; }
 static int qm_exact(void) { return qm_prop != 0; }
 
@@ -1595,6 +1714,11 @@ static void qm_run_pending(void) {
 	if (b && lm_prop && mo_set) mo_set(lm_prop + MO_PROP_OFF, b - 1);
 	int r = __atomic_exchange_n(&lr_pending, 0, __ATOMIC_ACQ_REL);
 	if (r && lm_prop && lb_set) lb_set(lm_prop + LR_PROP_OFF, r - 1);
+	int c = __atomic_exchange_n(&qc_pending, 0, __ATOMIC_ACQ_REL);
+	if (c && qc_ready()) qc_run(c - 1);
+	int mo = __atomic_exchange_n(&qmo_pending, 0, __ATOMIC_ACQ_REL);
+	if (mo && qc_ready()) qmo_run((mo - 1) / 16, (mo - 1) % 16);
+	if (qc_clear && qm_prop) qmo_read();
 	int p = __atomic_exchange_n(&qm_pending, 0, __ATOMIC_ACQ_REL);
 	if (!p || !qm_prop) return;
 	int v = p - 1;
@@ -1661,6 +1785,20 @@ static void lm_command(const char *arg) {
 	// qlink learn add on|off, range on|off, behaviour none|toggle|trigger: LEARN's ▼ boxes.
 	if (lm_prop && qm_wake >= 0 && st.control) {
 		if (same(arg, "add on") || same(arg, "add off")) return lm_queue(&lt_pending, same(arg, "add off"));
+		if (prefix(arg, "clear ")) { // learn clear <1-16>: remove every assignment from that Q-Link
+			int q = 0;
+			for (const char *c = arg + 6; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
+			if (q < 1 || q > 16 || !qc_ready()) return say("learn clear: expects 1-16 (MPC OS 3.11, a learnable mode)");
+			return lm_queue(&qc_pending, q - 1);
+		}
+		if (prefix(arg, "momentary ")) { // learn momentary <1-16> <0-2>
+			const char *c = arg + 10;
+			int q = 0, v = -1;
+			while (*c >= '0' && *c <= '9') q = q * 10 + (*c++ - '0');
+			if (*c == ' ' && c[1] >= '0' && c[1] <= '2' && !c[2]) v = c[1] - '0';
+			if (q < 1 || q > 16 || v < 0 || !qc_ready()) return say("learn momentary: expects <1-16> <0-2>");
+			return lm_queue(&qmo_pending, (q - 1) * 16 + v);
+		}
 		if (lb_set && (same(arg, "range on") || same(arg, "range off"))) return lm_queue(&lr_pending, same(arg, "range on"));
 		if (mo_set && prefix(arg, "behaviour ")) {
 			const char *b = arg + 10;
@@ -1711,6 +1849,7 @@ __attribute__((constructor)) static void on_load(void) {
 	qm_install();
 	ss_install();
 	lm_install();
+	qc_install();
 	install_script();
 	start_relay();
 }

@@ -170,6 +170,18 @@ func (r *Relay) handlePos(w http.ResponseWriter, req *http.Request) {
 	fmt.Fprint(w, `{"via":"native"}`)
 }
 
+// learn-clear-<1-16>: remove every assignment from that Q-Link; learn-momentary-<1-16>-<0-2>: its
+// Momentary setting (MPC OS 3.11, a learnable mode).
+func init() {
+	for q := 1; q <= 16; q++ {
+		panelCommands[fmt.Sprintf("learn-clear-%d", q)] = fmt.Sprintf("qlink learn clear %d", q)
+		// learn-momentary-<q>-<0-2>: off, back to the minimum, back to where it was, on release
+		for v := 0; v <= 2; v++ {
+			panelCommands[fmt.Sprintf("learn-momentary-%d-%d", q, v)] = fmt.Sprintf("qlink learn momentary %d %d", q, v)
+		}
+	}
+}
+
 // Commands for the panel add-in (addin/panel.c): page action -> panel-cmd line.
 var panelCommands = map[string]string{
 	"bank-next":               "qlink next",

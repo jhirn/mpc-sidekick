@@ -176,6 +176,19 @@ class Live {
     if (box === "add" || box === "range") return this.send(`learn-${box}-${on ? "on" : "off"}`);
     this.send(`learn-behaviour-${on ? box : "none"}`);
   }
+  /** The add-in can clear a Q-Link (MPC OS 3.11). */
+  canClear = $derived(this.panel?.learn_clear === true);
+  /** Remove every assignment from the Q-Link Learn assigns to. */
+  clearLearnTarget() {
+    if (!this.canClear || this.learnTarget === null) return;
+    this.send("learn-clear-" + (this.learnTarget + 1));
+  }
+  /** Momentary for the Q-Link Learn assigns to: 0 off, 1 go to minimum, 2 go to previous; null unknown. */
+  momentary = $derived(this.learnTarget === null ? null : (this.panel?.momentary?.[this.learnTarget] ?? null));
+  setMomentary(v: 0 | 1 | 2) {
+    if (this.learnTarget === null || this.momentary === null) return;
+    this.send(`learn-momentary-${this.learnTarget + 1}-${v}`);
+  }
   openQlinkEdit() {
     this.send("qedit");
   }

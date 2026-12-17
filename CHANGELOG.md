@@ -11,6 +11,14 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ### Added
 
+- **Clear and Momentary next to LEARN** (MPC OS 3.11), shown while LEARN is on, for the Q-Link Learn
+  assigns to (the outlined one):
+  - **Clear** removes every assignment from it, as MPC does before a learn with Add off.
+  - **Momentary**, styled like the MPC's: what the Q-Link does when it's let go. Its ▼ picks Go to
+    minimum or Go to previous; the button turns it on and off. Mirrors the MPC's setting.
+
+  Both call MPC's own functions through its undoable Q-Link group, in the modes MPC learns in.
+
 - **Back and Forward work between pages:** Controls is at `#controls`, the Q-Links at the page's own address, so
   the browser's Back button (or a swipe) returns to the Q-Links. A link or bookmark to `#controls` opens Controls.
 

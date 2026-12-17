@@ -2,6 +2,7 @@
   import { live } from "../lib/live.svelte";
   import { modeName } from "../lib/modes";
   import LearnButton from "./LearnButton.svelte";
+  import MomentaryButton from "./MomentaryButton.svelte";
   import PressButton from "./PressButton.svelte";
 
   // The bar under the Q-Links: actions for the current Q-Link mode. Empty, it still keeps its
@@ -26,6 +27,14 @@
     <div class="flex min-w-0 flex-1 items-center truncate px-3 text-sm text-dim">
       {#if live.learning}Touch a control on the MPC, then tap a Q-Link{/if}
     </div>
+    {#if live.learning && live.canClear}
+      <MomentaryButton />
+      <PressButton
+        title={live.learnTarget === null ? "Tap a Q-Link first" : `Remove every assignment from Q-Link ${live.learnTarget + 1}`}
+        disabled={live.learnTarget === null}
+        onclick={() => live.clearLearnTarget()}>Clear{live.learnTarget === null ? "" : " " + (live.learnTarget + 1)}</PressButton
+      >
+    {/if}
     <PressButton title="Open the MPC's Q-Link Edit screen" onclick={() => live.openQlinkEdit()}>Edit ↗</PressButton>
   {/if}
 </div>

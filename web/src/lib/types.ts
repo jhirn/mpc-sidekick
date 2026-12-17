@@ -29,6 +29,10 @@ export interface Panel {
   learn_add?: boolean | null;
   learn_range?: boolean | null;
   learn_behaviour?: "none" | "toggle" | "trigger" | null;
+  /** The add-in can clear a Q-Link's assignments (MPC OS 3.11). */
+  learn_clear?: boolean;
+  /** Each Q-Link's Momentary setting in the current mode: 0 off, 1 go to minimum, 2 go to previous. */
+  momentary?: number[] | null;
   /** The last Q-Link knob touched on the MPC: bank 1-4, knob 1-4, and a running count of touches. */
   knob?: { bank: number; knob: number; n: number } | null;
   /** Step sequencer: the bar being edited (1-based), the bar count and its 16-step pages, where known. */
