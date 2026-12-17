@@ -11,8 +11,9 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ### Added
 
-- **Clear and Momentary next to LEARN** (MPC OS 3.11), shown while LEARN is on, for the Q-Link Learn
-  assigns to (the outlined one):
+- **Clear and Momentary next to LEARN** (MPC OS 3.11), for the outlined Q-Link (tap one, or touch
+  its knob on the MPC). Momentary shows in every mode MPC learns in (Settings: Always or While
+  learning); Clear while LEARN is on.
   - **Clear** removes every assignment from it, as MPC does before a learn with Add off.
   - **Momentary**, styled like the MPC's: what the Q-Link does when it's let go. Its ▼ picks Go to
     minimum or Go to previous; the button turns it on and off. Mirrors the MPC's setting.

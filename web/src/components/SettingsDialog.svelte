@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { post } from "../lib/api";
-  import { settings, type Arrange, type Theme } from "../lib/settings.svelte";
+  import { settings, type Arrange, type MomentaryShow, type Theme } from "../lib/settings.svelte";
 
   let tab = $state<"general" | "security">("general");
   const TABS = [
@@ -139,6 +139,13 @@
       <select class={select} value={settings.arrange} onchange={(e) => settings.setArrange(e.currentTarget.value as Arrange)}>
         <option value="screen">Match software</option>
         <option value="knobs">1x4 Column</option>
+      </select>
+    </label>
+    <label class={row}>
+      <span>Show Momentary<small class="block text-xs text-dim">The Q-Link's Momentary button next to LEARN (MPC OS 3.11)</small></span>
+      <select class={select} value={settings.momentary} onchange={(e) => settings.setMomentary(e.currentTarget.value as MomentaryShow)}>
+        <option value="always">Always</option>
+        <option value="learn">While learning</option>
       </select>
     </label>
     <label class={row}>

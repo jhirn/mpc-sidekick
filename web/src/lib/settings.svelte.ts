@@ -4,6 +4,8 @@ export type Theme = "black" | "retro";
 export type Tab = "qlinks" | "controls";
 /** How the Q-Links are arranged: as the MPC's screen shows them, or as the Live III's knobs. */
 export type Arrange = "screen" | "knobs";
+/** When the Momentary button shows: always in the modes MPC learns in, or only while LEARN is on. */
+export type MomentaryShow = "always" | "learn";
 
 const get = (k: string, d: string) => {
   try {
@@ -26,6 +28,7 @@ class Settings {
   theme = $state<Theme>(get("theme", "black") === "retro" ? "retro" : "black");
   tab = $state<Tab>(tabFromUrl());
   showOverhead = $state(get("overhead", "1") === "1");
+  momentary = $state<MomentaryShow>(get("momentary", "always") === "learn" ? "learn" : "always");
   arrange = $state<Arrange>(get("arrange", "screen") === "knobs" ? "knobs" : "screen");
 
   setTheme(t: Theme) {
@@ -36,6 +39,10 @@ class Settings {
   setArrange(a: Arrange) {
     this.arrange = a;
     save("arrange", a);
+  }
+  setMomentary(m: MomentaryShow) {
+    this.momentary = m;
+    save("momentary", m);
   }
   setShowOverhead(on: boolean) {
     this.showOverhead = on;

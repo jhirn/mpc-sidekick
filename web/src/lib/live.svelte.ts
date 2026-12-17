@@ -1,6 +1,7 @@
 // Live data from the relay: Server-Sent Events (/events), polling /state as a fallback.
 // Also the Q-Link bank and mode the page shows.
 
+import { settings } from "./settings.svelte";
 import { needsPairing, post } from "./api";
 import { bankLayout } from "./modes";
 import { resolveMode } from "./modeGuess";
@@ -176,6 +177,10 @@ class Live {
     if (box === "add" || box === "range") return this.send(`learn-${box}-${on ? "on" : "off"}`);
     this.send(`learn-behaviour-${on ? box : "none"}`);
   }
+  /** The Q-Link Learn and Momentary act on is outlined: while learning, or while Momentary shows. */
+  showsTarget = $derived(
+    this.learning || (this.learnModes && this.panel?.learn_clear === true && settings.momentary === "always"),
+  );
   /** The add-in can clear a Q-Link (MPC OS 3.11). */
   canClear = $derived(this.panel?.learn_clear === true);
   /** Remove every assignment from the Q-Link Learn assigns to. */

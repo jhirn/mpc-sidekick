@@ -39,6 +39,7 @@
       // The first press only shows which Q-Link the arrows work on.
       const next = live.focused !== null ? neighbor(at, start, dir) : start;
       live.focused = next;
+      if (!live.learning) live.learnTarget = next;
       if (bankOf(live.layout, next) !== live.bank) live.selectBank(bankOf(live.layout, next));
       return;
     }
@@ -74,11 +75,14 @@
       <QLinkCell
         q={live.mpc?.qlinks?.[i]}
         index={i}
-        focused={live.focused === i || (live.learning && live.learnTarget === i)}
+        focused={live.focused === i || (live.showsTarget && live.learnTarget === i)}
         onselect={() => {
           if (live.focused !== null) live.focused = i;
           if (live.learning) live.touchQlink(i);
-          else live.selectBank(bankOf(live.layout, i));
+          else {
+            live.learnTarget = i; // the Q-Link Momentary is for
+            live.selectBank(bankOf(live.layout, i));
+          }
         }}
       />
     </div>

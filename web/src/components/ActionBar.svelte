@@ -1,6 +1,7 @@
 <script lang="ts">
   import { live } from "../lib/live.svelte";
   import { modeName } from "../lib/modes";
+  import { settings } from "../lib/settings.svelte";
   import LearnButton from "./LearnButton.svelte";
   import MomentaryButton from "./MomentaryButton.svelte";
   import PressButton from "./PressButton.svelte";
@@ -24,15 +25,15 @@
     <PressButton title="The MPC's Next button: the bar after" disabled={!live.canSelectBank} onclick={() => live.stepPage("next")}>Bar ▶</PressButton>
   {:else if live.learnModes}
     <LearnButton />
-    <div class="flex min-w-0 flex-1 items-center truncate px-3 text-sm text-dim">
-      {#if live.learning}Touch a control on the MPC, then tap a Q-Link{/if}
-    </div>
-    {#if live.learning && live.canClear}
+    <div class="flex-1"></div>
+    {#if live.canClear && (live.learning || settings.momentary === "always")}
       <MomentaryButton />
+    {/if}
+    {#if live.learning && live.canClear}
       <PressButton
         title={live.learnTarget === null ? "Tap a Q-Link first" : `Remove every assignment from Q-Link ${live.learnTarget + 1}`}
         disabled={live.learnTarget === null}
-        onclick={() => live.clearLearnTarget()}>Clear{live.learnTarget === null ? "" : " " + (live.learnTarget + 1)}</PressButton
+        onclick={() => live.clearLearnTarget()}>Clear</PressButton
       >
     {/if}
     <PressButton title="Open the MPC's Q-Link Edit screen" onclick={() => live.openQlinkEdit()}>Edit ↗</PressButton>
