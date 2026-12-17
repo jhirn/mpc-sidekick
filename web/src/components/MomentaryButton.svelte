@@ -33,7 +33,7 @@
   >
     <button
       type="button"
-      class={["px-4 font-mpc text-[13px] font-bold tracking-wide uppercase", on ? "bg-fg text-black" : "bg-black/60 text-fg"]}
+      class={["px-4 font-mpc text-[13px] font-bold tracking-wide uppercase", on ? "bg-fg text-panel" : "bg-transparent text-fg"]}
       title={live.learnTarget === null
         ? "Tap a Q-Link first"
         : `Momentary for Q-Link ${live.learnTarget + 1}: on release, ${last === 2 ? "go to its minimum" : "go back to where it was"}`}

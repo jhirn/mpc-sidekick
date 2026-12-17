@@ -13,13 +13,14 @@
   aria-label="Q-Link mode"
 >
   <div class="lane-label">Q-Link Mode</div>
-  <div class="grid min-h-0 flex-1 grid-cols-2 auto-rows-fr gap-x-2 gap-y-1 portrait:flex-none portrait:grid-cols-4 portrait:auto-rows-[40px] phone:auto-rows-[52px] phone:gap-1">
+  <div class="grid min-h-0 flex-1 grid-cols-2 auto-rows-fr gap-x-2 gap-y-1 portrait:flex-none portrait:grid-cols-4 portrait:auto-rows-[60px] phone:auto-rows-[52px] phone:gap-1">
     {#each ORDER as m (m)}
       {@const active = live.mode === m}
       <button
         type="button"
         class={[
-          "flex min-h-0 min-w-0 items-center gap-2.5 rounded-md px-1.5 text-left text-[clamp(12px,1.25vw,15px)] text-fg portrait:text-[15px] disabled:cursor-default phone:flex-col phone:justify-center phone:gap-1 phone:px-0.5 phone:text-center phone:text-[10px] short:justify-center short:px-0.5",
+          // The icon sits dead center of the tile; the name hangs below it and never moves it.
+          "relative min-h-0 min-w-0 rounded-md text-[clamp(11px,1.1vw,14px)] text-fg disabled:cursor-default phone:text-[10px]",
           active ? "bg-mode-active" : "enabled:active:bg-cell-hi",
         ]}
         disabled={!live.canSelectMode}
@@ -27,12 +28,19 @@
         title={live.canSelectMode ? `Switch the MPC's Q-Link mode to ${LONG[m] ?? modeName(m)}` : "Mode switching needs the panel add-in"}
         onclick={() => live.selectMode(m)}
       >
-        <span class={["aspect-square h-[min(70%,40px)] flex-none phone:h-6 short:h-[min(80%,24px)]", !live.canSelectMode && !active && "opacity-60"]}>
+        <span
+          class={[
+            "absolute top-1/2 left-1/2 aspect-square h-[min(46%,36px)] -translate-1/2 short:h-[min(70%,24px)]",
+            !live.canSelectMode && !active && "opacity-60",
+          ]}
+        >
           <ModeIcon mode={m} />
         </span>
-        <span class="min-w-0 truncate portrait:hidden short:sr-only">{modeName(m)}</span>
-        <span class="hidden min-w-0 truncate portrait:inline phone:hidden">{LONG[m] ?? modeName(m)}</span>
-        <span class="hidden min-w-0 truncate phone:inline">{modeName(m)}</span>
+        <!-- Below the icon: half the icon's height (23% of the tile, at most 18px) and a 3px gap under the center. -->
+        <span class="absolute inset-x-0.5 top-[calc(50%+min(23%,18px)+3px)] truncate text-center leading-tight short:sr-only">
+          <span class="portrait:hidden">{modeName(m)}</span><span class="hidden portrait:inline phone:hidden">{LONG[m] ?? modeName(m)}</span
+          ><span class="hidden phone:inline">{modeName(m)}</span>
+        </span>
       </button>
     {/each}
   </div>

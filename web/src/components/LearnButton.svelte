@@ -32,7 +32,7 @@
       type="button"
       class={[
         "px-5 font-mpc text-[13px] font-bold tracking-wide uppercase",
-        live.learning ? "bg-learn text-black" : "bg-black/60 text-learn",
+        live.learning ? "bg-learn text-black" : "bg-learn-off-bg text-learn-off-fg",
       ]}
       title="The MPC's Q-Link LEARN: touch a control on the MPC, then tap a Q-Link here to map it"
       aria-pressed={live.learning}

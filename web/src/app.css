@@ -32,6 +32,9 @@
   --sk-banner-line: #4a3c0c;
   --sk-banner-fg: var(--sk-warn);
   --sk-mode-active: #5c5c61;
+  /* LEARN off: clear, its text in LEARN yellow */
+  --sk-learn-off-bg: transparent;
+  --sk-learn-off-fg: #f7d84a;
 }
 :root[data-theme="retro"] {
   color-scheme: light;
@@ -51,6 +54,9 @@
   --sk-banner-line: #c4a95c;
   --sk-banner-fg: #765516;
   --sk-mode-active: #a69d87;
+  /* LEARN off on the light theme: white, dark text (yellow on cream is unreadable) */
+  --sk-learn-off-bg: #ffffff;
+  --sk-learn-off-fg: #24221d;
 }
 
 /* The MPC's UI font, for controls that mirror the MPC's own (LEARN, and the like). Latin only,
@@ -73,6 +79,8 @@
   --color-faint: var(--sk-faint);
   --color-accent: var(--sk-accent);
   --color-learn: #f7d84a; /* the MPC's LEARN yellow */
+  --color-learn-off-bg: var(--sk-learn-off-bg);
+  --color-learn-off-fg: var(--sk-learn-off-fg);
   --font-mpc: "Roboto MPC", Roboto, system-ui, sans-serif;
   --color-ok: var(--sk-ok);
   --color-warn: var(--sk-warn);
