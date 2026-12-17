@@ -28,14 +28,15 @@
     {#if live.canClear && (live.learning || settings.momentary === "always")}
       <MomentaryButton />
     {/if}
-    <div class="flex-1"></div>
-    {#if live.learning && live.canClear}
-      <PressButton
-        title={live.learnTarget === null ? "Tap a Q-Link first" : `Remove every assignment from Q-Link ${live.learnTarget + 1}`}
-        disabled={live.learnTarget === null}
-        onclick={() => live.clearLearnTarget()}>Clear</PressButton
-      >
-    {/if}
-    <PressButton title="Open the MPC's Q-Link Edit screen" onclick={() => live.openQlinkEdit()}>Edit ↗</PressButton>
   {/if}
+  <div class="flex-1"></div>
+  {#if live.learnModes && live.learning && live.canClear}
+    <PressButton
+      title={live.learnTarget === null ? "Tap a Q-Link first" : `Remove every assignment from Q-Link ${live.learnTarget + 1}`}
+      disabled={live.learnTarget === null}
+      onclick={() => live.clearLearnTarget()}>Clear</PressButton
+    >
+  {/if}
+  <!-- In every mode: the MPC's Q-Link Edit screen. -->
+  <PressButton title="Open the MPC's Q-Link Edit screen" onclick={() => live.openQlinkEdit()}>Q-Edit ↗</PressButton>
 </div>
