@@ -22,7 +22,7 @@ Every Q-Link seen had one target, an empty one too (a placeholder, to confirm).
 
 ## A target (measured 2026-12-17)
 
-The vector holds `shared_ptr`s to wrapper objects; the target's data is at `*(wrapper + 0x10)` (Ghidra 0x201d9e4).
+The vector holds `shared_ptr`s to wrapper objects; the target's data is at `*(wrapper + 0x10)` (Ghidra 0x201d9e4): often right after the wrapper (`+0x60`), but not always.
 Each field below was found by changing it in Q-Link Edit (driven through MPC Remote's HTTP API) and diffing the data:
 
 | Offset | Field | Values |
@@ -30,8 +30,8 @@ Each field below was found by changing it in Q-Link Edit (driven through MPC Rem
 | `+0x20`, `+0x24` | Control Input min, max | floats 0-1 (100% = 1.0, 95% = 0.95) |
 | `+0xb0`, `+0xb4` | Parameter Range min, max | floats 0-1, normalised (Volume: -INF = 0, +6 dB = 1) |
 | `+0xbc` | Control Input curve (the range's skew; mirrored at `+0x13c`) | Linear 1.0, Logarithmic 1.8, Exponential 0.5 |
-| `+0x138` | Flip | int, 1 flipped (the screen swaps min and max; the values stay) |
-| `+0x140` | Toggle | int: 0 Off, 1 Toggle, 2 Trigger Max |
+| `+0x138` | Flip | a byte, 1 flipped (the screen swaps min and max; the values stay). The rest of the word is uninitialised |
+| `+0x140` | Toggle | read as a byte: 0 Off, 1 Toggle, 2 Trigger Max |
 
 What a target is (by RTTI, on the device): the vector's elements point to a `ProjectControlAssignment` (vtable
 `0x7d9a538`); its data (the fields above) is embedded at `+0x60`. In that data:
@@ -43,7 +43,10 @@ What a target is (by RTTI, on the device): the vector's elements point to a `Pro
 | `+0x18` | parameter type (`0x101` for a track parameter) |
 
 Parameter names ("Volume", "Pitch Env Decay Curve") come from a registry MPC fills at start (Ghidra 0x2c64ae0 and its
-neighbours register descriptors by id, e.g. `0x455`, through 0x2c494e0); its lookup is still to find.
+neighbours register descriptors by id, e.g. `0x456` "Global Semi Tune", through 0x2c494e0). It's an
+`unordered_map<int, descriptor *>` (about 1,160 entries): the holder's pointer is in a global at VA `0x81a2ff0`, the map
+starts 0x10 into the holder (buckets, bucket count, first node, element count). A node is {next, key (the id),
+descriptor}; a descriptor is {id, pointer to its name}. Track parameters are in it too (7 "Volume", 94 "Send 4").
 
 `+0xa4` follows Control Input max (2.0 -> 1.95): derived, not set. Reading all of this is safe and immediate; changes
 should go through the interface's commands (below), for undo and for MPC's screen.

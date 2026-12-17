@@ -54,6 +54,8 @@ export interface Payload {
 /** One assignment of a Q-Link, as MPC stores it. Ranges are 0-1 (normalised). */
 export interface Assignment {
   track: string;
+  /** The parameter's name, from MPC's parameter registry ("" when it has none). */
+  name: string;
   /** MPC's parameter id; 2147483647 marks an empty Q-Link's placeholder. */
   param: number;
   type: number;

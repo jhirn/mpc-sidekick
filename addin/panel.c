@@ -1705,6 +1705,27 @@ static int peek_text(unsigned long a, char *out, int n); // below
 #define QA_TRACK_NAME 0x870
 #define QA_MAX 8
 static volatile int qa_sel = -1;    // the Q-Link to report (0-15), from the page
+// Parameter names: MPC's parameter registry, an unordered_map<int id, descriptor *> MPC fills at start
+// (Ghidra 0x2c494e0; its holder's pointer in a global, the map 0x10 into the holder). A node:
+// next, key (the id), descriptor; a descriptor: id, then a pointer to its name.
+#define QN_GLOBAL 0x81a2ff0ul
+static int qa_name(int id, char *out, int n) {
+	unsigned long holder = 0, buckets = 0, count = 0, prev = 0, node = 0;
+	out[0] = 0;
+	if (id < 0 || !peek(qm_base + QN_GLOBAL, &holder, 8) || !holder) return 0;
+	if (!peek(holder + 0x10, &buckets, 8) || !peek(holder + 0x18, &count, 8) || !buckets || !count || count > 1000000) return 0;
+	unsigned long bucket = (unsigned long)id % count;
+	if (!peek(buckets + 8 * bucket, &prev, 8) || !prev || !peek(prev, &node, 8)) return 0;
+	for (int hops = 0; node && hops < 64; hops++) {
+		int key = 0;
+		unsigned long desc = 0, name = 0, next = 0;
+		if (!peek(node + 8, &key, 4)) return 0;
+		if (key == id) return peek(node + 0x10, &desc, 8) && desc && peek(desc + 8, &name, 8) && peek_text(name, out, n);
+		if ((unsigned long)key % count != bucket || !peek(node, &next, 8)) return 0;
+		node = next;
+	}
+	return 0;
+}
 static char qa_buf[2][1400];        // double-buffered: written here, read by the status writer
 static volatile int qa_cur;         // which one is complete
 static unsigned qa_hash[2];
@@ -1724,22 +1745,31 @@ static void qa_read(long iface) {
 		for (int t = 0; t < n && t < QA_MAX; t++) {
 			unsigned long w = *(unsigned long *)(b + 16 * t), d = 0, tr = 0;
 			if (!w || *(unsigned long *)w != qm_base + QA_PCA_VTABLE) continue;
-			d = *(unsigned long *)(w + 0x10);
-			if (d != w + 0x60) continue;
+			d = *(unsigned long *)(w + 0x10); // the data: often right after the wrapper (+0x60), not always
+			unsigned char db[0x148];
+			if (!d || !peek(d, db, sizeof db)) continue;
+#define QA_I(o) (*(int *)(db + (o)))
+#define QA_F(o) (*(float *)(db + (o)))
 			char name[48] = "";
-			tr = *(unsigned long *)(d + 0x10);
+			tr = *(unsigned long *)(db + 0x10);
 			unsigned long trv = 0;
 			if (tr && peek(tr, &trv, 8) && trv == qm_base + QA_TRACK_VTABLE) {
 				unsigned long np = 0;
 				if (peek(tr + QA_TRACK_NAME, &np, 8) && !peek_text(np, name, sizeof name)) name[0] = 0;
 			}
+			char pname[48];
+			if (!qa_name(QA_I(0x08), pname, sizeof pname)) pname[0] = 0;
 			for (char *x = name; *x; x++)
 				if (*x == '"' || *x == '\\') *x = '\'';
+			for (char *x = pname; *x; x++)
+				if (*x == '"' || *x == '\\') *x = '\'';
 			k += snprintf(o + k, sizeof qa_buf[0] - k,
-			              "%s{\"track\":\"%s\",\"param\":%d,\"type\":%d,\"in\":[%.4g,%.4g],\"range\":[%.4g,%.4g],\"curve\":%.3g,\"flip\":%d,"
+			              "%s{\"track\":\"%s\",\"name\":\"%s\",\"param\":%d,\"type\":%d,\"in\":[%.4g,%.4g],\"range\":[%.4g,%.4g],\"curve\":%.3g,\"flip\":%d,"
 			              "\"toggle\":%d}",
-			              t ? "," : "", name, *(int *)(d + 0x08), *(int *)(d + 0x18), *(float *)(d + 0x20), *(float *)(d + 0x24),
-			              *(float *)(d + 0xb0), *(float *)(d + 0xb4), *(float *)(d + 0xbc), *(int *)(d + 0x138), *(int *)(d + 0x140));
+			              t ? "," : "", name, pname, QA_I(0x08), QA_I(0x18), QA_F(0x20), QA_F(0x24), QA_F(0xb0), QA_F(0xb4), QA_F(0xbc),
+			              db[0x138], db[0x140]); // Flip and Toggle are bytes: the rest of each word is never cleared
+#undef QA_I
+#undef QA_F
 			if (k >= (int)sizeof qa_buf[0] - 200) break;
 		}
 		k += snprintf(o + k, sizeof qa_buf[0] - k, "]}");

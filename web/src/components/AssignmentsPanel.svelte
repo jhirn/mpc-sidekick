@@ -14,12 +14,8 @@
   ];
   const curve = (c: number) => CURVES.find(([v]) => Math.abs(v - c) < 0.01)?.[1] ?? c.toFixed(2);
   const TOGGLE = ["Off", "Toggle", "Trigger Max"];
-  // MPC's own name for the Q-Link when it has one assignment; the parameter number otherwise (names: to come).
-  function param(a: Assignment, all: Assignment[]) {
-    const q = live.learnTarget;
-    const n = q === null ? "" : (live.mpc?.qlinks?.[q]?.n ?? "");
-    return all.length === 1 && n && n !== "Macro" ? n : `Parameter ${a.param}`;
-  }
+  // Each assignment's own parameter, by MPC's name for it: the same for one assignment or a macro of many.
+  const param = (a: Assignment) => a.name || `Parameter ${a.param}`;
 </script>
 
 <div
@@ -41,7 +37,7 @@
         <li class="rounded-lg bg-cell p-3">
           <div class="mb-2 flex items-baseline gap-3">
             <span class="font-semibold">{a.track || "—"}</span>
-            <span class="text-fg">{param(a, live.assignments)}</span>
+            <span class="text-fg">{param(a)}</span>
           </div>
           <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt class="text-dim">Parameter range</dt>
