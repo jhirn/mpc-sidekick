@@ -54,8 +54,8 @@
   --sk-banner-line: #c4a95c;
   --sk-banner-fg: #765516;
   --sk-mode-active: #a69d87;
-  /* LEARN off on the light theme: white, dark text (yellow on cream is unreadable) */
-  --sk-learn-off-bg: #ffffff;
+  /* LEARN off on the light theme: clear, dark text (yellow on cream is unreadable) */
+  --sk-learn-off-bg: transparent;
   --sk-learn-off-fg: #24221d;
 }
 
