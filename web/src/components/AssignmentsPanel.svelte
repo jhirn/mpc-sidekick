@@ -27,12 +27,37 @@
   const TOGGLE = ["Off", "Toggle", "Trigger Max"];
   const param = (x: Assignment) => x.name || `Parameter ${x.param}`;
   const SOON = "Adjusting this from Sidekick is next";
+
+  // Next to the picked Q-Link, so its tile stays in view: above it when it's in the lower half of the
+  // screen, below it otherwise; centred on it, kept inside the window.
+  const WIDTH = 440;
+  let place = $state<{ left: number; top?: number; bottom?: number; maxH: number } | null>(null);
+  function reposition() {
+    const el = document.querySelector(`[data-qlink="${live.learnTarget}"]`);
+    if (!el) return void (place = null);
+    const r = el.getBoundingClientRect();
+    const w = Math.min(WIDTH, innerWidth - 16);
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
+    place = r.top + r.height / 2 > innerHeight / 2 ? { left, bottom: innerHeight - r.top + 6, maxH: r.top - 14 } : { left, top: r.bottom + 6, maxH: innerHeight - r.bottom - 14 };
+  }
+  $effect(() => {
+    void live.learnTarget;
+    void live.layout;
+    requestAnimationFrame(reposition);
+  });
 </script>
+
+<svelte:window onresize={reposition} onkeydown={(e) => e.key === "Escape" && onclose()} />
 
 <div
   role="dialog"
   aria-label="Q-Link assignments"
-  class="absolute right-0 bottom-full left-0 z-30 mb-2 flex max-h-[70vh] flex-col overflow-hidden rounded-[10px] border border-line bg-panel shadow-2xl"
+  class="fixed z-40 flex flex-col overflow-hidden rounded-[10px] border border-line bg-panel shadow-2xl"
+  style:left="{place?.left ?? 8}px"
+  style:top={place?.top !== undefined ? `${place.top}px` : null}
+  style:bottom={place?.bottom !== undefined ? `${place.bottom}px` : null}
+  style:width="{Math.min(WIDTH, innerWidth - 16)}px"
+  style:max-height="{Math.max(160, place?.maxH ?? 400)}px"
 >
   <div class="flex items-center justify-between px-3 pt-2">
     <div class="lane-label">Q-Link {(live.learnTarget ?? 0) + 1}{list.length > 1 ? " · Macro" : ""}</div>
@@ -45,25 +70,40 @@
     <p class="p-3 text-sm text-dim">Nothing assigned. Turn on LEARN, touch a control on the MPC, then tap this Q-Link.</p>
   {:else}
     <!-- What it controls: one row each; the highlighted one is the one whose settings are below. -->
-    <ul class="grid gap-1.5 overflow-auto p-2" role="listbox" aria-label="Assignments">
+    <section class="mx-2 mt-1 mb-2 flex min-h-0 flex-col rounded-lg border border-line bg-bg/40" aria-label="Assignments">
+    <div class="px-2.5 pt-1.5 text-[10px] font-semibold tracking-widest text-dim uppercase">Assignments</div>
+    <ul class="grid gap-1 overflow-auto p-1.5" role="listbox" aria-label="Assignments">
       {#each list as x, i (x.index)}
-        <li>
+        <li class={["flex items-stretch rounded-md", a?.index === x.index ? "bg-cell-hi" : "bg-cell"]}>
           <button
             type="button"
             role="option"
             aria-selected={a?.index === x.index}
-            class={[
-              "grid w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 rounded-md px-4 py-2.5 text-left",
-              a?.index === x.index ? "bg-cell-hi" : "bg-cell",
-            ]}
+            class="grid min-w-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 px-4 py-2.5 text-left"
             onclick={() => (picked = i)}
           >
             <span class={["truncate", a?.index === x.index ? "font-semibold text-fg" : "text-dim"]}>{x.track || "—"}</span>
             <span class="truncate text-fg">{param(x)}</span>
           </button>
+          <!-- Q-Link Edit's trash can: removes this assignment (undoable on the MPC). -->
+          <button
+            type="button"
+            class="grid w-10 flex-none place-items-center text-dim hover:text-fg"
+            title={`Remove ${x.track ? x.track + " " : ""}${param(x)} from this Q-Link`}
+            aria-label={`Remove ${param(x)}`}
+            onclick={() => {
+              live.removeAssignment(x.index);
+              picked = 0;
+            }}
+          >
+            <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"
+              ><path d="M5 0h4l1 1h4v2H0V1h4zM1 4h12l-1 12H2z" fill="currentColor" /></svg
+            >
+          </button>
         </li>
       {/each}
     </ul>
+    </section>
 
     {#if a}
       <!-- Its settings, as Q-Link Edit's panel lays them out. -->

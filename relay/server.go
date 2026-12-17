@@ -180,7 +180,9 @@ func init() {
 		// learn-select-<q>: the add-in reports that Q-Link's assignments (learn-select-0: none)
 		panelCommands[fmt.Sprintf("learn-select-%d", q)] = fmt.Sprintf("qlink learn select %d", q)
 		// learn-toggle-<q>-<target 1-8>-<0-2>: an assignment's Toggle: off, toggle, trigger max
+		// learn-remove-<q>-<target 1-8>: remove that assignment
 		for t := 1; t <= 8; t++ {
+			panelCommands[fmt.Sprintf("learn-remove-%d-%d", q, t)] = fmt.Sprintf("qlink learn remove %d %d", q, t)
 			for v := 0; v <= 2; v++ {
 				panelCommands[fmt.Sprintf("learn-toggle-%d-%d-%d", q, t, v)] = fmt.Sprintf("qlink learn toggle %d %d %d", q, t, v)
 			}

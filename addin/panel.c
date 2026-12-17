@@ -1785,6 +1785,22 @@ static void qa_read(long iface) {
 #define QG_SET_BEHAVIOUR 0x1f0
 static long qmo_read_at;
 static volatile int qt_pending; // q * 100 + target * 10 + value + 1, 0 = none
+// Remove one assignment, as the trash can in Q-Link Edit does: the group interface's
+// removeTarget(control, index) at +0x1b0 (Ghidra 0x205eccc): MPC's RemoveAssignableControlTargetCommand.
+#define QG_REMOVE_TARGET 0x1b0
+static volatile int qr_pending; // q * 10 + target + 1, 0 = none
+static void qr_run(int q, int t) {
+	long i = qc_iface();
+	long c = i ? qc_control(i, q) : 0;
+	if (!c) return say("learn remove: not a mode with assignable Q-Links");
+	long b = *(long *)(c + 0x3b8), e = *(long *)(c + 0x3c0);
+	if (t < 0 || t >= (e - b) / 16) return say("learn remove: no such assignment");
+	((void (*)(long, long, long))(*(void **)(*(long *)i + QG_REMOVE_TARGET)))(i, c, t);
+	qmo_read_at = 0;
+	char m[64];
+	snprintf(m, sizeof m, "learn remove: Q-Link %d target %d", q + 1, t + 1);
+	say(m);
+}
 static void qt_run(int q, int t, int v) {
 	long i = qc_iface();
 	if (!i) return say("learn toggle: not a mode with assignable Q-Links");
@@ -1897,6 +1913,8 @@ static void qm_run_pending(void) {
 	if (mo && qc_ready()) qmo_run((mo - 1) / 16, (mo - 1) % 16);
 	unsigned long pa = __atomic_exchange_n(&qp_pending, 0, __ATOMIC_ACQ_REL);
 	if (pa) qp_dump(pa);
+	int rq = __atomic_exchange_n(&qr_pending, 0, __ATOMIC_ACQ_REL);
+	if (rq && qc_ready()) qr_run((rq - 1) / 10, (rq - 1) % 10);
 	int tq = __atomic_exchange_n(&qt_pending, 0, __ATOMIC_ACQ_REL);
 	if (tq && qc_ready()) qt_run((tq - 1) / 100, (tq - 1) / 10 % 10, (tq - 1) % 10);
 	int dq = __atomic_exchange_n(&qd_pending, 0, __ATOMIC_ACQ_REL);
@@ -1973,6 +1991,15 @@ static void lm_command(const char *arg) {
 			for (const char *c = arg + 6; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
 			if (q < 1 || q > 16 || !qc_ready()) return say("learn clear: expects 1-16 (MPC OS 3.11, a learnable mode)");
 			return lm_queue(&qc_pending, q - 1);
+		}
+		if (prefix(arg, "remove ")) { // learn remove <q 1-16> <target 1-8>
+			int q = 0, t = 0;
+			const char *c = arg + 7;
+			while (*c >= '0' && *c <= '9') q = q * 10 + (*c++ - '0');
+			if (*c == ' ') c++;
+			while (*c >= '0' && *c <= '9') t = t * 10 + (*c++ - '0');
+			if (*c || q < 1 || q > 16 || t < 1 || t > 8 || !qc_ready()) return say("learn remove: expects <1-16> <1-8>");
+			return lm_queue(&qr_pending, (q - 1) * 10 + (t - 1));
 		}
 		if (prefix(arg, "toggle ")) { // learn toggle <q 1-16> <target 1-8> <0 off|1 toggle|2 trigger max>
 			int q = 0, t = 0, v = -1;

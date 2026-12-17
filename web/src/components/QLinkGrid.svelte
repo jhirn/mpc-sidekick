@@ -63,7 +63,8 @@
       style={lane(b)}
       class={[
         "pointer-events-none rounded-[10px] border bg-panel phone:rounded-[7px] short:rounded-[7px]",
-        live.bank === b ? "border-accent shadow-[inset_0_0_0_1px_var(--sk-accent)]" : "border-line",
+        // The active bank: a 2px outline, LEARN yellow with a soft glow while learning.
+        live.bank !== b ? "border-line" : live.learning ? "border-learn learn-glow" : "border-accent shadow-[inset_0_0_0_2px_var(--sk-accent)]",
       ]}
     ></div>
     <div style={label(b)} class={["lane-label z-10 self-center short:hidden", row ? "px-1.5" : "pt-1"]}>
@@ -71,7 +72,7 @@
     </div>
   {/each}
   {#each Array.from({ length: 16 }, (_, i) => i) as i (i)}
-    <div style={cell(i)} class="z-10 grid min-h-0 min-w-0 p-[3px] phone:p-0.5 short:p-0.5">
+    <div style={cell(i)} data-qlink={i} class="z-10 grid min-h-0 min-w-0 p-[3px] phone:p-0.5 short:p-0.5">
       <QLinkCell
         q={live.mpc?.qlinks?.[i]}
         index={i}

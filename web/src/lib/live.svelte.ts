@@ -208,6 +208,12 @@ class Live {
     if (q === null) return;
     this.send(`learn-toggle-${q + 1}-${index + 1}-${v}`);
   }
+  /** Remove one assignment (index: MPC's), as Q-Link Edit's trash can does. */
+  removeAssignment(index: number) {
+    const q = this.learnTarget;
+    if (q === null) return;
+    this.send(`learn-remove-${q + 1}-${index + 1}`);
+  }
   private selectedSent = -1;
   private selectedAt = 0;
   /** Tell the add-in which Q-Link to report: on a change, and again if it isn't reporting it (MPC restarted). */

@@ -191,3 +191,11 @@
 [data-app="home"] header {
   border-top: 2px solid var(--color-accent);
 }
+
+/* LEARN mode: a 2px yellow outline with a soft, diffused glow around it. */
+@utility learn-glow {
+  box-shadow:
+    inset 0 0 0 2px var(--color-learn),
+    0 0 6px 1px color-mix(in srgb, var(--color-learn) 55%, transparent),
+    0 0 18px 4px color-mix(in srgb, var(--color-learn) 28%, transparent);
+}
