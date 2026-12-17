@@ -25,7 +25,12 @@
 <svelte:window onpointerdown={outside} />
 
 <div class="relative h-full" bind:this={root}>
-  <div class={["flex h-full overflow-hidden rounded-[5px] border-2 border-fg", !usable && "opacity-40"]}>
+  <div
+    class={[
+      "flex h-full overflow-hidden rounded-[5px] border-2",
+      usable ? "border-fg" : "border-dashed border-fg/30 [&>button]:bg-transparent [&>button]:text-fg/30",
+    ]}
+  >
     <button
       type="button"
       class={["px-4 font-mpc text-[13px] font-bold tracking-wide uppercase", on ? "bg-fg text-black" : "bg-black/60 text-fg"]}
