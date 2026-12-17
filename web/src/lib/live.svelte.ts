@@ -12,6 +12,9 @@ export type Dot = "" | "ok" | "warn" | "bad";
 const CPU_HISTORY = 60; // seconds of overhead history the header graphs
 const TURN_MS = 40; // at most one batch of knob turns this often
 
+/** Q-Link modes the MPC learns in: Project 1 (4), Track (5), Pad Scene (6), Project 2 (12), Track FX (13), Pad Param (14). */
+const LEARN_MODES = new Set([4, 5, 6, 12, 13, 14]);
+
 class Live {
   // ---- what the page renders
   mpc = $state<MpcState | null>(null);
@@ -144,11 +147,12 @@ class Live {
     this.bank = bank;
     if (this.canSelectBank) this.send("bank-" + (bank + 1));
   }
-  // ---- Q-Link Learn (Project 1 and 2, the modes whose Q-Links you assign). With LEARN on, touch
+  // ---- Q-Link Learn: the modes the MPC learns in (Project 1 and 2, Track, Pad Scene, Pad Param,
+  // Track FX). With LEARN on, touch
   // a control on the MPC, then a Q-Link (a tile here) to map it.
   /** Shown until the MPC confirms it. */
   private pendingLearn = $state<boolean | null>(null);
-  learnModes = $derived(this.mode === 4 || this.mode === 12);
+  learnModes = $derived(LEARN_MODES.has(this.mode ?? 0));
   canLearn = $derived(typeof this.panel?.learn === "boolean");
   learning = $derived(this.pendingLearn ?? this.panel?.learn === true);
   setLearn(on: boolean) {

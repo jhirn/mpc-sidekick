@@ -9,6 +9,11 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+### Changed
+
+- LEARN shows in every Q-Link mode the MPC learns in: Track, Pad Scene, Pad Param and Track FX
+  as well as Project 1 and 2.
+
 ## [0.3.0] - 2026-12-16
 
 The first release that isn't a beta. Tested on an MPC Live III with MPC OS 3.11 (build

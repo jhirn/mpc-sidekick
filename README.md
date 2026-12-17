@@ -22,8 +22,8 @@ It starts with the Q-Links, on your iPad, phone or any browser, with more to com
 - Drag to turn them: up and down for big moves, left and right to nudge one step. Multi-touch,
   so you can work several at once.
 - On a keyboard: Shift + arrows pick a Q-Link, arrows turn it.
-- Map Q-Links without the trip to Q-Link Edit and back: turn on LEARN from the page (Project 1
-  and 2), touch a control on the MPC, tap a Q-Link. Map a dozen things in a row from the plugin
+- Map Q-Links without the trip to Q-Link Edit and back: turn on LEARN from the page (Project,
+  Track, Pad Scene, Pad Param and Track FX modes), touch a control on the MPC, tap a Q-Link. Map a dozen things in a row from the plugin
   you're working in. LEARN's ▼ sets Add, Range and Toggle or Trigger right there, and Q-Link Edit
   is a tap away for the final touches.
 - In Step Seq mode, step through the bars with ◀ Bar / Bar ▶ and see which bar (and page)
