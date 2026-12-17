@@ -80,6 +80,7 @@ struct timespec {
 #define RTLD_NEXT ((void *)-1l)
 
 extern void *dlsym(void *, const char *);
+extern long pread(int, void *, unsigned long, long);
 extern int *__errno_location(void);
 extern int eventfd(unsigned, int);
 extern int inotify_init1(int);
@@ -1712,6 +1713,8 @@ static void qc_dump(int q) {
 		say(m);
 		if (e0 > b0) {
 			long t = *(long *)(*(long *)b0 + 0x10); // the target's data (Ghidra 0x201d9e4)
+			snprintf(m, sizeof m, "dump target 0: wrapper %lx, data %lx", *(long *)b0, t);
+			say(m);
 			for (int o = 0; o < 0x300; o += 32) {
 				int k = snprintf(m, sizeof m, "dump t0 %03x:", o);
 				for (int j = 0; j < 32; j += 8) k += snprintf(m + k, sizeof m - k, " %016lx", *(unsigned long *)(t + o + j));
@@ -1727,6 +1730,40 @@ static void qc_dump(int q) {
 	}
 }
 static volatile int qd_pending;
+// Development: read memory through /proc/self/mem, so a bad address fails instead of crashing MPC.
+static int peek_fd = -1;
+static int peek(unsigned long a, void *b, int n) {
+	if (peek_fd < 0) peek_fd = r_open("/proc/self/mem", 0 /* O_RDONLY */ | O_CLOEXEC, 0);
+	return peek_fd >= 0 && pread(peek_fd, b, (unsigned long)n, (long)a) == n;
+}
+// The text a value points to, if it starts with 3 or more printable characters.
+static int peek_text(unsigned long a, char *out, int n) {
+	char t[48];
+	if (a < 0x10000 || !peek(a, t, sizeof t)) return 0;
+	int k = 0;
+	while (k < (int)sizeof t - 1 && k < n - 1 && t[k] >= 32 && t[k] < 127) out[k] = t[k], k++;
+	out[k] = 0;
+	return k >= 3 && (k == (int)sizeof t - 1 || t[k] == 0);
+}
+static volatile unsigned long qp_pending; // an address to dump (development)
+static void qp_dump(unsigned long a) {
+	char m[200], txt[48];
+	unsigned long v[4];
+	for (int o = 0; o < 0x180; o += 32) {
+		if (!peek(a + o, v, sizeof v)) {
+			snprintf(m, sizeof m, "peek %lx+%03x: unreadable", a, o);
+			say(m);
+			return;
+		}
+		snprintf(m, sizeof m, "peek %03x: %016lx %016lx %016lx %016lx", o, v[0], v[1], v[2], v[3]);
+		say(m);
+		for (int j = 0; j < 4; j++)
+			if (peek_text(v[j], txt, sizeof txt)) {
+				snprintf(m, sizeof m, "peek %03x -> \"%s\"", o + j * 8, txt);
+				say(m);
+			}
+	}
+}
 static void qmo_run(int q, int v) {
 	long i = qc_iface();
 	if (!i) return say("learn momentary: not a mode with assignable Q-Links");
@@ -1754,6 +1791,8 @@ static void qm_run_pending(void) {
 	if (c && qc_ready()) qc_run(c - 1);
 	int mo = __atomic_exchange_n(&qmo_pending, 0, __ATOMIC_ACQ_REL);
 	if (mo && qc_ready()) qmo_run((mo - 1) / 16, (mo - 1) % 16);
+	unsigned long pa = __atomic_exchange_n(&qp_pending, 0, __ATOMIC_ACQ_REL);
+	if (pa) qp_dump(pa);
 	int dq = __atomic_exchange_n(&qd_pending, 0, __ATOMIC_ACQ_REL);
 	if (dq && qc_ready()) qc_dump(dq - 1);
 	if (qc_clear && qm_prop) qmo_read();
@@ -1828,6 +1867,20 @@ static void lm_command(const char *arg) {
 			for (const char *c = arg + 6; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
 			if (q < 1 || q > 16 || !qc_ready()) return say("learn clear: expects 1-16 (MPC OS 3.11, a learnable mode)");
 			return lm_queue(&qc_pending, q - 1);
+		}
+		if (prefix(arg, "peek ")) { // learn peek <hex address> (development)
+			unsigned long a = 0;
+			for (const char *c = arg + 5; *c; c++) {
+				int h = *c >= '0' && *c <= '9' ? *c - '0' : (*c | 32) >= 'a' && (*c | 32) <= 'f' ? (*c | 32) - 'a' + 10 : -1;
+				if (h < 0) break;
+				a = a * 16 + (unsigned long)h;
+			}
+			if (a) {
+				__atomic_store_n(&qp_pending, a, __ATOMIC_RELEASE);
+				unsigned long one = 1;
+				r_write(qm_wake, &one, 8);
+			}
+			return;
 		}
 		if (prefix(arg, "dump ")) { // learn dump <1-16> (development)
 			int q = 0;

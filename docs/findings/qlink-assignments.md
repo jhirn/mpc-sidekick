@@ -33,6 +33,18 @@ Each field below was found by changing it in Q-Link Edit (driven through MPC Rem
 | `+0x138` | Flip | int, 1 flipped (the screen swaps min and max; the values stay) |
 | `+0x140` | Toggle | int: 0 Off, 1 Toggle, 2 Trigger Max |
 
+What a target is (by RTTI, on the device): the vector's elements point to a `ProjectControlAssignment` (vtable
+`0x7d9a538`); its data (the fields above) is embedded at `+0x60`. In that data:
+
+| Offset | What |
+|---|---|
+| `+0x08` | parameter id (Track Volume: 7) |
+| `+0x10` | the `Track` it belongs to (vtable `0x7e11fe8`); the track's name is a string pointer at `Track + 0x870` ("Drum 001") |
+| `+0x18` | parameter type (`0x101` for a track parameter) |
+
+Parameter names ("Volume", "Pitch Env Decay Curve") come from a registry MPC fills at start (Ghidra 0x2c64ae0 and its
+neighbours register descriptors by id, e.g. `0x455`, through 0x2c494e0); its lookup is still to find.
+
 `+0xa4` follows Control Input max (2.0 -> 1.95): derived, not set. Reading all of this is safe and immediate; changes
 should go through the interface's commands (below), for undo and for MPC's screen.
 
