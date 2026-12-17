@@ -741,6 +741,12 @@ static int learn_sig(void);
 static int qc_ready(void); // below (MPC OS 3.11): Q-Link clear is available
 static int qc_mode(void);  // below: MPC's enum of the current Q-Link mode, -1 unknown
 static int qmo[16];        // below: each Q-Link's momentary setting, -1 unknown
+// All 16 momentary settings in one number (2 bits each), so a change goes out at once.
+static unsigned qmo_sig(void) {
+	unsigned s = 0;
+	for (int q = 0; q < 16; q++) s = s << 2 | (unsigned)(qmo[q] & 3);
+	return s;
+}
 static int learn_state(void) { return lm_prop && lb_set ? *(volatile u8 *)(lm_prop - 0x20 + 0x1b) != 0 : -1; }
 // ss_notices: step sequencer notices, learn and knob touches seen; the status goes out at once
 static void write_status(void) {
@@ -1150,6 +1156,7 @@ static void *control(void *arg) {
 	int shown_bank = -1, saved_mode = st.mode;
 	unsigned shown_notices = 0;
 	int shown_learn = -2;
+	unsigned shown_momentary = 0;
 	for (;;) {
 		struct pollfd p = {in, POLLIN, 0};
 		r_poll(&p, in >= 0 ? 1 : 0, 40);
@@ -1169,8 +1176,10 @@ static void *control(void *arg) {
 			if (fd >= 0) r_write(fd, b, (usize)n), r_close(fd);
 			next_status = 0;
 		}
-		if (now_ms() >= next_status || st.bank != shown_bank || ss_notices != shown_notices || learn_sig() != shown_learn) {
+		if (now_ms() >= next_status || st.bank != shown_bank || ss_notices != shown_notices || learn_sig() != shown_learn ||
+		    qmo_sig() != shown_momentary) {
 			shown_learn = learn_sig();
+			shown_momentary = qmo_sig();
 			shown_bank = st.bank;
 			shown_notices = ss_notices;
 			write_status();
@@ -1682,8 +1691,8 @@ static long qc_control(long iface, int q) {
 	return out[0];
 }
 static long qmo_read_at;
-static void qmo_read(void) { // main thread, at most 4 times a second
-	if (now_ms() - qmo_read_at < 250) return;
+static void qmo_read(void) { // main thread, at most 10 times a second
+	if (now_ms() - qmo_read_at < 100) return;
 	qmo_read_at = now_ms();
 	long i = qc_iface();
 	for (int q = 0; q < 16; q++) {
@@ -1702,8 +1711,8 @@ static void qc_dump(int q) {
 		snprintf(m, sizeof m, "dump targets: %ld", (e0 - b0) / 16);
 		say(m);
 		if (e0 > b0) {
-			long t = *(long *)b0;
-			for (int o = 0; o < 0x200; o += 32) {
+			long t = *(long *)(*(long *)b0 + 0x10); // the target's data (Ghidra 0x201d9e4)
+			for (int o = 0; o < 0x300; o += 32) {
 				int k = snprintf(m, sizeof m, "dump t0 %03x:", o);
 				for (int j = 0; j < 32; j += 8) k += snprintf(m + k, sizeof m - k, " %016lx", *(unsigned long *)(t + o + j));
 				say(m);

@@ -62,9 +62,9 @@
           aria-checked={live.momentary === v}
           class="flex w-full items-center gap-5 border-b border-black/40 px-5 py-3 text-left text-[13px] font-bold tracking-wide text-fg uppercase last:border-b-0 active:bg-white/10"
           onclick={() => {
+            // The menu stays open, as on the MPC; a tap outside closes it.
             last = v;
             live.setMomentary(live.momentary === v ? 0 : v);
-            open = false;
           }}
         >
           <span class="relative size-7 shrink-0 rounded-[3px] border-2 border-[#9a9a9a]">

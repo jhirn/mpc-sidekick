@@ -189,10 +189,24 @@ class Live {
     this.send("learn-clear-" + (this.learnTarget + 1));
   }
   /** Momentary for the Q-Link Learn assigns to: 0 off, 1 go to minimum, 2 go to previous; null unknown. */
-  momentary = $derived(this.learnTarget === null ? null : (this.panel?.momentary?.[this.learnTarget] ?? null));
+  /** A change sent from here, shown until the MPC confirms it (or for 2 s). */
+  private pendingMomentary = $state<{ q: number; v: number } | null>(null);
+  momentary = $derived.by(() => {
+    const q = this.learnTarget;
+    if (q === null) return null;
+    const p = this.pendingMomentary;
+    if (p && p.q === q) return p.v;
+    return this.panel?.momentary?.[q] ?? null;
+  });
   setMomentary(v: 0 | 1 | 2) {
-    if (this.learnTarget === null || this.momentary === null) return;
-    this.send(`learn-momentary-${this.learnTarget + 1}-${v}`);
+    const q = this.learnTarget;
+    if (q === null || this.momentary === null) return;
+    const p = { q, v };
+    this.pendingMomentary = p;
+    setTimeout(() => {
+      if (this.pendingMomentary === p) this.pendingMomentary = null;
+    }, 2000);
+    this.send(`learn-momentary-${q + 1}-${v}`);
   }
   openQlinkEdit() {
     this.send("qedit");
@@ -242,6 +256,8 @@ class Live {
     }
     if (this.pendingMode !== null && this.panel?.mode === this.pendingMode) this.pendingMode = null;
     if (this.pendingLearn !== null && this.panel?.learn === this.pendingLearn) this.pendingLearn = null;
+    const pm = this.pendingMomentary;
+    if (pm && this.panel?.momentary?.[pm.q] === pm.v) this.pendingMomentary = null;
     const k = this.panel?.knob;
     if (k && k.n !== this.knobTouches) {
       if (this.knobTouches >= 0) this.learnTarget = bankQLinks(this.layout, k.bank - 1)[k.knob - 1] ?? null;

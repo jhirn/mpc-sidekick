@@ -20,6 +20,22 @@ without Q-Link Edit. Addresses are VAs (Ghidra = VA + 0x100000). Found 2026-12-1
 
 Every Q-Link seen had one target, an empty one too (a placeholder, to confirm).
 
+## A target (measured 2026-12-17)
+
+The vector holds `shared_ptr`s to wrapper objects; the target's data is at `*(wrapper + 0x10)` (Ghidra 0x201d9e4).
+Each field below was found by changing it in Q-Link Edit (driven through MPC Remote's HTTP API) and diffing the data:
+
+| Offset | Field | Values |
+|---|---|---|
+| `+0x20`, `+0x24` | Control Input min, max | floats 0-1 (100% = 1.0, 95% = 0.95) |
+| `+0xb0`, `+0xb4` | Parameter Range min, max | floats 0-1, normalised (Volume: -INF = 0, +6 dB = 1) |
+| `+0xbc` | Control Input curve (the range's skew; mirrored at `+0x13c`) | Linear 1.0, Logarithmic 1.8, Exponential 0.5 |
+| `+0x138` | Flip | int, 1 flipped (the screen swaps min and max; the values stay) |
+| `+0x140` | Toggle | int: 0 Off, 1 Toggle, 2 Trigger Max |
+
+`+0xa4` follows Control Input max (2.0 -> 1.95): derived, not set. Reading all of this is safe and immediate; changes
+should go through the interface's commands (below), for undo and for MPC's screen.
+
 ## Changing a target: the interface's methods (each builds an MPC command)
 
 | Slot | Command | Arguments |
@@ -47,7 +63,6 @@ bytes: input range min / max at `+0x54` / `+0x58`, parameter range min / max at 
 
 ## Next
 
-1. The live target object's fields: with the MPC in Q-Link Edit, change one setting (Parameter Range min, Flip,
-   Control Input, Linear / Exponential / Logarithmic, Toggle) and diff `qlink learn dump <q>` before and after.
-2. The target's name and parameter (what Q-Link Edit lists: "A11  Pitch Env Decay Curve  3").
+1. The target's name and parameter (what Q-Link Edit lists: "Drum 001  Volume  0.00dB").
+2. Which command field carries Flip (the setters' extra byte at `+0x88` is the candidate) and Toggle's command arguments.
 3. Then: list a Q-Link's assignments on the page; Remove one; Flip; the ranges; Toggle.
