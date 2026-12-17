@@ -1691,6 +1691,33 @@ static void qmo_read(void) { // main thread, at most 4 times a second
 		qmo[q] = c ? *(volatile int *)(c + QC_MOMENTARY_OFF) : -1;
 	}
 }
+// Development: log Q-Link q's control object (0x300 bytes), to find its fields.
+static void qc_dump(int q) {
+	long i = qc_iface();
+	long c = i ? (q == 99 ? i : q >= 100 ? *(long *)(i + 0xa0 + (q - 100) * 8) : qc_control(i, q)) : 0; // 99: the group; 100+n: the pointer at group + 0xa0 + 8n
+	if (!c) return say("learn dump: no control");
+	char m[200];
+	if (q < 16) { // its targets: shared_ptrs at control + 0x3b8 .. + 0x3c0
+		long b0 = *(long *)(c + 0x3b8), e0 = *(long *)(c + 0x3c0);
+		snprintf(m, sizeof m, "dump targets: %ld", (e0 - b0) / 16);
+		say(m);
+		if (e0 > b0) {
+			long t = *(long *)b0;
+			for (int o = 0; o < 0x200; o += 32) {
+				int k = snprintf(m, sizeof m, "dump t0 %03x:", o);
+				for (int j = 0; j < 32; j += 8) k += snprintf(m + k, sizeof m - k, " %016lx", *(unsigned long *)(t + o + j));
+				say(m);
+			}
+		}
+		return;
+	}
+	for (int o = 0; o < (q == 99 ? 0x400 : 0x300); o += 32) {
+		int k = snprintf(m, sizeof m, "dump %03x:", o);
+		for (int j = 0; j < 32; j += 8) k += snprintf(m + k, sizeof m - k, " %016lx", *(unsigned long *)(c + o + j));
+		say(m);
+	}
+}
+static volatile int qd_pending;
 static void qmo_run(int q, int v) {
 	long i = qc_iface();
 	if (!i) return say("learn momentary: not a mode with assignable Q-Links");
@@ -1718,6 +1745,8 @@ static void qm_run_pending(void) {
 	if (c && qc_ready()) qc_run(c - 1);
 	int mo = __atomic_exchange_n(&qmo_pending, 0, __ATOMIC_ACQ_REL);
 	if (mo && qc_ready()) qmo_run((mo - 1) / 16, (mo - 1) % 16);
+	int dq = __atomic_exchange_n(&qd_pending, 0, __ATOMIC_ACQ_REL);
+	if (dq && qc_ready()) qc_dump(dq - 1);
 	if (qc_clear && qm_prop) qmo_read();
 	int p = __atomic_exchange_n(&qm_pending, 0, __ATOMIC_ACQ_REL);
 	if (!p || !qm_prop) return;
@@ -1790,6 +1819,11 @@ static void lm_command(const char *arg) {
 			for (const char *c = arg + 6; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
 			if (q < 1 || q > 16 || !qc_ready()) return say("learn clear: expects 1-16 (MPC OS 3.11, a learnable mode)");
 			return lm_queue(&qc_pending, q - 1);
+		}
+		if (prefix(arg, "dump ")) { // learn dump <1-16> (development)
+			int q = 0;
+			for (const char *c = arg + 5; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
+			if ((q >= 1 && q <= 16) || q >= 100) return lm_queue(&qd_pending, q - 1);
 		}
 		if (prefix(arg, "momentary ")) { // learn momentary <1-16> <0-2>
 			const char *c = arg + 10;
