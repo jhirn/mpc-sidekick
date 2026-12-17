@@ -9,6 +9,11 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+### Added
+
+- **Back and Forward work between pages:** Controls is at `#controls`, the Q-Links at the page's own address, so
+  the browser's Back button (or a swipe) returns to the Q-Links. A link or bookmark to `#controls` opens Controls.
+
 ### Fixed
 
 - The Q-Links kept updating on the page while MPC's Menu is open (they froze under any popup). The track shown holds

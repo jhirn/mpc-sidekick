@@ -18,9 +18,13 @@ const save = (k: string, v: string) => {
   } catch {}
 };
 
+// The page is in the URL, so the browser's Back and Forward move between pages: "#controls" for Controls,
+// nothing for the Q-Links. A hash works wherever the page is served (/, or /sidekick/ behind MPC Gateway).
+const tabFromUrl = (): Tab => (location.hash === "#controls" ? "controls" : "qlinks");
+
 class Settings {
   theme = $state<Theme>(get("theme", "black") === "retro" ? "retro" : "black");
-  tab = $state<Tab>(get("tab", "qlinks") === "controls" ? "controls" : "qlinks");
+  tab = $state<Tab>(tabFromUrl());
   showOverhead = $state(get("overhead", "1") === "1");
   arrange = $state<Arrange>(get("arrange", "screen") === "knobs" ? "knobs" : "screen");
 
@@ -37,9 +41,17 @@ class Settings {
     this.showOverhead = on;
     save("overhead", on ? "1" : "0");
   }
+  /** A new history entry, so Back returns to the page before. */
   setTab(t: Tab) {
+    if (t === this.tab) return;
+    history.pushState(null, "", t === "qlinks" ? location.pathname + location.search : "#" + t);
     this.tab = t;
-    save("tab", t);
+  }
+
+  constructor() {
+    const follow = () => (this.tab = tabFromUrl());
+    addEventListener("popstate", follow);
+    addEventListener("hashchange", follow);
   }
 }
 
