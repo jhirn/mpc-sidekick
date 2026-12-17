@@ -56,7 +56,7 @@ should go through the interface's commands (below), for undo and for MPC's scree
 | `+0x200` | Remove all targets of a Q-Link | `(iface, q, notify)` via `FUN_1e726ec(group, q, 1)` (used: Clear) |
 | `+0x1d0`, `+0x1d8` | SetAssignableControlInputRangeCommand | `(iface, q, target, const RangeArg *)` |
 | `+0x1e0`, `+0x1e8` | SetAssignableControlParamRangeCommand | `(iface, q, target, const RangeArg *)` |
-| `+0x1f0` | SetAssignableControlBehaviourCommand | (Toggle: off / toggle / trigger max) |
+| `+0x1f0` | SetAssignableControlBehaviourCommand | `(iface, q, target, int value)`: 0 off, 1 toggle, 2 trigger max (used: Toggle, checked on MPC's screen) |
 | `+0x1f8` | SetAssignableControlTargetValueCommand | |
 | `+0x190` | SetAssignableControlTargetCommand | |
 | `+0x1a0`, `+0x1c0` | AddAssignableControlTargetCommand | |
