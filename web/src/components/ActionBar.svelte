@@ -4,15 +4,21 @@
   import { settings } from "../lib/settings.svelte";
   import LearnButton from "./LearnButton.svelte";
   import MomentaryButton from "./MomentaryButton.svelte";
+  import AssignmentsPanel from "./AssignmentsPanel.svelte";
   import PressButton from "./PressButton.svelte";
 
   // The bar under the Q-Links: actions for the current Q-Link mode. Empty, it still keeps its
   // place, so the grid doesn't jump when the mode changes.
   let stepSeq = $derived(modeName(live.mode ?? 0) === "Step Seq");
   let step = $derived(live.panel?.step_seq);
+  let showAssign = $state(false);
+  $effect(() => live.syncSelected());
 </script>
 
 <!-- Buttons take their own width; the space between them stays empty. -->
+{#if showAssign && live.learnModes}
+  <div class="relative"><AssignmentsPanel onclose={() => (showAssign = false)} /></div>
+{/if}
 <div class="flex min-h-[42px] items-stretch justify-between gap-1.5 rounded-xl bg-cell/50 phone:hidden short:hidden [&>button]:px-4">
   {#if stepSeq}
     <PressButton title="The MPC's Previous button: the bar before" disabled={!live.canSelectBank} onclick={() => live.stepPage("prev")}>◀ Bar</PressButton>
@@ -27,6 +33,13 @@
     <LearnButton />
     {#if live.canClear && (live.learning || settings.momentary === "always")}
       <MomentaryButton />
+    {/if}
+    {#if live.canClear}
+      <PressButton
+        title={live.learnTarget === null ? "Tap a Q-Link first" : `What Q-Link ${live.learnTarget + 1} is assigned to, and how`}
+        disabled={live.learnTarget === null}
+        onclick={() => (showAssign = !showAssign)}>Params</PressButton
+      >
     {/if}
   {/if}
   <div class="flex-1"></div>

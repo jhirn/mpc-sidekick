@@ -742,6 +742,8 @@ static int learn_sig(void);
 static int qc_ready(void); // below (MPC OS 3.11): Q-Link clear is available
 static int qc_mode(void);  // below: MPC's enum of the current Q-Link mode, -1 unknown
 static int qmo[16];        // below: each Q-Link's momentary setting, -1 unknown
+static const char *qa_json(void); // below: the picked Q-Link's assignments, as JSON
+static unsigned qa_sig(void);
 // All 16 momentary settings in one number (2 bits each), so a change goes out at once.
 static unsigned qmo_sig(void) {
 	unsigned s = 0;
@@ -769,14 +771,14 @@ static void write_status(void) {
 		for (int q = 0; q < 16; q++) k += snprintf(mo + k, sizeof mo - k, "%c%d", q ? ',' : '[', qmo[q]);
 		snprintf(mo + k, sizeof mo - k, "]");
 	}
-	char b[900], bankstr[8] = "null", modestr[8] = "null";
+	char b[2600], bankstr[8] = "null", modestr[8] = "null";
 	if (st.bank) snprintf(bankstr, sizeof bankstr, "%d", st.bank);
 	if (st.mode) snprintf(modestr, sizeof modestr, "%d", st.mode);
 	int n = snprintf(b, sizeof b,
 	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"device\":\"%s\",\"tested\":%s,\"control\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
-	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s,\"learn\":%s,\"learn_add\":%s,\"learn_range\":%s,\"learn_behaviour\":%s,\"learn_clear\":%s,\"qmode_enum\":%d,\"momentary\":%s,\"knob\":%s%s,\"t\":%ld}\n",
+	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s,\"learn\":%s,\"learn_add\":%s,\"learn_range\":%s,\"learn_behaviour\":%s,\"learn_clear\":%s,\"qmode_enum\":%d,\"momentary\":%s,\"assign\":%s,\"knob\":%s%s,\"t\":%ld}\n",
 	                 VERSION, st.fw, st.device, st.tested ? "true" : "false", st.control ? "true" : "false",
 	                 panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
@@ -784,7 +786,7 @@ static void write_status(void) {
 	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false",
 	                 st.scripts_allowed < 0 ? "null" : st.scripts_allowed ? "true" : "false",
 	                 learn_state() < 0 ? "null" : learn_state() ? "true" : "false", ladd, lrange, lbeh,
-	                 qc_ready() ? "true" : "false", qc_mode(), mo, knob, ss, now_ms());
+	                 qc_ready() ? "true" : "false", qc_mode(), mo, qc_ready() && qa_json()[0] ? qa_json() : "null", knob, ss, now_ms());
 	int fd = r_open(STATUS_FILE ".tmp", O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
 	if (fd < 0) return;
 	r_write(fd, b, (usize)n);
@@ -1157,7 +1159,7 @@ static void *control(void *arg) {
 	int shown_bank = -1, saved_mode = st.mode;
 	unsigned shown_notices = 0;
 	int shown_learn = -2;
-	unsigned shown_momentary = 0;
+	unsigned shown_momentary = 0, shown_assign = 0;
 	for (;;) {
 		struct pollfd p = {in, POLLIN, 0};
 		r_poll(&p, in >= 0 ? 1 : 0, 40);
@@ -1178,9 +1180,10 @@ static void *control(void *arg) {
 			next_status = 0;
 		}
 		if (now_ms() >= next_status || st.bank != shown_bank || ss_notices != shown_notices || learn_sig() != shown_learn ||
-		    qmo_sig() != shown_momentary) {
+		    qmo_sig() != shown_momentary || qa_sig() != shown_assign) {
 			shown_learn = learn_sig();
 			shown_momentary = qmo_sig();
+			shown_assign = qa_sig();
 			shown_bank = st.bank;
 			shown_notices = ss_notices;
 			write_status();
@@ -1691,6 +1694,62 @@ static long qc_control(long iface, int q) {
 	}
 	return out[0];
 }
+// The assignments of one Q-Link (the one the page has picked), read on the main thread with the
+// momentary settings. A control's targets: shared_ptrs at control + 0x3b8 .. + 0x3c0, each to a
+// ProjectControlAssignment whose data is at its + 0x60 (docs/findings/qlink-assignments.md).
+static int peek(unsigned long a, void *b, int n);       // below: memory read that fails safely
+static int peek_text(unsigned long a, char *out, int n); // below
+#define QA_VECTOR 0x3b8
+#define QA_PCA_VTABLE 0x7d9a538ul   // ProjectControlAssignment (as objects point to it)
+#define QA_TRACK_VTABLE 0x7e11fe8ul // Track
+#define QA_TRACK_NAME 0x870
+#define QA_MAX 8
+static volatile int qa_sel = -1;    // the Q-Link to report (0-15), from the page
+static char qa_buf[2][1400];        // double-buffered: written here, read by the status writer
+static volatile int qa_cur;         // which one is complete
+static unsigned qa_hash[2];
+static const char *qa_json(void) { return qa_buf[__atomic_load_n(&qa_cur, __ATOMIC_ACQUIRE)]; }
+static unsigned qa_sig(void) { return qa_hash[__atomic_load_n(&qa_cur, __ATOMIC_ACQUIRE)]; }
+static void qa_read(long iface) {
+	int q = qa_sel, nb = !qa_cur;
+	char *o = qa_buf[nb];
+	int k;
+	long c = iface && q >= 0 && q < 16 ? qc_control(iface, q) : 0;
+	if (!c) {
+		k = snprintf(o, sizeof qa_buf[0], "null");
+	} else {
+		long b = *(long *)(c + QA_VECTOR), e = *(long *)(c + QA_VECTOR + 8);
+		int n = e > b && (e - b) % 16 == 0 ? (int)((e - b) / 16) : 0;
+		k = snprintf(o, sizeof qa_buf[0], "{\"q\":%d,\"targets\":[", q);
+		for (int t = 0; t < n && t < QA_MAX; t++) {
+			unsigned long w = *(unsigned long *)(b + 16 * t), d = 0, tr = 0;
+			if (!w || *(unsigned long *)w != qm_base + QA_PCA_VTABLE) continue;
+			d = *(unsigned long *)(w + 0x10);
+			if (d != w + 0x60) continue;
+			char name[48] = "";
+			tr = *(unsigned long *)(d + 0x10);
+			unsigned long trv = 0;
+			if (tr && peek(tr, &trv, 8) && trv == qm_base + QA_TRACK_VTABLE) {
+				unsigned long np = 0;
+				if (peek(tr + QA_TRACK_NAME, &np, 8) && !peek_text(np, name, sizeof name)) name[0] = 0;
+			}
+			for (char *x = name; *x; x++)
+				if (*x == '"' || *x == '\\') *x = '\'';
+			k += snprintf(o + k, sizeof qa_buf[0] - k,
+			              "%s{\"track\":\"%s\",\"param\":%d,\"type\":%d,\"in\":[%.4g,%.4g],\"range\":[%.4g,%.4g],\"curve\":%.3g,\"flip\":%d,"
+			              "\"toggle\":%d}",
+			              t ? "," : "", name, *(int *)(d + 0x08), *(int *)(d + 0x18), *(float *)(d + 0x20), *(float *)(d + 0x24),
+			              *(float *)(d + 0xb0), *(float *)(d + 0xb4), *(float *)(d + 0xbc), *(int *)(d + 0x138), *(int *)(d + 0x140));
+			if (k >= (int)sizeof qa_buf[0] - 200) break;
+		}
+		k += snprintf(o + k, sizeof qa_buf[0] - k, "]}");
+	}
+	unsigned h = 2166136261u;
+	for (int j = 0; j < k; j++) h = (h ^ (unsigned char)o[j]) * 16777619u;
+	qa_hash[nb] = h;
+	__atomic_store_n(&qa_cur, nb, __ATOMIC_RELEASE);
+}
+
 static long qmo_read_at;
 static void qmo_read(void) { // main thread, at most 10 times a second
 	if (now_ms() - qmo_read_at < 100) return;
@@ -1700,6 +1759,7 @@ static void qmo_read(void) { // main thread, at most 10 times a second
 		long c = i ? qc_control(i, q) : 0;
 		qmo[q] = c ? *(volatile int *)(c + QC_MOMENTARY_OFF) : -1;
 	}
+	qa_read(i);
 }
 // Development: log Q-Link q's control object (0x300 bytes), to find its fields.
 static void qc_dump(int q) {
@@ -1867,6 +1927,13 @@ static void lm_command(const char *arg) {
 			for (const char *c = arg + 6; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
 			if (q < 1 || q > 16 || !qc_ready()) return say("learn clear: expects 1-16 (MPC OS 3.11, a learnable mode)");
 			return lm_queue(&qc_pending, q - 1);
+		}
+		if (prefix(arg, "select ")) { // learn select <1-16>: report that Q-Link's assignments; 0: none
+			int q = 0;
+			for (const char *c = arg + 7; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
+			qa_sel = q >= 1 && q <= 16 ? q - 1 : -1;
+			qmo_read_at = 0;
+			return;
 		}
 		if (prefix(arg, "peek ")) { // learn peek <hex address> (development)
 			unsigned long a = 0;

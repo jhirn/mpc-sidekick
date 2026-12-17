@@ -33,6 +33,8 @@ export interface Panel {
   learn_clear?: boolean;
   /** Each Q-Link's Momentary setting in the current mode: 0 off, 1 go to previous, 2 go to minimum. */
   momentary?: number[] | null;
+  /** The picked Q-Link's assignments (MPC OS 3.11): what Q-Link Edit lists for it. */
+  assign?: { q: number; targets: Assignment[] } | null;
   /** The last Q-Link knob touched on the MPC: bank 1-4, knob 1-4, and a running count of touches. */
   knob?: { bank: number; knob: number; n: number } | null;
   /** Step sequencer: the bar being edited (1-based), the bar count and its 16-step pages, where known. */
@@ -47,4 +49,21 @@ export interface Payload {
   midi?: { track: "on" | "off" } | null; // the MPC's Track setting for Sidekick's MIDI input
   web?: string; // fingerprint of the page the relay serves; changes on a deploy
   cpu?: { relay: number } | null; // the relay's CPU use, % of one core over the last second
+}
+
+/** One assignment of a Q-Link, as MPC stores it. Ranges are 0-1 (normalised). */
+export interface Assignment {
+  track: string;
+  /** MPC's parameter id; 2147483647 marks an empty Q-Link's placeholder. */
+  param: number;
+  type: number;
+  /** Control Input min, max. */
+  in: [number, number];
+  /** Parameter Range min, max. */
+  range: [number, number];
+  /** Control Input curve: 1 Linear, 1.8 Logarithmic, 0.5 Exponential. */
+  curve: number;
+  flip: number;
+  /** 0 Off, 1 Toggle, 2 Trigger Max. */
+  toggle: number;
 }

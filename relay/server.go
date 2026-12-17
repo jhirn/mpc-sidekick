@@ -170,11 +170,15 @@ func (r *Relay) handlePos(w http.ResponseWriter, req *http.Request) {
 	fmt.Fprint(w, `{"via":"native"}`)
 }
 
+func init() { panelCommands["learn-select-0"] = "qlink learn select 0" }
+
 // learn-clear-<1-16>: remove every assignment from that Q-Link; learn-momentary-<1-16>-<0-2>: its
 // Momentary setting (MPC OS 3.11, a learnable mode).
 func init() {
 	for q := 1; q <= 16; q++ {
 		panelCommands[fmt.Sprintf("learn-clear-%d", q)] = fmt.Sprintf("qlink learn clear %d", q)
+		// learn-select-<q>: the add-in reports that Q-Link's assignments (learn-select-0: none)
+		panelCommands[fmt.Sprintf("learn-select-%d", q)] = fmt.Sprintf("qlink learn select %d", q)
 		// learn-momentary-<q>-<0-2>: off, back to where it was, back to the minimum, on release
 		for v := 0; v <= 2; v++ {
 			panelCommands[fmt.Sprintf("learn-momentary-%d-%d", q, v)] = fmt.Sprintf("qlink learn momentary %d %d", q, v)

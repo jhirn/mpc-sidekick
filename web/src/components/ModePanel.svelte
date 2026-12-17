@@ -12,7 +12,7 @@
   class="flex min-h-0 w-[clamp(230px,28vw,340px)] flex-none flex-col gap-1.5 rounded-[10px] border border-line bg-panel p-1.5 portrait:w-auto short:w-[96px] short:p-[3px]"
   aria-label="Q-Link mode"
 >
-  <div class="lane-label">Q-Link Mode</div>
+  <div class="lane-label short:hidden">Q-Link Mode</div>
   <div class="grid min-h-0 flex-1 grid-cols-2 auto-rows-fr gap-x-2 gap-y-1 portrait:flex-none portrait:grid-cols-4 portrait:auto-rows-[60px] phone:auto-rows-[52px] phone:gap-1">
     {#each ORDER as m (m)}
       {@const active = live.mode === m}

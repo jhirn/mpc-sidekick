@@ -7,7 +7,7 @@ import { bankLayout } from "./modes";
 import { resolveMode } from "./modeGuess";
 import { bankOf, bankQLinks, usedBanks } from "./qlinkLayout";
 import { validQlinkIndex } from "./qlink";
-import type { MpcState, Panel, Payload } from "./types";
+import type { Assignment, MpcState, Panel, Payload } from "./types";
 
 export type Dot = "" | "ok" | "warn" | "bad";
 const CPU_HISTORY = 60; // seconds of overhead history the header graphs
@@ -189,6 +189,24 @@ class Live {
     this.send("learn-clear-" + (this.learnTarget + 1));
   }
   /** Momentary for the Q-Link Learn assigns to: 0 off, 1 go to previous, 2 go to minimum; null unknown. */
+  /** The picked Q-Link's assignments, once the add-in has read them (empty placeholders left out). */
+  assignments = $derived.by(() => {
+    const a = this.panel?.assign;
+    if (!a || a.q !== this.learnTarget) return null;
+    return a.targets.filter((t: Assignment) => t.param !== 2147483647);
+  });
+  private selectedSent = -1;
+  private selectedAt = 0;
+  /** Tell the add-in which Q-Link to report: on a change, and again if it isn't reporting it (MPC restarted). */
+  syncSelected() {
+    if (this.panel?.learn_clear !== true) return;
+    const q = this.learnTarget === null ? 0 : this.learnTarget + 1;
+    const reported = q === 0 || this.panel?.assign?.q === q - 1;
+    if (q === this.selectedSent && (reported || Date.now() - this.selectedAt < 2000)) return;
+    this.selectedSent = q;
+    this.selectedAt = Date.now();
+    this.send("learn-select-" + q);
+  }
   /** A change sent from here, shown until the MPC confirms it (or for 2 s). */
   private pendingMomentary = $state<{ q: number; v: number } | null>(null);
   momentary = $derived.by(() => {
