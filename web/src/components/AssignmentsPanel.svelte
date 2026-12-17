@@ -48,8 +48,20 @@
             <dd>{pct(a.range[0])} – {pct(a.range[1])}{a.flip ? " · flipped" : ""}</dd>
             <dt class="text-dim">Control input</dt>
             <dd>{curve(a.curve)} · {pct(a.in[0])} – {pct(a.in[1])}</dd>
-            <dt class="text-dim">Toggle</dt>
-            <dd>{TOGGLE[a.toggle] ?? a.toggle}</dd>
+            <dt class="self-center text-dim">Toggle</dt>
+            <dd>
+              <div class="inline-flex overflow-hidden rounded-md border border-line" role="radiogroup" aria-label="Toggle">
+                {#each TOGGLE as label, v (v)}
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={a.toggle === v}
+                    class={["px-3 py-1 text-xs font-semibold uppercase", a.toggle === v ? "bg-fg text-panel" : "text-dim"]}
+                    onclick={() => live.setToggle(a.index, v as 0 | 1 | 2)}>{label}</button
+                  >
+                {/each}
+              </div>
+            </dd>
           </dl>
         </li>
       {/each}

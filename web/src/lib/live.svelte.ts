@@ -193,8 +193,14 @@ class Live {
   assignments = $derived.by(() => {
     const a = this.panel?.assign;
     if (!a || a.q !== this.learnTarget) return null;
-    return a.targets.filter((t: Assignment) => t.param !== 2147483647);
+    return a.targets.map((t: Assignment, i: number) => ({ ...t, index: i })).filter((t) => t.param !== 2147483647);
   });
+  /** An assignment's Toggle: 0 Off, 1 Toggle, 2 Trigger Max (index: MPC's, from `assignments`). */
+  setToggle(index: number, v: 0 | 1 | 2) {
+    const q = this.learnTarget;
+    if (q === null) return;
+    this.send(`learn-toggle-${q + 1}-${index + 1}-${v}`);
+  }
   private selectedSent = -1;
   private selectedAt = 0;
   /** Tell the add-in which Q-Link to report: on a change, and again if it isn't reporting it (MPC restarted). */

@@ -1750,7 +1750,21 @@ static void qa_read(long iface) {
 	__atomic_store_n(&qa_cur, nb, __ATOMIC_RELEASE);
 }
 
+// Toggle (Behaviour) of one assignment: the group interface's setBehaviour(q, target, value) at
+// +0x1f0 (Ghidra 0x2060120), which runs MPC's SetAssignableControlBehaviourCommand (undoable).
+#define QG_SET_BEHAVIOUR 0x1f0
 static long qmo_read_at;
+static volatile int qt_pending; // q * 100 + target * 10 + value + 1, 0 = none
+static void qt_run(int q, int t, int v) {
+	long i = qc_iface();
+	if (!i) return say("learn toggle: not a mode with assignable Q-Links");
+	((void (*)(long, long, long, int))(*(void **)(*(long *)i + QG_SET_BEHAVIOUR)))(i, q, t, v);
+	qmo_read_at = 0;
+	char m[64];
+	snprintf(m, sizeof m, "learn toggle: Q-Link %d target %d = %d", q + 1, t + 1, v);
+	say(m);
+}
+
 static void qmo_read(void) { // main thread, at most 10 times a second
 	if (now_ms() - qmo_read_at < 100) return;
 	qmo_read_at = now_ms();
@@ -1853,6 +1867,8 @@ static void qm_run_pending(void) {
 	if (mo && qc_ready()) qmo_run((mo - 1) / 16, (mo - 1) % 16);
 	unsigned long pa = __atomic_exchange_n(&qp_pending, 0, __ATOMIC_ACQ_REL);
 	if (pa) qp_dump(pa);
+	int tq = __atomic_exchange_n(&qt_pending, 0, __ATOMIC_ACQ_REL);
+	if (tq && qc_ready()) qt_run((tq - 1) / 100, (tq - 1) / 10 % 10, (tq - 1) % 10);
 	int dq = __atomic_exchange_n(&qd_pending, 0, __ATOMIC_ACQ_REL);
 	if (dq && qc_ready()) qc_dump(dq - 1);
 	if (qc_clear && qm_prop) qmo_read();
@@ -1927,6 +1943,16 @@ static void lm_command(const char *arg) {
 			for (const char *c = arg + 6; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
 			if (q < 1 || q > 16 || !qc_ready()) return say("learn clear: expects 1-16 (MPC OS 3.11, a learnable mode)");
 			return lm_queue(&qc_pending, q - 1);
+		}
+		if (prefix(arg, "toggle ")) { // learn toggle <q 1-16> <target 1-8> <0 off|1 toggle|2 trigger max>
+			int q = 0, t = 0, v = -1;
+			const char *c = arg + 7;
+			while (*c >= '0' && *c <= '9') q = q * 10 + (*c++ - '0');
+			if (*c == ' ') c++;
+			while (*c >= '0' && *c <= '9') t = t * 10 + (*c++ - '0');
+			if (*c == ' ' && c[1] >= '0' && c[1] <= '2' && !c[2]) v = c[1] - '0';
+			if (q < 1 || q > 16 || t < 1 || t > 8 || v < 0 || !qc_ready()) return say("learn toggle: expects <1-16> <1-8> <0-2>");
+			return lm_queue(&qt_pending, (q - 1) * 100 + (t - 1) * 10 + v);
 		}
 		if (prefix(arg, "select ")) { // learn select <1-16>: report that Q-Link's assignments; 0: none
 			int q = 0;
