@@ -175,7 +175,7 @@ func (r *Relay) handlePos(w http.ResponseWriter, req *http.Request) {
 func init() {
 	for q := 1; q <= 16; q++ {
 		panelCommands[fmt.Sprintf("learn-clear-%d", q)] = fmt.Sprintf("qlink learn clear %d", q)
-		// learn-momentary-<q>-<0-2>: off, back to the minimum, back to where it was, on release
+		// learn-momentary-<q>-<0-2>: off, back to where it was, back to the minimum, on release
 		for v := 0; v <= 2; v++ {
 			panelCommands[fmt.Sprintf("learn-momentary-%d-%d", q, v)] = fmt.Sprintf("qlink learn momentary %d %d", q, v)
 		}

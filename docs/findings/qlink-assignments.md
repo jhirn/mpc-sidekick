@@ -15,7 +15,7 @@ without Q-Link Edit. Addresses are VAs (Ghidra = VA + 0x100000). Found 2026-12-1
 
 | Offset | What |
 |---|---|
-| `+0x1a8` | Momentary, an int property (value at `+0x1c`): 0 off, 1 / 2 go to minimum / previous (order assumed from MPC's menu) |
+| `+0x1a8` | Momentary, an int property (value at `+0x1c`): 0 off, 1 go to previous, 2 go to minimum (checked against MPC's own menu) |
 | `+0x3b8`, `+0x3c0` | its targets: a vector of `shared_ptr<Target>` (16 bytes each). `FUN_1f153a0(control, i)` returns target i (or `control + 0x228` when out of range) |
 
 Every Q-Link seen had one target, an empty one too (a placeholder, to confirm).

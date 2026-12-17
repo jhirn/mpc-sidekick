@@ -1635,8 +1635,8 @@ static void qc_run(int q) {
 	say(m);
 }
 
-// Momentary, per Q-Link: what a Q-Link does when it's let go (off, back to its minimum, back to
-// where it was). MPC's Momentary button runs SetAssignableControlMomentaryCommand, which calls
+// Momentary, per Q-Link: what a Q-Link does when it's let go: 0 off, 1 back to where it was
+// (go to previous), 2 back to its minimum (go to minimum). MPC's Momentary button runs SetAssignableControlMomentaryCommand, which calls
 // the Q-Link group's setMomentary(qlink, value) (virtual, +0x168 on the group interface at
 // group + 0x138; Ghidra 0x20571c0): getControl(qlink) (virtual, +0xe8; returns a shared_ptr), then
 // the int property at control + 0x1a8 (value at +0x1c), which notifies MPC's screen.

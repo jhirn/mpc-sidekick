@@ -6,10 +6,11 @@
   // minimum or back to where it was (the ▼ picks which). Off: it stays where it's left.
   let open = $state(false);
   let root: HTMLDivElement | undefined = $state();
-  let last = $state<1 | 2>(1); // what the button turns on: the last choice
+  let last = $state<1 | 2>(2); // what the button turns on: the last choice
+  // MPC's values: 2 go to minimum, 1 go to previous (checked against its own menu).
   const CHOICES = [
-    { v: 1, label: "Go to minimum" },
-    { v: 2, label: "Go to previous" },
+    { v: 2, label: "Go to minimum" },
+    { v: 1, label: "Go to previous" },
   ] as const;
   let on = $derived((live.momentary ?? 0) > 0);
   let usable = $derived(live.momentary !== null);
@@ -30,7 +31,7 @@
       class={["px-4 font-mpc text-[13px] font-bold tracking-wide uppercase", on ? "bg-fg text-black" : "bg-black/60 text-fg"]}
       title={live.learnTarget === null
         ? "Tap a Q-Link first"
-        : `Momentary for Q-Link ${live.learnTarget + 1}: on release, ${last === 1 ? "go to its minimum" : "go back to where it was"}`}
+        : `Momentary for Q-Link ${live.learnTarget + 1}: on release, ${last === 2 ? "go to its minimum" : "go back to where it was"}`}
       aria-pressed={on}
       disabled={!usable}
       onclick={() => live.setMomentary(on ? 0 : last)}

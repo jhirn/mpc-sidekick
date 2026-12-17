@@ -188,7 +188,7 @@ class Live {
     if (!this.canClear || this.learnTarget === null) return;
     this.send("learn-clear-" + (this.learnTarget + 1));
   }
-  /** Momentary for the Q-Link Learn assigns to: 0 off, 1 go to minimum, 2 go to previous; null unknown. */
+  /** Momentary for the Q-Link Learn assigns to: 0 off, 1 go to previous, 2 go to minimum; null unknown. */
   /** A change sent from here, shown until the MPC confirms it (or for 2 s). */
   private pendingMomentary = $state<{ q: number; v: number } | null>(null);
   momentary = $derived.by(() => {
