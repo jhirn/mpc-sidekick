@@ -66,7 +66,7 @@
         live.bank === b ? "border-accent shadow-[inset_0_0_0_1px_var(--sk-accent)]" : "border-line",
       ]}
     ></div>
-    <div style={label(b)} class={["lane-label z-10 self-center", row ? "px-1.5" : "pt-1"]}>
+    <div style={label(b)} class={["lane-label z-10 self-center short:hidden", row ? "px-1.5" : "pt-1"]}>
       {String.fromCharCode(65 + b)}
     </div>
   {/each}
