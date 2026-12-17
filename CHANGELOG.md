@@ -9,6 +9,11 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+### Fixed
+
+- The Q-Links kept updating on the page while MPC's Menu is open (they froze under any popup). The track shown holds
+  until the Menu closes; other popups still freeze everything, as before.
+
 ### Changed
 
 - LEARN shows in every Q-Link mode the MPC learns in: Track, Pad Scene, Pad Param and Track FX

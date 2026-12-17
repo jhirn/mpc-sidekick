@@ -153,7 +153,13 @@ local function readQlink(i)
 	return tostring(name or ""), tostring(val or ""), pos, touched
 end
 
-local function buildState()
+-- Popups under which the Q-Links are still read (only them: controlSurface, not the project).
+-- Checked on the MPC one by one: turning Q-Links with it open for a minute, no abort.
+local QLINKS_UNDER_POPUP = { ["Mode Select"] = true } -- the Menu
+local lastTrack = '{"name":"","index":0,"count":0}'
+
+-- qlinksOnly: under a popup, read the Q-Links and the mode, and keep the last track.
+local function buildState(qlinksOnly)
 	local parts, touchedQlink = {}, nil
 	for i = 0, 15 do
 		local n, v, p, touched = readQlink(i)
@@ -166,17 +172,19 @@ local function buildState()
 	end
 	local em = H.safeIndex(mpc, "engineMode")
 	local mode = H.prop(em, "CurrentMode") or H.call(H.callable(em, "GetCurrentMode")) or ""
-	local tracks = H.safeIndex(mpc, "tracks")
-	local cur = H.safeIndex(tracks, "currentTrack")
-	local tname = H.prop(cur, "Name") or H.call(H.callable(cur, "GetName")) or ""
-	local tidx = tonumber(H.prop(cur, "Index") or H.call(H.callable(cur, "GetIndex"))) or 0
-	local tcount = tonumber(H.call(H.callable(tracks, "SizeNormalTracks"))) or 0
+	if not qlinksOnly then
+		local tracks = H.safeIndex(mpc, "tracks")
+		local cur = H.safeIndex(tracks, "currentTrack")
+		local tname = H.prop(cur, "Name") or H.call(H.callable(cur, "GetName")) or ""
+		local tidx = tonumber(H.prop(cur, "Index") or H.call(H.callable(cur, "GetIndex"))) or 0
+		local tcount = tonumber(H.call(H.callable(tracks, "SizeNormalTracks"))) or 0
+		lastTrack =
+			string.format('{"name":%s,"index":%d,"count":%d}', jstr(tname), math.floor(tidx), math.floor(tcount))
+	end
 	return string.format(
-		'{"mode":%s,"track":{"name":%s,"index":%d,"count":%d},"touched_qlink":%s,"last_touched_qlink":%s,"qlinks":[%s],"caps":{"native_qlinks":%s}}',
+		'{"mode":%s,"track":%s,"touched_qlink":%s,"last_touched_qlink":%s,"qlinks":[%s],"caps":{"native_qlinks":%s}}',
 		jstr(mode),
-		jstr(tname),
-		math.floor(tidx),
-		math.floor(tcount),
+		lastTrack,
 		touchedQlink and tostring(touchedQlink) or "null",
 		lastTouchedQlink and tostring(lastTouchedQlink) or "null",
 		table.concat(parts, ","),
@@ -449,6 +457,19 @@ tick = function()
 	ticks = ticks + 1
 	runCommands()
 	local popup = currentPopup()
+	if popup and QLINKS_UNDER_POPUP[popup] then
+		local ok, json = pcall(buildState, true)
+		if ok then
+			json = json:gsub("^{", '{"popup":' .. jstr(popup) .. ",", 1)
+			if json ~= lastJson or ticks % math.max(1, HEARTBEAT_MS // tickMs) == 0 then
+				if writeState(json) then
+					lastJson, shownPopup = json, popup
+				end
+			end
+			return
+		end
+		H.logOnce("build-popup", "buildState under " .. popup .. " failed: " .. tostring(json))
+	end
 	if popup then
 		-- Don't poke project state under a popup. Say which one is open on the last state:
 		-- the panel add-in waits for the Q-Link overlay before it taps the screen. Keep the
