@@ -4,7 +4,7 @@ export type Theme = "black" | "retro";
 export type Tab = "qlinks" | "controls";
 /** How the Q-Links are arranged: as the MPC's screen shows them, or as the Live III's knobs. */
 export type Arrange = "screen" | "knobs";
-/** When the Momentary button shows: always in the modes MPC learns in, or only while LEARN is on. */
+/** When the Q-Link editors (Momentary, Config) show: always in the modes MPC learns in, or only while LEARN is on. */
 export type MomentaryShow = "always" | "learn";
 
 const get = (k: string, d: string) => {

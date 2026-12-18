@@ -214,7 +214,7 @@ class Live {
     if (q === null) return;
     const n = (v: number | undefined) =>
       v === undefined ? "-" : String(Math.round(Math.max(0, Math.min(1, v)) * 1000));
-    this.send("learn-range", {
+    this.send("learn-span", {
       q: String(q + 1),
       t: String(index + 1),
       k,

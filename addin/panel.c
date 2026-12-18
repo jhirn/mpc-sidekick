@@ -2033,9 +2033,10 @@ static void lm_command(const char *arg) {
 			if (q < 1 || q > 16 || !qc_ready()) return say("learn clear: expects 1-16 (MPC OS 3.11, a learnable mode)");
 			return lm_queue(&qc_pending, q - 1);
 		}
-		if (prefix(arg, "range ")) { // learn range <q 1-16> <target 1-8> <p|i> <lo 0-1000|-> <hi 0-1000|-> <flip 0|1|-> <curve 0|1|2|->
+		// Not "range": that's LEARN's own Range box ("range on|off", below).
+		if (prefix(arg, "span ")) { // learn span <q 1-16> <target 1-8> <p|i> <lo 0-1000|-> <hi 0-1000|-> <flip 0|1|-> <curve 0|1|2|->
 			int v[7] = {0, 0, 0, -1, -1, -1, -1}, n = 0;
-			const char *c = arg + 6;
+			const char *c = arg + 5;
 			while (*c && n < 7) {
 				while (*c == ' ') c++;
 				if (n == 2) v[n] = *c == 'p' ? 1 : *c == 'i' ? 0 : -2, c++;
@@ -2049,7 +2050,7 @@ static void lm_command(const char *arg) {
 			}
 			if (n != 7 || v[0] < 1 || v[0] > 16 || v[1] < 1 || v[1] > 8 || v[2] < 0 || v[3] < -1 || v[3] > 1000 || v[4] < -1 ||
 			    v[4] > 1000 || v[5] < -1 || v[5] > 1 || v[6] < -1 || v[6] > 2 || !qc_ready())
-				return say("learn range: expects <q> <target> <p|i> <lo|-> <hi|-> <flip|-> <curve|->");
+				return say("learn span: expects <q> <target> <p|i> <lo|-> <hi|-> <flip|-> <curve|->");
 			qg_req.q = v[0] - 1, qg_req.t = v[1] - 1, qg_req.param = v[2], qg_req.lo = v[3], qg_req.hi = v[4], qg_req.flip = v[5],
 			qg_req.curve = v[6];
 			return lm_queue(&qg_pending, 0);

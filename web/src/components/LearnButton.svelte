@@ -33,7 +33,7 @@
 <svelte:window onpointerdown={outside} />
 
 <div class="relative h-full" bind:this={root}>
-  <div class={["flex h-full overflow-hidden rounded-[5px] border-2 border-learn", !live.canLearn && "opacity-40"]}>
+  <div class={["flex h-full overflow-hidden rounded-[5px] border-2 border-learn-border", !live.canLearn && "opacity-40"]}>
     <button
       type="button"
       class={[

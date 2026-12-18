@@ -147,7 +147,7 @@
       </select>
     </label>
     <label class={row}>
-      <span>Show Momentary<small class="block text-xs text-dim">The Q-Link's Momentary button next to LEARN (MPC OS 3.11)</small></span>
+      <span>Show Q-Link editors<small class="block text-xs text-dim">Momentary and Config next to LEARN (MPC OS 3.11)</small></span>
       <select class={select} value={settings.momentary} onchange={(e) => settings.setMomentary(e.currentTarget.value as MomentaryShow)}>
         <option value="always">Always</option>
         <option value="learn">While learning</option>

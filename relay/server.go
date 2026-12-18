@@ -498,7 +498,7 @@ func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
 		fmt.Fprintf(w, `{"seq":%d}`, seq)
 		return
 	}
-	if action == "learn-range" {
+	if action == "learn-span" {
 		cmd, err := rangeCommand(req)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -524,7 +524,7 @@ func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
 
 // rangeCommand: an assignment's Parameter Range or Control Input, from the page.
 //
-//	a=learn-range&q=<1-16>&t=<1-8>&k=<p|i>&lo=<0-1000|->&hi=<0-1000|->&flip=<0|1|->&curve=<0|1|2|->
+//	a=learn-span&q=<1-16>&t=<1-8>&k=<p|i>&lo=<0-1000|->&hi=<0-1000|->&flip=<0|1|->&curve=<0|1|2|->
 //
 // lo and hi are thousandths of the range; "-" (or nothing) keeps the MPC's value. flip and curve
 // (0 linear, 1 logarithmic, 2 exponential) are for the Parameter Range only.
@@ -552,7 +552,7 @@ func rangeCommand(req *http.Request) (string, error) {
 	if k != "p" && k != "i" {
 		return "", errors.New("k must be p or i")
 	}
-	parts := []string{"qlink learn range", q, t, k}
+	parts := []string{"qlink learn span", q, t, k}
 	for _, f := range []struct {
 		key    string
 		lo, hi int

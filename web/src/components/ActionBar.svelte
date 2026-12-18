@@ -16,7 +16,7 @@
 </script>
 
 <!-- Buttons take their own width; the space between them stays empty. -->
-{#if showAssign && live.learnModes && live.learnTarget !== null}
+{#if showAssign && live.learnModes && live.learnTarget !== null && (live.learning || settings.momentary === "always")}
   <ConfigFlyout onclose={() => (showAssign = false)} />
 {/if}
 <div class="flex min-h-[42px] items-stretch justify-between gap-1.5 rounded-xl bg-cell/50 phone:hidden short:hidden [&>button]:px-4">
@@ -31,14 +31,13 @@
     <PressButton title="The MPC's Next button: the bar after" disabled={!live.canSelectBank} onclick={() => live.stepPage("next")}>Bar ▶</PressButton>
   {:else if live.learnModes}
     <LearnButton />
+    <!-- The Q-Link editors: Momentary and Config, always or only while learning (Settings). -->
     {#if live.canClear && (live.learning || settings.momentary === "always")}
       <MomentaryButton />
-    {/if}
-    {#if live.canClear}
       <span class="contents" data-flyout-toggle><PressButton
         title={live.learnTarget === null ? "Tap a Q-Link first" : `What Q-Link ${live.learnTarget + 1} is assigned to, and how`}
         disabled={live.learnTarget === null}
-        onclick={() => (showAssign = !showAssign)}>Config{live.learnTarget === null ? "" : ` Q${live.learnTarget + 1}`}</PressButton
+        onclick={() => (showAssign = !showAssign)}>Config</PressButton
       ></span>
     {/if}
   {/if}

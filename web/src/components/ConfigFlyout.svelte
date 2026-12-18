@@ -30,6 +30,7 @@
   // screen, below it otherwise; centred on it, kept inside the window.
   const WIDTH = 440;
   let root: HTMLDivElement | undefined = $state();
+  let drag = $state<{ r: [number, number]; end: number; v: number } | null>(null); // a slider being dragged
   let place = $state<{ left: number; top?: number; bottom?: number; maxH: number } | null>(null);
   function reposition() {
     const el = document.querySelector(`[data-qlink="${live.learnTarget}"]`);
@@ -46,28 +47,28 @@
   });
 </script>
 
-{#snippet ends(r: [number, number], set: (lo: number, hi: number) => void, flipped: boolean)}
-  <!-- Min and max, 0-100%: sent when let go. Flipped, the screen reads max to min, as the MPC's knobs do. -->
-  <div class="flex min-w-0 items-center gap-2 tabular-nums">
-    <input
-      type="range"
-      min="0"
-      max="100"
-      value={Math.round(r[0] * 100)}
-      class="h-1 w-full min-w-0 accent-fg"
-      aria-label="Minimum"
-      onchange={(e) => set(Number(e.currentTarget.value) / 100, r[1])}
-    />
-    <span class="w-16 flex-none text-center text-xs">{flipped ? `${pct(r[1])}→${pct(r[0])}` : `${pct(r[0])}→${pct(r[1])}`}</span>
-    <input
-      type="range"
-      min="0"
-      max="100"
-      value={Math.round(r[1] * 100)}
-      class="h-1 w-full min-w-0 accent-fg"
-      aria-label="Maximum"
-      onchange={(e) => set(r[0], Number(e.currentTarget.value) / 100)}
-    />
+{#snippet ends(r: [number, number], set: (lo: number, hi: number) => void)}
+  <!-- Min and max, each on a full-width slider (0-100%): the value shows while dragging, and is sent when let go. -->
+  <div class="col-span-3 grid grid-cols-[auto_1fr_3.5rem] items-center gap-x-3 gap-y-1 pl-2 tabular-nums">
+    {#each [0, 1] as end (end)}
+      {@const v = drag?.r === r && drag.end === end ? drag.v : Math.round(r[end] * 100)}
+      <span class="text-xs text-dim">{end ? "Max" : "Min"}</span>
+      <input
+        type="range"
+        min="0"
+        max="100"
+        value={Math.round(r[end] * 100)}
+        class="w-full accent-fg"
+        aria-label={end ? "Maximum" : "Minimum"}
+        oninput={(e) => (drag = { r, end, v: Number(e.currentTarget.value) })}
+        onchange={(e) => {
+          const x = Number(e.currentTarget.value) / 100;
+          drag = null;
+          set(end ? r[0] : x, end ? x : r[1]);
+        }}
+      />
+      <span class="text-right text-xs">{v}%</span>
+    {/each}
   </div>
 {/snippet}
 
@@ -149,7 +150,8 @@
           title="Swap the range's ends: turning up turns the parameter down"
           onclick={() => a && live.setRange(a.index, "p", { flip: a.flip ? 0 : 1 })}>Flip</button
         >
-        {@render ends(a.range, (lo, hi) => a && live.setRange(a.index, "p", { lo, hi }), a.flip === 1)}
+        <span class="text-xs text-dim">{a.flip ? "Flipped: turning up turns it down" : ""}</span>
+        {@render ends(a.range, (lo, hi) => a && live.setRange(a.index, "p", { lo, hi }))}
 
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Control input</span>
         <select
@@ -161,7 +163,8 @@
             <option value={s.v}>{s.label}</option>
           {/each}
         </select>
-        {@render ends(a.in, (lo, hi) => a && live.setRange(a.index, "i", { lo, hi }), false)}
+        <span></span>
+        {@render ends(a.in, (lo, hi) => a && live.setRange(a.index, "i", { lo, hi }))}
 
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Toggle</span>
         <div class="col-span-2 ctl-seg" role="radiogroup" aria-label="Toggle">
