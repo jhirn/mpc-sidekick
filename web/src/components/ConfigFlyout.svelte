@@ -1,6 +1,7 @@
 <script lang="ts">
   import { live } from "../lib/live.svelte";
   import type { Assignment } from "../lib/types";
+  import Dial from "./Dial.svelte";
 
   // The picked Q-Link's assignments, as Q-Link Edit shows them: a list of what it controls (track and
   // parameter), one of them highlighted, and below it that one's own settings: Parameter Range and
@@ -30,9 +31,6 @@
   // screen, below it otherwise; centred on it, kept inside the window.
   const WIDTH = 440;
   let root: HTMLDivElement | undefined = $state();
-  let sent = $state(0); // changes sent: each redraws the sliders from the MPC's values
-  let crossed = $state<[number, number] | null>(null); // the range whose sliders were pushed past each other
-  let drag = $state<{ r: [number, number]; end: number; v: number } | null>(null); // a slider being dragged
   let place = $state<{ left: number; top?: number; bottom?: number; maxH: number } | null>(null);
   function reposition() {
     const el = document.querySelector(`[data-qlink="${live.learnTarget}"]`);
@@ -50,48 +48,19 @@
 </script>
 
 {#snippet ends(r: [number, number], set: (lo: number, hi: number) => void, flipped: boolean)}
-  <!-- Min and max, each on a full-width slider (0-100%): the value shows while dragging, and is sent
-       when let go. Flipped, the two swap places, as the MPC's knobs do. Max can't pass below Min (or
-       Min above Max): the slider stops there and a ? says why. Flip is what reverses a range. -->
-  <div class="col-span-3 grid grid-cols-[auto_1fr_3.5rem] items-center gap-x-3 gap-y-1 pl-2 tabular-nums">
+  <!-- Min and max as two dials, as Q-Link Edit has them; flipped, they swap places. Each stops 1% short
+       of the other (the MPC ignores an empty range); Flip is what reverses a range. -->
+  <div class="flex gap-1">
     {#each flipped ? [1, 0] : [0, 1] as end (end)}
-      {@const v = drag?.r === r && drag.end === end ? drag.v : Math.round(r[end] * 100)}
-      <span class="text-xs text-dim">{end ? "Max" : "Min"}</span>
-      {#key `${sent}:${r[end]}`}<input
-        type="range"
-        min="0"
-        max="100"
-        value={Math.round(r[end] * 100)}
-        class="w-full accent-fg"
-        aria-label={end ? "Maximum" : "Minimum"}
-        oninput={(e) => {
-          const raw = Number(e.currentTarget.value);
-          // At least 1% apart: the MPC ignores an empty range.
-          const lim = Math.round(r[end ? 0 : 1] * 100) + (end ? 1 : -1);
-          const x = end ? Math.max(raw, lim) : Math.min(raw, lim);
-          if (x !== raw) {
-            e.currentTarget.value = String(x);
-            crossed = r;
-          }
-          drag = { r, end, v: x };
-        }}
-        onchange={(e) => {
-          const x = Number(e.currentTarget.value) / 100;
-          drag = null;
-          set(end ? r[0] : x, end ? x : r[1]);
-          sent++; // redrawn from the MPC's value: back where it was if the MPC didn't take it
-        }}
-      />{/key}
-      <span class="flex items-center justify-end gap-1 text-right text-xs">
-        {#if crossed === r && end === 1}
-          <span
-            class="grid size-4 place-items-center rounded-full border border-fg text-[10px] font-bold"
-            title="Max can't go below Min (or Min above Max). To make turning up turn it down, use Flip."
-            role="img"
-            aria-label="Max can't go below Min: use Flip to reverse the range">?</span
-          >
-        {/if}{v}%
-      </span>
+      <Dial
+        value={r[end]}
+        lo={end ? r[0] + 0.01 : 0}
+        hi={end ? 1 : r[1] - 0.01}
+        label={end ? "Maximum" : "Minimum"}
+        text={pct}
+        blocked="Max can't go below Min. To make turning up turn it down, use Flip."
+        onset={(v) => set(end ? r[0] : v, end ? v : r[1])}
+      />
     {/each}
   </div>
 {/snippet}
@@ -124,7 +93,7 @@
     <!-- What it controls: one row each; the highlighted one is the one whose settings are below. -->
     <section class="mx-2 mt-1 mb-2 flex min-h-0 flex-col rounded-lg border border-line bg-bg/40" aria-label="Assignments">
     <div class="px-2.5 pt-1.5 text-[10px] font-semibold tracking-widest text-dim uppercase">Assignments</div>
-    <ul class="grid gap-1 overflow-auto p-1.5" role="listbox" aria-label="Assignments">
+    <ul class="grid min-h-[6.25rem] content-start gap-1 overflow-auto p-1.5" role="listbox" aria-label="Assignments">
       {#each list as x, i (x.index)}
         <li class={["flex items-stretch rounded-md", a?.index === x.index ? "bg-cell-hi" : "bg-cell"]}>
           <button
@@ -160,7 +129,7 @@
     {#if a}
       <!-- Its settings, as Q-Link Edit's panel lays them out. -->
       <div class="grid grid-cols-[auto_auto_1fr] items-center gap-x-4 gap-y-3 border-t border-line bg-cell/60 px-4 py-3 text-sm">
-        <span class="text-xs font-semibold tracking-wide text-dim uppercase">Parameter range</span>
+        <span class="text-xs font-semibold tracking-wide whitespace-nowrap text-dim uppercase">Parameter range</span>
         <button
           type="button"
           class={["ctl px-4", a.flip && "on"]}
@@ -168,10 +137,9 @@
           title="Swap the range's ends: turning up turns the parameter down"
           onclick={() => a && live.setRange(a.index, "p", { flip: a.flip ? 0 : 1 })}>Flip</button
         >
-        <span></span>
         {@render ends(a.range, (lo, hi) => a && live.setRange(a.index, "p", { lo, hi }), a.flip === 1)}
 
-        <span class="text-xs font-semibold tracking-wide text-dim uppercase">Control input</span>
+        <span class="text-xs font-semibold tracking-wide whitespace-nowrap text-dim uppercase">Control input</span>
         <select
           class="ctl text-sm normal-case"
           value={scale(a.curve)}
@@ -181,10 +149,9 @@
             <option value={s.v}>{s.label}</option>
           {/each}
         </select>
-        <span></span>
         {@render ends(a.in, (lo, hi) => a && live.setRange(a.index, "i", { lo, hi }), false)}
 
-        <span class="text-xs font-semibold tracking-wide text-dim uppercase">Toggle</span>
+        <span class="text-xs font-semibold tracking-wide whitespace-nowrap text-dim uppercase">Toggle</span>
         <div class="col-span-2 ctl-seg" role="radiogroup" aria-label="Toggle">
           {#each TOGGLE as label, v (v)}
             <button
