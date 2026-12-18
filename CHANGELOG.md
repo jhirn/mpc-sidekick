@@ -25,6 +25,8 @@ first release built and attested in CI (`gh attestation verify <zip> --repo jhir
   removes an assignment. It stays open while you pick other Q-Links (Config or × closes it).
   Everything goes through MPC's own commands, so MPC's screen follows (MPC OS 3.11).
 
+  ![Config on a two-target macro: its assignments, Parameter Range with Flip, Control Input, Toggle](https://raw.githubusercontent.com/jhirn/mpc-sidekick/main/docs/screenshots/config.png)
+
   **Caveat:** the range dials don't show their values yet. MPC labels them in each parameter's own
   terms ("-INF dB", "+6.00dB", "C", "ON"); finding how it does that is next, and a percentage would
   be wrong. Turn a dial and watch Q-Link Edit on the MPC for the value.
