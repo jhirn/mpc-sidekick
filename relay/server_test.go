@@ -536,7 +536,7 @@ func TestRangeCommand(t *testing.T) {
 	}
 	for in, want := range map[string]string{
 		"q=1&t=1&k=p&lo=0&hi=950&flip=1&curve=1": "qlink learn range 1 1 p 0 950 1 1",
-		"q=16&t=8&k=i&lo=-&hi=1000":                "qlink learn range 16 8 i - 1000 - -",
+		"q=16&t=8&k=i&lo=-&hi=1000":              "qlink learn range 16 8 i - 1000 - -",
 	} {
 		got, err := rangeCommand(form(in))
 		if err != nil || got != want {

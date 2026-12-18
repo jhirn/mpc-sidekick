@@ -9,7 +9,21 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+Q-Link Learn without the trip to Q-Link Edit: what each Q-Link controls, and every setting of each
+assignment, from the page. Tested on an MPC Live III with MPC OS 3.11 (build 20261129170449). The
+first release built and attested in CI (`gh attestation verify <zip> --repo jhirn/mpc-sidekick`).
+
 ### Added
+
+- **Config Q1-Q16**, next to Momentary: a flyout beside the picked Q-Link (its tile stays in view)
+  that lists what the Q-Link controls, by MPC's own names (track and parameter), for one assignment
+  or a macro of many, as Q-Link Edit does. Pick one to change its settings: **Parameter Range** and
+  **Flip**, **Control Input** and its scale (Linear, Logarithmic, Exponential), and **Toggle** (Off,
+  Toggle, Trigger Max). A trash can removes an assignment. Everything goes through MPC's own
+  commands, so MPC's screen follows (MPC OS 3.11).
+- **Q-Edit ↗** opens the MPC's Q-Link Edit screen from any Q-Link mode.
 
 - **Clear and Momentary next to LEARN** (MPC OS 3.11), for the outlined Q-Link (tap one, or touch
   its knob on the MPC). Momentary shows in every mode MPC learns in (Settings: Always or While
@@ -32,6 +46,12 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 - LEARN shows in every Q-Link mode the MPC learns in: Track, Pad Scene, Pad Param and Track FX
   as well as Project 1 and 2.
+- The picked Q-Link and the active bank are outlined thicker; while learning, both turn LEARN
+  yellow with a soft glow.
+- Q-Link mode tiles: each icon dead center, its name below.
+- The smallest landscape layout fits all four Q-Link rows (the bank letters and the mode panel's
+  heading make room; the mode panel stays).
+- LEARN off is clear rather than grey, in both themes.
 
 ## [0.3.0] - 2026-12-16
 
@@ -148,7 +168,8 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short:
 - After a cold boot the MPC app restarts once (Open MPC's Addin Restore) before add-ins,
   Sidekick included, are running.
 
-[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/jhirn/mpc-sidekick/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jhirn/mpc-sidekick/compare/v0.2.0-beta...v0.3.0
 [0.2.0-beta]: https://github.com/jhirn/mpc-sidekick/compare/v0.1.0-beta...v0.2.0-beta
 [0.1.0-beta]: https://github.com/jhirn/mpc-sidekick/releases/tag/v0.1.0-beta

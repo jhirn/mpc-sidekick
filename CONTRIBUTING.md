@@ -146,13 +146,15 @@ metadata, `0.1.0-beta+1a2b3c4`).
 
 1. Move the `[Unreleased]` notes in `CHANGELOG.md` under the new version and date, and set
    `VERSION` to match.
-2. `mise run ci`, then `mise run release`: `dist/MPC-Sidekick-<x.y.z>-mpc-aarch64.zip`, checked
-   by Open MPC's catalog check. The catalog takes `X.Y.Z` only, so a pre-release ships as its
+2. `mise run ci`, then `mise run release` locally, to check: `dist/MPC-Sidekick-<x.y.z>-mpc-aarch64.zip`,
+   checked by Open MPC's catalog check. The release itself is built in CI (step 4), never from a laptop. The catalog takes `X.Y.Z` only, so a pre-release ships as its
    core version, named in the package description.
 3. Install it on a device, run the [hardware checklist](docs/hardware-checklist.md), and
    uninstall and reinstall once.
-4. Tag `v<VERSION>` (`v0.1.0-beta`), push the tag, and attach the zip to a GitHub release with
-   the changelog section as its notes; mark pre-releases as such.
+4. Tag `v<VERSION>` and push the tag. The release workflow builds the zip, attests it and the
+   binaries in it, and publishes a **draft** release with the changelog section. Download the zip
+   from the draft, `gh attestation verify <zip> --repo jhirn/mpc-sidekick`, install it on an MPC, and
+   publish the draft (as a pre-release for `-beta` versions). Add a `tested.json` entry for it.
 5. Start the next development cycle: set `VERSION` to the next patch with `-dev` (`0.3.0` →
    `0.3.1-dev`) and commit. Builds then report it (the add-in, the relay), and `mise run deploy:dev`
    writes it into the MPC's `addin.manifest`, so the Plugin Manager shows the development build

@@ -1,9 +1,10 @@
 name: CI
 
-# Manual only until releases are published, to save Actions minutes (private repo).
-# Run it from the Actions tab or with: gh workflow run CI
-# Locally, `mise run ci` runs the same checks.
+# Every push and pull request: the same checks as `mise run ci` locally.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -11,8 +12,10 @@ permissions:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - name: Compilers for the MPC (clang, ld.lld)
+        run: sudo apt-get update -q && sudo apt-get install -y -q clang lld
       - uses: jdx/mise-action@v5
       - run: mise run ci
