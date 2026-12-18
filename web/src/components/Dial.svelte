@@ -1,14 +1,12 @@
 <script lang="ts">
   // A dial like the MPC's knobs in Q-Link Edit: drag up or down to turn it (the arc follows), let go
-  // to send. The value shows underneath. It stops at `lo` / `hi` (the other end of its range); pushing
-  // past shows `blocked` (a ? with why).
+  // to send. The value shows underneath. It stops at `lo` / `hi` (the other end of its range).
   let {
     value,
     lo = 0,
     hi = 1,
     label,
     text,
-    blocked,
     onset,
   }: {
     value: number;
@@ -16,11 +14,10 @@
     hi?: number;
     label: string;
     text: (v: number) => string;
-    blocked?: string;
     onset: (v: number) => void;
   } = $props();
 
-  let drag = $state<{ y: number; v0: number; v: number; hit: boolean } | null>(null);
+  let drag = $state<{ y: number; v0: number; v: number } | null>(null);
   let shown = $derived(drag ? drag.v : value);
   const A0 = -135,
     A1 = 135; // the arc, in degrees from straight up
@@ -33,22 +30,20 @@
   }
   function down(e: PointerEvent) {
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    drag = { y: e.clientY, v0: value, v: value, hit: false };
+    drag = { y: e.clientY, v0: value, v: value };
   }
   function move(e: PointerEvent) {
     if (!drag) return;
     const raw = drag.v0 + (drag.y - e.clientY) / 160; // 160px from bottom to top
     const v = Math.max(lo, Math.min(hi, raw));
-    drag = { ...drag, v, hit: drag.hit || raw < lo - 0.002 || raw > hi + 0.002 };
+    drag = { ...drag, v };
   }
   function up() {
     if (!drag) return;
-    const { v, v0, hit } = drag;
+    const { v, v0 } = drag;
     drag = null;
-    hitShown = hit;
     if (Math.abs(v - v0) > 0.001) onset(v);
   }
-  let hitShown = $state(false);
 </script>
 
 <div class="flex w-16 flex-col items-center gap-0.5">
@@ -79,8 +74,6 @@
     </svg>
   </div>
   <span class="flex items-center gap-1 text-[11px] whitespace-nowrap tabular-nums">
-    {#if hitShown && blocked}
-      <span class="grid size-3.5 place-items-center rounded-full border border-fg text-[9px] font-bold" title={blocked} role="img" aria-label={blocked}>?</span>
-    {/if}{text(shown)}
+{text(shown)}
   </span>
 </div>

@@ -48,17 +48,17 @@
 </script>
 
 {#snippet ends(r: [number, number], set: (lo: number, hi: number) => void, flipped: boolean)}
-  <!-- Min and max as two dials, as Q-Link Edit has them; flipped, they swap places. Each stops 1% short
-       of the other (the MPC ignores an empty range); Flip is what reverses a range. -->
+  <!-- Two dials, as Q-Link Edit has them: they stay put; flipped, they show (and set) each other's
+       ends, as the MPC's knobs do. Each stops 1% short of the other end (the MPC ignores an empty range). -->
   <div class="flex gap-1">
-    {#each flipped ? [1, 0] : [0, 1] as end (end)}
+    {#each [0, 1] as pos (pos)}
+      {@const end = flipped ? 1 - pos : pos}
       <Dial
         value={r[end]}
         lo={end ? r[0] + 0.01 : 0}
         hi={end ? 1 : r[1] - 0.01}
         label={end ? "Maximum" : "Minimum"}
         text={pct}
-        blocked="Max can't go below Min. To make turning up turn it down, use Flip."
         onset={(v) => set(end ? r[0] : v, end ? v : r[1])}
       />
     {/each}

@@ -351,8 +351,10 @@ local ACTIONS = {
 	end,
 	-- qedit: open the Q-Link Edit screen.
 	qedit = function()
-		if popupOpen() then
-			return H.log("qedit refused: popup open")
+		-- Under a popup, only from the Menu (Mode Select): leaving it for another screen is what it's for.
+		local popup = currentPopup()
+		if popup and not QLINKS_UNDER_POPUP[popup] then
+			return H.log("qedit refused: popup open (" .. popup .. ")")
 		end
 		local em = H.safeIndex(mpc, "engineMode")
 		local req = H.callable(em, "RequestModeChange")
