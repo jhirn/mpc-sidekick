@@ -1785,6 +1785,46 @@ static void qa_read(long iface) {
 #define QG_SET_BEHAVIOUR 0x1f0
 static long qmo_read_at;
 static volatile int qt_pending; // q * 100 + target * 10 + value + 1, 0 = none
+// Ranges of one assignment, as Q-Link Edit's panel sets them: the group interface's setters take
+// (q, target, const Range *), a 0x90-byte argument that is exactly what the assignment's data holds:
+// Control Input from data + 0x20 (setter +0x1d8, Ghidra 0x20623e4), Parameter Range from data + 0xb0
+// (+0x1e8, Ghidra 0x20629e4). In it: min +0x00, max +0x04, skew +0x0c (the Control Input scale; mirrored
+// at +0x8c), and for the Parameter Range, Flip at +0x88. MPC's own bytes are copied (they hold
+// callbacks, which the setter clones) and only those fields change.
+#define QG_SET_INPUT_RANGE 0x1d8
+#define QG_SET_PARAM_RANGE 0x1e8
+#define QA_INPUT_OFF 0x20
+#define QA_PARAM_OFF 0xb0
+static struct {
+	int q, t, param, lo, hi, flip, curve; // lo, hi: 0-1000; flip -1 keep; curve -1 keep, 0 linear, 1 log, 2 exp
+} qg_req;
+static volatile int qg_pending;
+static void qg_run(void) {
+	int q = qg_req.q, t = qg_req.t, param = qg_req.param;
+	long i = qc_iface();
+	long c = i ? qc_control(i, q) : 0;
+	if (!c) return say("learn range: not a mode with assignable Q-Links");
+	long b = *(long *)(c + 0x3b8), e = *(long *)(c + 0x3c0);
+	if (t < 0 || t >= (e - b) / 16) return say("learn range: no such assignment");
+	unsigned long w = *(unsigned long *)(b + 16 * t), d = 0;
+	if (!w || *(unsigned long *)w != qm_base + QA_PCA_VTABLE || !peek(w + 0x10, &d, 8) || !d) return say("learn range: not an assignment");
+	unsigned char arg[0x90] __attribute__((aligned(16)));
+	if (!peek(d + (param ? QA_PARAM_OFF : QA_INPUT_OFF), arg, sizeof arg)) return say("learn range: unreadable");
+	if (qg_req.lo >= 0) *(float *)(arg + 0x00) = qg_req.lo / 1000.0f;
+	if (qg_req.hi >= 0) *(float *)(arg + 0x04) = qg_req.hi / 1000.0f;
+	if (param && qg_req.flip >= 0) arg[0x88] = (unsigned char)qg_req.flip;
+	if (param && qg_req.curve >= 0) {
+		static const float SKEW[3] = {1.0f, 1.8f, 0.5f};
+		*(float *)(arg + 0x0c) = *(float *)(arg + 0x8c) = SKEW[qg_req.curve];
+	}
+	((void (*)(long, long, long, void *))(*(void **)(*(long *)i + (param ? QG_SET_PARAM_RANGE : QG_SET_INPUT_RANGE))))(i, q, t, arg);
+	qmo_read_at = 0;
+	char m[96];
+	snprintf(m, sizeof m, "learn range: Q-Link %d target %d %s %d-%d flip %d curve %d", q + 1, t + 1, param ? "param" : "input", qg_req.lo,
+	         qg_req.hi, qg_req.flip, qg_req.curve);
+	say(m);
+}
+
 // Remove one assignment, as the trash can in Q-Link Edit does: the group interface's
 // removeTarget(control, index) at +0x1b0 (Ghidra 0x205eccc): MPC's RemoveAssignableControlTargetCommand.
 #define QG_REMOVE_TARGET 0x1b0
@@ -1913,6 +1953,7 @@ static void qm_run_pending(void) {
 	if (mo && qc_ready()) qmo_run((mo - 1) / 16, (mo - 1) % 16);
 	unsigned long pa = __atomic_exchange_n(&qp_pending, 0, __ATOMIC_ACQ_REL);
 	if (pa) qp_dump(pa);
+	if (__atomic_exchange_n(&qg_pending, 0, __ATOMIC_ACQ_REL) && qc_ready()) qg_run();
 	int rq = __atomic_exchange_n(&qr_pending, 0, __ATOMIC_ACQ_REL);
 	if (rq && qc_ready()) qr_run((rq - 1) / 10, (rq - 1) % 10);
 	int tq = __atomic_exchange_n(&qt_pending, 0, __ATOMIC_ACQ_REL);
@@ -1991,6 +2032,27 @@ static void lm_command(const char *arg) {
 			for (const char *c = arg + 6; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
 			if (q < 1 || q > 16 || !qc_ready()) return say("learn clear: expects 1-16 (MPC OS 3.11, a learnable mode)");
 			return lm_queue(&qc_pending, q - 1);
+		}
+		if (prefix(arg, "range ")) { // learn range <q 1-16> <target 1-8> <p|i> <lo 0-1000|-> <hi 0-1000|-> <flip 0|1|-> <curve 0|1|2|->
+			int v[7] = {0, 0, 0, -1, -1, -1, -1}, n = 0;
+			const char *c = arg + 6;
+			while (*c && n < 7) {
+				while (*c == ' ') c++;
+				if (n == 2) v[n] = *c == 'p' ? 1 : *c == 'i' ? 0 : -2, c++;
+				else if (*c == '-') v[n] = -1, c++;
+				else {
+					int x = 0, any = 0;
+					while (*c >= '0' && *c <= '9') x = x * 10 + (*c++ - '0'), any = 1;
+					v[n] = any ? x : -2;
+				}
+				n++;
+			}
+			if (n != 7 || v[0] < 1 || v[0] > 16 || v[1] < 1 || v[1] > 8 || v[2] < 0 || v[3] < -1 || v[3] > 1000 || v[4] < -1 ||
+			    v[4] > 1000 || v[5] < -1 || v[5] > 1 || v[6] < -1 || v[6] > 2 || !qc_ready())
+				return say("learn range: expects <q> <target> <p|i> <lo|-> <hi|-> <flip|-> <curve|->");
+			qg_req.q = v[0] - 1, qg_req.t = v[1] - 1, qg_req.param = v[2], qg_req.lo = v[3], qg_req.hi = v[4], qg_req.flip = v[5],
+			qg_req.curve = v[6];
+			return lm_queue(&qg_pending, 0);
 		}
 		if (prefix(arg, "remove ")) { // learn remove <q 1-16> <target 1-8>
 			int q = 0, t = 0;

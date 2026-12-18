@@ -4,8 +4,7 @@
 
   // The picked Q-Link's assignments, as Q-Link Edit shows them: a list of what it controls (track and
   // parameter), one of them highlighted, and below it that one's own settings: Parameter Range and
-  // Flip, Control Input and its scale, Toggle. Toggle can be changed; the rest is shown, and becomes
-  // adjustable as each of MPC's commands for it is verified.
+  // Flip, Control Input and its scale, Toggle. Every change goes through MPC's own (undoable) commands.
   let { onclose }: { onclose: () => void } = $props();
 
   let picked = $state(0);
@@ -26,7 +25,6 @@
   const scale = (c: number) => SCALES.find((s) => Math.abs(s.v - c) < 0.01)?.v ?? c;
   const TOGGLE = ["Off", "Toggle", "Trigger Max"];
   const param = (x: Assignment) => x.name || `Parameter ${x.param}`;
-  const SOON = "Adjusting this from Sidekick is next";
 
   // Next to the picked Q-Link, so its tile stays in view: above it when it's in the lower half of the
   // screen, below it otherwise; centred on it, kept inside the window.
@@ -46,6 +44,31 @@
     requestAnimationFrame(reposition);
   });
 </script>
+
+{#snippet ends(r: [number, number], set: (lo: number, hi: number) => void, flipped: boolean)}
+  <!-- Min and max, 0-100%: sent when let go. Flipped, the screen reads max to min, as the MPC's knobs do. -->
+  <div class="flex min-w-0 items-center gap-2 tabular-nums">
+    <input
+      type="range"
+      min="0"
+      max="100"
+      value={Math.round(r[0] * 100)}
+      class="h-1 w-full min-w-0 accent-fg"
+      aria-label="Minimum"
+      onchange={(e) => set(Number(e.currentTarget.value) / 100, r[1])}
+    />
+    <span class="w-16 flex-none text-center text-xs">{flipped ? `${pct(r[1])}→${pct(r[0])}` : `${pct(r[0])}→${pct(r[1])}`}</span>
+    <input
+      type="range"
+      min="0"
+      max="100"
+      value={Math.round(r[1] * 100)}
+      class="h-1 w-full min-w-0 accent-fg"
+      aria-label="Maximum"
+      onchange={(e) => set(r[0], Number(e.currentTarget.value) / 100)}
+    />
+  </div>
+{/snippet}
 
 <svelte:window onresize={reposition} onkeydown={(e) => e.key === "Escape" && onclose()} />
 
@@ -111,23 +134,24 @@
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Parameter range</span>
         <button
           type="button"
-          class={[
-            "rounded-md border px-4 py-1 text-xs font-semibold uppercase disabled:cursor-default",
-            a.flip ? "border-fg bg-fg text-panel" : "border-line text-fg",
-          ]}
+          class={["rounded-md border px-4 py-1 text-xs font-semibold uppercase", a.flip ? "border-fg bg-fg text-panel" : "border-line text-fg"]}
           aria-pressed={a.flip === 1}
-          disabled
-          title={SOON}>Flip</button
+          title="Swap the range's ends: turning up turns the parameter down"
+          onclick={() => a && live.setRange(a.index, "p", { flip: a.flip ? 0 : 1 })}>Flip</button
         >
-        <span class="tabular-nums">{a.flip ? `${pct(a.range[1])} → ${pct(a.range[0])}` : `${pct(a.range[0])} → ${pct(a.range[1])}`}</span>
+        {@render ends(a.range, (lo, hi) => a && live.setRange(a.index, "p", { lo, hi }), a.flip === 1)}
 
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Control input</span>
-        <select class="rounded-md border border-line bg-cell px-2 py-1 text-sm text-fg disabled:opacity-80" value={scale(a.curve)} disabled title={SOON}>
+        <select
+          class="rounded-md border border-line bg-cell px-2 py-1 text-sm text-fg"
+          value={scale(a.curve)}
+          onchange={(e) => a && live.setRange(a.index, "p", { curve: SCALES.findIndex((s) => s.v === Number(e.currentTarget.value)) as 0 | 1 | 2 })}
+        >
           {#each SCALES as s (s.v)}
             <option value={s.v}>{s.label}</option>
           {/each}
         </select>
-        <span class="tabular-nums">{pct(a.in[0])} → {pct(a.in[1])}</span>
+        {@render ends(a.in, (lo, hi) => a && live.setRange(a.index, "i", { lo, hi }), false)}
 
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Toggle</span>
         <div class="col-span-2 inline-flex w-max overflow-hidden rounded-md border border-line" role="radiogroup" aria-label="Toggle">

@@ -527,3 +527,29 @@ func TestProtectRefusesOtherSites(t *testing.T) {
 		}
 	}
 }
+
+func TestRangeCommand(t *testing.T) {
+	form := func(kv string) *http.Request {
+		req := httptest.NewRequest(http.MethodPost, "/cmd", strings.NewReader(kv))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		return req
+	}
+	for in, want := range map[string]string{
+		"q=1&t=1&k=p&lo=0&hi=950&flip=1&curve=1": "qlink learn range 1 1 p 0 950 1 1",
+		"q=16&t=8&k=i&lo=-&hi=1000":                "qlink learn range 16 8 i - 1000 - -",
+	} {
+		got, err := rangeCommand(form(in))
+		if err != nil || got != want {
+			t.Errorf("%s: got %q, %v; want %q", in, got, err, want)
+		}
+	}
+	for _, bad := range []string{"q=0&t=1&k=p", "q=1&t=9&k=p", "q=1&t=1&k=x", "q=1&t=1&k=p&hi=1001", "q=1&t=1&k=p&flip=2", "q=1&t=1&k=p&curve=3"} {
+		if _, err := rangeCommand(form(bad)); err == nil {
+			t.Errorf("%s: accepted", bad)
+		}
+	}
+	// Go's form parser drops a pair with a ';' in it: the field falls back to "keep", nothing gets through.
+	if got, _ := rangeCommand(form("q=1&t=1&k=p&lo=1;rm")); strings.Contains(got, "rm") {
+		t.Errorf("injected: %q", got)
+	}
+}

@@ -498,7 +498,14 @@ func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
 		fmt.Fprintf(w, `{"seq":%d}`, seq)
 		return
 	}
-	if panelCmd, ok := panelCommands[action]; ok {
+	if action == "learn-range" {
+		cmd, err := rangeCommand(req)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		seq, err = r.EnqueuePanel(cmd)
+	} else if panelCmd, ok := panelCommands[action]; ok {
 		seq, err = r.EnqueuePanel(panelCmd)
 	} else if allowedCommands[action] {
 		seq, err = r.Enqueue(action)
@@ -513,6 +520,50 @@ func (r *Relay) handleCmd(w http.ResponseWriter, req *http.Request) {
 	log.Printf("cmd %d %s", seq, action)
 	w.Header().Set("Content-Type", "application/json")
 	fmt.Fprintf(w, `{"seq":%d}`, seq)
+}
+
+// rangeCommand: an assignment's Parameter Range or Control Input, from the page.
+//
+//	a=learn-range&q=<1-16>&t=<1-8>&k=<p|i>&lo=<0-1000|->&hi=<0-1000|->&flip=<0|1|->&curve=<0|1|2|->
+//
+// lo and hi are thousandths of the range; "-" (or nothing) keeps the MPC's value. flip and curve
+// (0 linear, 1 logarithmic, 2 exponential) are for the Parameter Range only.
+func rangeCommand(req *http.Request) (string, error) {
+	num := func(key string, lo, hi int, keep bool) (string, error) {
+		v := strings.TrimSpace(req.FormValue(key))
+		if keep && (v == "" || v == "-") {
+			return "-", nil
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n < lo || n > hi {
+			return "", fmt.Errorf("%s must be %d-%d", key, lo, hi)
+		}
+		return strconv.Itoa(n), nil
+	}
+	q, err := num("q", 1, 16, false)
+	if err != nil {
+		return "", err
+	}
+	t, err := num("t", 1, 8, false)
+	if err != nil {
+		return "", err
+	}
+	k := req.FormValue("k")
+	if k != "p" && k != "i" {
+		return "", errors.New("k must be p or i")
+	}
+	parts := []string{"qlink learn range", q, t, k}
+	for _, f := range []struct {
+		key    string
+		lo, hi int
+	}{{"lo", 0, 1000}, {"hi", 0, 1000}, {"flip", 0, 1}, {"curve", 0, 2}} {
+		v, err := num(f.key, f.lo, f.hi, true)
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, v)
+	}
+	return strings.Join(parts, " "), nil
 }
 
 // cmdFile is one command file: "<seq> <command>" per line, newest last, with the

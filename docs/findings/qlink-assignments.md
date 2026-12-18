@@ -57,8 +57,8 @@ should go through the interface's commands (below), for undo and for MPC's scree
 |---|---|---|
 | `+0x168` | SetAssignableControlMomentaryCommand | `(iface, q, value)` (used) |
 | `+0x200` | Remove all targets of a Q-Link | `(iface, q, notify)` via `FUN_1e726ec(group, q, 1)` (used: Clear) |
-| `+0x1d0`, `+0x1d8` | SetAssignableControlInputRangeCommand | `(iface, q, target, const RangeArg *)` |
-| `+0x1e0`, `+0x1e8` | SetAssignableControlParamRangeCommand | `(iface, q, target, const RangeArg *)` |
+| `+0x1d0`, `+0x1d8` | SetAssignableControlInputRangeCommand | `+0x1d8`: `(iface, q, target, const Range *)`, the 0x90 bytes at data `+0x20` (used: Control Input min/max, checked on MPC's screen) |
+| `+0x1e0`, `+0x1e8` | SetAssignableControlParamRangeCommand | `+0x1e8`: `(iface, q, target, const Range *)`, the 0x90 bytes at data `+0xb0`: min `+0x00`, max `+0x04`, skew (the scale) `+0x0c` and `+0x8c`, Flip `+0x88` (used: Flip, scale, Parameter Range, checked on MPC's screen). MPC's bytes are copied and changed, never built: they hold callbacks the setter clones |
 | `+0x1b0` | RemoveAssignableControlTargetCommand | `(iface, control *, target index)`: one assignment, as Q-Link Edit's trash can (used: the trash icon, checked on MPC's screen). `+0x200` removes all by calling it for each, last first |
 | `+0x1f0` | SetAssignableControlBehaviourCommand | `(iface, q, target, int value)`: 0 off, 1 toggle, 2 trigger max (used: Toggle, checked on MPC's screen) |
 | `+0x1f8` | SetAssignableControlTargetValueCommand | |

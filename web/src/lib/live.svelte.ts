@@ -208,6 +208,22 @@ class Live {
     if (q === null) return;
     this.send(`learn-toggle-${q + 1}-${index + 1}-${v}`);
   }
+  /** An assignment's Parameter Range (k "p": lo, hi, flip, curve) or Control Input (k "i": lo, hi); lo, hi 0-1. Fields left out keep the MPC's value. */
+  setRange(index: number, k: "p" | "i", f: { lo?: number; hi?: number; flip?: 0 | 1; curve?: 0 | 1 | 2 }) {
+    const q = this.learnTarget;
+    if (q === null) return;
+    const n = (v: number | undefined) =>
+      v === undefined ? "-" : String(Math.round(Math.max(0, Math.min(1, v)) * 1000));
+    this.send("learn-range", {
+      q: String(q + 1),
+      t: String(index + 1),
+      k,
+      lo: n(f.lo),
+      hi: n(f.hi),
+      flip: f.flip === undefined ? "-" : String(f.flip),
+      curve: f.curve === undefined ? "-" : String(f.curve),
+    });
+  }
   /** Remove one assignment (index: MPC's), as Q-Link Edit's trash can does. */
   removeAssignment(index: number) {
     const q = this.learnTarget;
