@@ -104,8 +104,13 @@
   const select = "min-h-10 w-full min-w-0 rounded-lg border border-line bg-bg px-2 py-1.5 text-fg";
 </script>
 
+<!-- A dialog: modal, over a backdrop. Closes with ×, Escape, or a click on the backdrop (outside its box). -->
 <dialog
   bind:this={dialog}
+  onclick={(e) => {
+    const r = dialog.getBoundingClientRect();
+    if (e.target === dialog && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) dialog.close();
+  }}
   class="m-auto max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-16px)] w-[min(420px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-panel p-[clamp(12px,3vw,20px)] text-fg"
 >
   <div class="mb-3 flex items-center justify-between gap-4 border-b border-line pb-3">

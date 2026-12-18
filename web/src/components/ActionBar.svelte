@@ -4,7 +4,7 @@
   import { settings } from "../lib/settings.svelte";
   import LearnButton from "./LearnButton.svelte";
   import MomentaryButton from "./MomentaryButton.svelte";
-  import AssignmentsPanel from "./AssignmentsPanel.svelte";
+  import ConfigFlyout from "./ConfigFlyout.svelte";
   import PressButton from "./PressButton.svelte";
 
   // The bar under the Q-Links: actions for the current Q-Link mode. Empty, it still keeps its
@@ -17,7 +17,7 @@
 
 <!-- Buttons take their own width; the space between them stays empty. -->
 {#if showAssign && live.learnModes && live.learnTarget !== null}
-  <AssignmentsPanel onclose={() => (showAssign = false)} />
+  <ConfigFlyout onclose={() => (showAssign = false)} />
 {/if}
 <div class="flex min-h-[42px] items-stretch justify-between gap-1.5 rounded-xl bg-cell/50 phone:hidden short:hidden [&>button]:px-4">
   {#if stepSeq}
@@ -35,11 +35,11 @@
       <MomentaryButton />
     {/if}
     {#if live.canClear}
-      <PressButton
+      <span class="contents" data-flyout-toggle><PressButton
         title={live.learnTarget === null ? "Tap a Q-Link first" : `What Q-Link ${live.learnTarget + 1} is assigned to, and how`}
         disabled={live.learnTarget === null}
         onclick={() => (showAssign = !showAssign)}>Config{live.learnTarget === null ? "" : ` Q${live.learnTarget + 1}`}</PressButton
-      >
+      ></span>
     {/if}
   {/if}
   <div class="flex-1"></div>

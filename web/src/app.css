@@ -125,14 +125,36 @@
   }
 }
 
+/* Buttons. Every button uses one of these, so a revision changes them all: borders follow the
+   theme's text color (white on the dark theme, black on Retro).
+   tile-btn: a bar button (Q-Edit, Config, Clear, Bar ◀ ▶). ctl: a compact control inside a flyout
+   (Flip, a select); ctl-seg: a segmented control (Toggle), its options ctl-opt, the chosen one .on. */
 @utility tile-btn {
-  @apply rounded-xl border border-line bg-cell px-2 py-2.5 text-sm font-semibold text-fg narrow:px-1.5 narrow:py-[9px] narrow:text-[13px];
+  @apply rounded-xl border border-fg bg-cell px-2 py-2.5 text-sm font-semibold text-fg narrow:px-1.5 narrow:py-[9px] narrow:text-[13px];
   &:active,
   &.pressed {
     @apply border-accent bg-accent text-black;
   }
   &:disabled {
     @apply opacity-40;
+  }
+}
+@utility ctl {
+  @apply rounded-md border border-fg bg-transparent px-3 py-1 text-xs font-semibold text-fg uppercase;
+  &.on {
+    @apply bg-fg text-panel;
+  }
+  &:disabled {
+    @apply opacity-40;
+  }
+}
+@utility ctl-seg {
+  @apply inline-flex w-max overflow-hidden rounded-md border border-fg;
+}
+@utility ctl-opt {
+  @apply px-3 py-1 text-xs font-semibold text-dim uppercase;
+  &.on {
+    @apply bg-fg text-panel;
   }
 }
 @utility lane-label {

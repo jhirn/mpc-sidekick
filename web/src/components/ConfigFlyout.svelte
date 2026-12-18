@@ -29,6 +29,7 @@
   // Next to the picked Q-Link, so its tile stays in view: above it when it's in the lower half of the
   // screen, below it otherwise; centred on it, kept inside the window.
   const WIDTH = 440;
+  let root: HTMLDivElement | undefined = $state();
   let place = $state<{ left: number; top?: number; bottom?: number; maxH: number } | null>(null);
   function reposition() {
     const el = document.querySelector(`[data-qlink="${live.learnTarget}"]`);
@@ -70,9 +71,18 @@
   </div>
 {/snippet}
 
-<svelte:window onresize={reposition} onkeydown={(e) => e.key === "Escape" && onclose()} />
+<svelte:window
+  onresize={reposition}
+  onkeydown={(e) => e.key === "Escape" && onclose()}
+  onpointerdown={(e) => {
+    // A flyout closes on a press anywhere outside it (its own Config button toggles it instead).
+    const t = e.target as Element;
+    if (root && !root.contains(t) && !t.closest("[data-flyout-toggle]")) onclose();
+  }}
+/>
 
 <div
+  bind:this={root}
   role="dialog"
   aria-label="Q-Link assignments"
   class="fixed z-40 flex flex-col overflow-hidden rounded-[10px] border border-line bg-panel shadow-2xl"
@@ -134,7 +144,7 @@
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Parameter range</span>
         <button
           type="button"
-          class={["rounded-md border px-4 py-1 text-xs font-semibold uppercase", a.flip ? "border-fg bg-fg text-panel" : "border-line text-fg"]}
+          class={["ctl px-4", a.flip && "on"]}
           aria-pressed={a.flip === 1}
           title="Swap the range's ends: turning up turns the parameter down"
           onclick={() => a && live.setRange(a.index, "p", { flip: a.flip ? 0 : 1 })}>Flip</button
@@ -143,7 +153,7 @@
 
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Control input</span>
         <select
-          class="rounded-md border border-line bg-cell px-2 py-1 text-sm text-fg"
+          class="ctl text-sm normal-case"
           value={scale(a.curve)}
           onchange={(e) => a && live.setRange(a.index, "p", { curve: SCALES.findIndex((s) => s.v === Number(e.currentTarget.value)) as 0 | 1 | 2 })}
         >
@@ -154,13 +164,13 @@
         {@render ends(a.in, (lo, hi) => a && live.setRange(a.index, "i", { lo, hi }), false)}
 
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Toggle</span>
-        <div class="col-span-2 inline-flex w-max overflow-hidden rounded-md border border-line" role="radiogroup" aria-label="Toggle">
+        <div class="col-span-2 ctl-seg" role="radiogroup" aria-label="Toggle">
           {#each TOGGLE as label, v (v)}
             <button
               type="button"
               role="radio"
               aria-checked={a.toggle === v}
-              class={["px-3 py-1 text-xs font-semibold uppercase", a.toggle === v ? "bg-fg text-panel" : "text-dim"]}
+              class={["ctl-opt", a.toggle === v && "on"]}
               onclick={() => a && live.setToggle(a.index, v as 0 | 1 | 2)}>{label}</button
             >
           {/each}

@@ -73,6 +73,22 @@ it's out of date.
   `narrow:`, plus Tailwind's `portrait:` and `landscape:`.
 - **Budget:** keep the page's code (Svelte, libraries, our own scripts) under 100 KB gzipped, so no big packages creep in. Assets such as fonts and icons don't count.
 
+## Design terms
+
+One name per kind of element, in the code (component names, comments) and in conversation:
+
+| Term | What it is | Behaviour | Here |
+|---|---|---|---|
+| **Tile** | one Q-Link's cell in the grid | tap picks it (outlined); in LEARN the picked tile glows yellow | `QLinkCell` |
+| **Lane** | a bank's row or column of tiles | the active bank is outlined; never yellow | `QLinkGrid` |
+| **Bar** | the strip under the tiles with the mode's actions | — | `ActionBar` |
+| **Button** | an action; `tile-btn` in the bar, `ctl` inside a flyout | borders follow the theme's text color | `PressButton`, `app.css` |
+| **Split button** | a button with a ▼ part that opens its menu | LEARN, Momentary (MPC's own look, their own colors) | `LearnButton`, `MomentaryButton` |
+| **Segmented control** | one choice of a few, side by side | `ctl-seg` / `ctl-opt` | Toggle |
+| **Menu** | a list opened from a split button's ▼, attached to it | stays open while choosing; closes on a tap outside, and when its button turns off | LEARN, Momentary |
+| **Flyout** | a panel beside the element it's about, the page still usable | closes with ×, Escape or a press outside it | `ConfigFlyout` (Config Q1-Q16) |
+| **Dialog** | modal, centred over a backdrop | closes with ×, Escape or a click on the backdrop | `SettingsDialog` |
+
 ## Working on the MPC
 
 The MPC needs MPC OS 3.11 with **Preferences > Enhancements > Unverified Controller Scripts**

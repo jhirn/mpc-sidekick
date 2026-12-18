@@ -17,6 +17,12 @@
   $effect(() => {
     if (live.momentary === 1 || live.momentary === 2) last = live.momentary;
   });
+  // Turning Momentary off closes its menu.
+  let wasOn = false;
+  $effect(() => {
+    if (wasOn && !on) open = false;
+    wasOn = on;
+  });
   function outside(e: PointerEvent) {
     if (open && root && !root.contains(e.target as Node)) open = false;
   }
@@ -33,7 +39,7 @@
   >
     <button
       type="button"
-      class={["px-4 font-mpc text-[13px] font-bold tracking-wide uppercase", on ? "bg-fg text-panel" : "bg-transparent text-fg"]}
+      class={["px-4 font-mpc text-[13px] font-bold tracking-wide uppercase", on ? "bg-white text-black" : "bg-transparent text-fg"]}
       title={live.learnTarget === null
         ? "Tap a Q-Link first"
         : `Momentary for Q-Link ${live.learnTarget + 1}: on release, ${last === 2 ? "go to its minimum" : "go back to where it was"}`}
@@ -58,15 +64,15 @@
   {#if open}
     <div
       role="menu"
-      class="absolute bottom-full left-0 z-30 mb-2 w-56 overflow-hidden rounded-md border-2 border-[#cfcfcf] bg-[#2a2b2f] font-mpc shadow-xl"
+      class="absolute bottom-full left-0 z-30 mb-0.5 w-56 overflow-hidden rounded-md border-2 border-[#cfcfcf] bg-[#2a2b2f] font-mpc shadow-xl"
     >
-      <div class="border-b border-black/40 px-5 py-2 text-[11px] font-bold tracking-wide text-dim uppercase">On release</div>
+      <div class="border-b border-black/40 px-5 py-2 text-[11px] font-bold tracking-wide text-[#9a9a9a] uppercase">On release</div>
       {#each CHOICES as { v, label } (v)}
         <button
           type="button"
           role="menuitemradio"
           aria-checked={live.momentary === v}
-          class="flex w-full items-center gap-5 border-b border-black/40 px-5 py-3 text-left text-[13px] font-bold tracking-wide text-fg uppercase last:border-b-0 active:bg-white/10"
+          class="flex w-full items-center gap-5 border-b border-black/40 px-5 py-3 text-left text-[13px] font-bold tracking-wide text-[#ececec] uppercase last:border-b-0 active:bg-white/10"
           onclick={() => {
             // The menu stays open, as on the MPC; a tap outside closes it.
             last = v;

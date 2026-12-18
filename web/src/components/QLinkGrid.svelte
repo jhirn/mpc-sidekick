@@ -63,8 +63,8 @@
       style={lane(b)}
       class={[
         "pointer-events-none rounded-[10px] border bg-panel phone:rounded-[7px] short:rounded-[7px]",
-        // The active bank: a 2px outline, LEARN yellow with a soft glow while learning.
-        live.bank !== b ? "border-line" : live.learning ? "border-learn learn-glow" : "border-accent shadow-[inset_0_0_0_2px_var(--sk-accent)]",
+        // The active bank: a 2px outline (only the picked tile turns yellow while learning).
+        live.bank === b ? "border-accent shadow-[inset_0_0_0_2px_var(--sk-accent)]" : "border-line",
       ]}
     ></div>
     <div style={label(b)} class={["lane-label z-10 self-center short:hidden", row ? "px-1.5" : "pt-1"]}>
