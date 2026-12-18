@@ -18,4 +18,4 @@ jobs:
       - name: Compilers for the MPC (clang, ld.lld)
         run: sudo apt-get update -q && sudo apt-get install -y -q clang lld
       - uses: jdx/mise-action@v5
-      - run: mise run ci
+      - run: mise run --jobs 1 ci # one at a time: lint:web rebuilds the page the relay tests embed
