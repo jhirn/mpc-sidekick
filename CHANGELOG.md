@@ -17,13 +17,19 @@ first release built and attested in CI (`gh attestation verify <zip> --repo jhir
 
 ### Added
 
-- **Config Q1-Q16**, next to Momentary: a flyout beside the picked Q-Link (its tile stays in view)
-  that lists what the Q-Link controls, by MPC's own names (track and parameter), for one assignment
-  or a macro of many, as Q-Link Edit does. Pick one to change its settings: **Parameter Range** and
-  **Flip**, **Control Input** and its scale (Linear, Logarithmic, Exponential), and **Toggle** (Off,
-  Toggle, Trigger Max). A trash can removes an assignment. Everything goes through MPC's own
-  commands, so MPC's screen follows (MPC OS 3.11).
-- **Q-Edit ↗** opens the MPC's Q-Link Edit screen from any Q-Link mode.
+- **Config**, next to Momentary: a flyout beside the picked Q-Link (its tile stays in view) that
+  lists what the Q-Link controls, by MPC's own names (track and parameter), for one assignment or a
+  macro of many, as Q-Link Edit does. Pick one to change its settings, laid out as Q-Link Edit has
+  them: **Parameter Range** with **Flip** and two dials, **Control Input** with its scale (Linear,
+  Logarithmic, Exponential) and two dials, and **Toggle** (Off, Toggle, Trigger Max). A trash can
+  removes an assignment. It stays open while you pick other Q-Links (Config or × closes it).
+  Everything goes through MPC's own commands, so MPC's screen follows (MPC OS 3.11).
+
+  **Caveat:** the range dials don't show their values yet. MPC labels them in each parameter's own
+  terms ("-INF dB", "+6.00dB", "C", "ON"); finding how it does that is next, and a percentage would
+  be wrong. Turn a dial and watch Q-Link Edit on the MPC for the value.
+- **Q-Edit ↗** opens the MPC's Q-Link Edit screen from any Q-Link mode, the MPC's Menu included.
+- **Show Q-Link editors** (Settings): Momentary and Config always, or only while learning.
 
 - **Clear and Momentary next to LEARN** (MPC OS 3.11), for the outlined Q-Link (tap one, or touch
   its knob on the MPC). Momentary shows in every mode MPC learns in (Settings: Always or While

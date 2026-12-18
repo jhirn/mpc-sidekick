@@ -1,6 +1,7 @@
 <script lang="ts">
   // A dial like the MPC's knobs in Q-Link Edit: drag up or down to turn it (the arc follows), let go
-  // to send. The value shows underneath. It stops at `lo` / `hi` (the other end of its range).
+  // to send. It stops at `lo` / `hi` (the other end of its range). No value text yet: the MPC's own
+  // ("-INF dB", "+6.00dB", "C") is still to find, and a percentage would be wrong.
   let {
     value,
     lo = 0,
@@ -73,7 +74,5 @@
       {#if shown > 0.005}<path d={arc(shown)} fill="none" stroke="var(--sk-accent)" stroke-width="4" stroke-linecap="round" />{/if}
     </svg>
   </div>
-  <span class="flex items-center gap-1 text-[11px] whitespace-nowrap tabular-nums">
-{text(shown)}
-  </span>
+
 </div>
