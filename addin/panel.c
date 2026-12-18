@@ -1709,18 +1709,23 @@ static volatile int qa_sel = -1;    // the Q-Link to report (0-15), from the pag
 // (Ghidra 0x2c494e0; its holder's pointer in a global, the map 0x10 into the holder). A node:
 // next, key (the id), descriptor; a descriptor: id, then a pointer to its name.
 #define QN_GLOBAL 0x81a2ff0ul
+static unsigned long qa_desc(int id); // below: a parameter's descriptor, 0 if none
 static int qa_name(int id, char *out, int n) {
-	unsigned long holder = 0, buckets = 0, count = 0, prev = 0, node = 0;
+	unsigned long desc = qa_desc(id), name = 0;
 	out[0] = 0;
+	return desc && peek(desc + 8, &name, 8) && peek_text(name, out, n);
+}
+static unsigned long qa_desc(int id) {
+	unsigned long holder = 0, buckets = 0, count = 0, prev = 0, node = 0;
 	if (id < 0 || !peek(qm_base + QN_GLOBAL, &holder, 8) || !holder) return 0;
 	if (!peek(holder + 0x10, &buckets, 8) || !peek(holder + 0x18, &count, 8) || !buckets || !count || count > 1000000) return 0;
 	unsigned long bucket = (unsigned long)id % count;
 	if (!peek(buckets + 8 * bucket, &prev, 8) || !prev || !peek(prev, &node, 8)) return 0;
 	for (int hops = 0; node && hops < 64; hops++) {
 		int key = 0;
-		unsigned long desc = 0, name = 0, next = 0;
+		unsigned long desc = 0, next = 0;
 		if (!peek(node + 8, &key, 4)) return 0;
-		if (key == id) return peek(node + 0x10, &desc, 8) && desc && peek(desc + 8, &name, 8) && peek_text(name, out, n);
+		if (key == id) return peek(node + 0x10, &desc, 8) ? desc : 0;
 		if ((unsigned long)key % count != bucket || !peek(node, &next, 8)) return 0;
 		node = next;
 	}
@@ -2079,6 +2084,14 @@ static void lm_command(const char *arg) {
 			for (const char *c = arg + 7; *c >= '0' && *c <= '9'; c++) q = q * 10 + (*c - '0');
 			qa_sel = q >= 1 && q <= 16 ? q - 1 : -1;
 			qmo_read_at = 0;
+			return;
+		}
+		if (prefix(arg, "desc ")) { // learn desc <parameter id>: its descriptor's address (development)
+			int id = 0;
+			for (const char *c = arg + 5; *c >= '0' && *c <= '9'; c++) id = id * 10 + (*c - '0');
+			char m[64];
+			snprintf(m, sizeof m, "desc %d at %lx", id, qa_desc(id));
+			say(m);
 			return;
 		}
 		if (prefix(arg, "peek ")) { // learn peek <hex address> (development)

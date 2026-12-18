@@ -34,9 +34,10 @@
     <!-- The Q-Link editors: Momentary and Config, always or only while learning (Settings). -->
     {#if live.canClear && (live.learning || settings.momentary === "always")}
       <MomentaryButton />
-      <span class="contents" data-flyout-toggle><PressButton
+      <span class="contents"><PressButton
         title={live.learnTarget === null ? "Tap a Q-Link first" : `What Q-Link ${live.learnTarget + 1} is assigned to, and how`}
         disabled={live.learnTarget === null}
+        pressed={showAssign}
         onclick={() => (showAssign = !showAssign)}>Config</PressButton
       ></span>
     {/if}

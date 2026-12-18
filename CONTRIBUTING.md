@@ -86,7 +86,7 @@ One name per kind of element, in the code (component names, comments) and in con
 | **Split button** | a button with a ▼ part that opens its menu | LEARN, Momentary (MPC's own look, their own colors) | `LearnButton`, `MomentaryButton` |
 | **Segmented control** | one choice of a few, side by side | `ctl-seg` / `ctl-opt` | Toggle |
 | **Menu** | a list opened from a split button's ▼, attached to it | stays open while choosing; closes on a tap outside, and when its button turns off | LEARN, Momentary |
-| **Flyout** | a panel beside the element it's about, the page still usable | closes with ×, Escape or a press outside it | `ConfigFlyout` (Config Q1-Q16) |
+| **Flyout** | a panel beside the element it's about, the page still usable | sticky: stays open and follows the picked element; closes with its button, × or Escape | `ConfigFlyout` (Config) |
 | **Dialog** | modal, centred over a backdrop | closes with ×, Escape or a click on the backdrop | `SettingsDialog` |
 
 ## Working on the MPC

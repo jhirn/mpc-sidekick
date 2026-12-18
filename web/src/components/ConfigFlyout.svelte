@@ -30,6 +30,8 @@
   // screen, below it otherwise; centred on it, kept inside the window.
   const WIDTH = 440;
   let root: HTMLDivElement | undefined = $state();
+  let sent = $state(0); // changes sent: each redraws the sliders from the MPC's values
+  let crossed = $state<[number, number] | null>(null); // the range whose sliders were pushed past each other
   let drag = $state<{ r: [number, number]; end: number; v: number } | null>(null); // a slider being dragged
   let place = $state<{ left: number; top?: number; bottom?: number; maxH: number } | null>(null);
   function reposition() {
@@ -47,40 +49,56 @@
   });
 </script>
 
-{#snippet ends(r: [number, number], set: (lo: number, hi: number) => void)}
-  <!-- Min and max, each on a full-width slider (0-100%): the value shows while dragging, and is sent when let go. -->
+{#snippet ends(r: [number, number], set: (lo: number, hi: number) => void, flipped: boolean)}
+  <!-- Min and max, each on a full-width slider (0-100%): the value shows while dragging, and is sent
+       when let go. Flipped, the two swap places, as the MPC's knobs do. Max can't pass below Min (or
+       Min above Max): the slider stops there and a ? says why. Flip is what reverses a range. -->
   <div class="col-span-3 grid grid-cols-[auto_1fr_3.5rem] items-center gap-x-3 gap-y-1 pl-2 tabular-nums">
-    {#each [0, 1] as end (end)}
+    {#each flipped ? [1, 0] : [0, 1] as end (end)}
       {@const v = drag?.r === r && drag.end === end ? drag.v : Math.round(r[end] * 100)}
       <span class="text-xs text-dim">{end ? "Max" : "Min"}</span>
-      <input
+      {#key `${sent}:${r[end]}`}<input
         type="range"
         min="0"
         max="100"
         value={Math.round(r[end] * 100)}
         class="w-full accent-fg"
         aria-label={end ? "Maximum" : "Minimum"}
-        oninput={(e) => (drag = { r, end, v: Number(e.currentTarget.value) })}
+        oninput={(e) => {
+          const raw = Number(e.currentTarget.value);
+          // At least 1% apart: the MPC ignores an empty range.
+          const lim = Math.round(r[end ? 0 : 1] * 100) + (end ? 1 : -1);
+          const x = end ? Math.max(raw, lim) : Math.min(raw, lim);
+          if (x !== raw) {
+            e.currentTarget.value = String(x);
+            crossed = r;
+          }
+          drag = { r, end, v: x };
+        }}
         onchange={(e) => {
           const x = Number(e.currentTarget.value) / 100;
           drag = null;
           set(end ? r[0] : x, end ? x : r[1]);
+          sent++; // redrawn from the MPC's value: back where it was if the MPC didn't take it
         }}
-      />
-      <span class="text-right text-xs">{v}%</span>
+      />{/key}
+      <span class="flex items-center justify-end gap-1 text-right text-xs">
+        {#if crossed === r && end === 1}
+          <span
+            class="grid size-4 place-items-center rounded-full border border-fg text-[10px] font-bold"
+            title="Max can't go below Min (or Min above Max). To make turning up turn it down, use Flip."
+            role="img"
+            aria-label="Max can't go below Min: use Flip to reverse the range">?</span
+          >
+        {/if}{v}%
+      </span>
     {/each}
   </div>
 {/snippet}
 
-<svelte:window
-  onresize={reposition}
-  onkeydown={(e) => e.key === "Escape" && onclose()}
-  onpointerdown={(e) => {
-    // A flyout closes on a press anywhere outside it (its own Config button toggles it instead).
-    const t = e.target as Element;
-    if (root && !root.contains(t) && !t.closest("[data-flyout-toggle]")) onclose();
-  }}
-/>
+<!-- Sticky: it stays open while other Q-Links are picked, and moves to the picked one. Closes with
+     its Config button or × (or Escape). -->
+<svelte:window onresize={reposition} onkeydown={(e) => e.key === "Escape" && onclose()} />
 
 <div
   bind:this={root}
@@ -150,8 +168,8 @@
           title="Swap the range's ends: turning up turns the parameter down"
           onclick={() => a && live.setRange(a.index, "p", { flip: a.flip ? 0 : 1 })}>Flip</button
         >
-        <span class="text-xs text-dim">{a.flip ? "Flipped: turning up turns it down" : ""}</span>
-        {@render ends(a.range, (lo, hi) => a && live.setRange(a.index, "p", { lo, hi }))}
+        <span></span>
+        {@render ends(a.range, (lo, hi) => a && live.setRange(a.index, "p", { lo, hi }), a.flip === 1)}
 
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Control input</span>
         <select
@@ -164,7 +182,7 @@
           {/each}
         </select>
         <span></span>
-        {@render ends(a.in, (lo, hi) => a && live.setRange(a.index, "i", { lo, hi }))}
+        {@render ends(a.in, (lo, hi) => a && live.setRange(a.index, "i", { lo, hi }), false)}
 
         <span class="text-xs font-semibold tracking-wide text-dim uppercase">Toggle</span>
         <div class="col-span-2 ctl-seg" role="radiogroup" aria-label="Toggle">
