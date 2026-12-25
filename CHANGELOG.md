@@ -9,6 +9,11 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-24
+
+Fixes Sidekick not coming back after a power-off on some MPCs. Tested on an MPC Live III with MPC OS
+3.11 (build 20261129170449).
+
 ### Fixed
 
 - **Sidekick not coming back after a power-off on some MPCs**
@@ -21,7 +26,7 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
   picks its own: Fabric XL has bank A on top, others have columns, and Organ has both. Sidekick
   guessed from the screen's name, so on Fabric XL it outlined columns, highlighted the wrong
   Q-Links, and a tap could pick the wrong bank. It now reads the layout MPC is using, so
-  third-party plug-ins work too.
+  it no longer depends on the plug-in's name.
 
 ### Changed
 
@@ -197,7 +202,8 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short:
 - After a cold boot the MPC app restarts once (Open MPC's Addin Restore) before add-ins,
   Sidekick included, are running.
 
-[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/jhirn/mpc-sidekick/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/jhirn/mpc-sidekick/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jhirn/mpc-sidekick/compare/v0.2.0-beta...v0.3.0
 [0.2.0-beta]: https://github.com/jhirn/mpc-sidekick/compare/v0.1.0-beta...v0.2.0-beta

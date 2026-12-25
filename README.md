@@ -5,7 +5,7 @@
 <p align="center"><b>The missing auxiliary screen for your MPC.</b><br>
 It starts with the Q-Links, on your iPad, phone or any browser, with more to come.</p>
 
-<p align="center"><b>v0.4.0</b> · <a href="CHANGELOG.md">changelog</a> · for the MPC Live III with MPC OS 3.11</p>
+<p align="center"><b>v0.4.1</b> · <a href="CHANGELOG.md">changelog</a> · for the MPC Live III with MPC OS 3.11</p>
 
 ![Sidekick on an iPad: the 16 Q-Links of the Main screen with their live values and meters, bank A outlined, and the Q-Link mode panel on the right](docs/screenshots/qlinks-row.png)
 
