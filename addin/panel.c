@@ -744,6 +744,7 @@ static int qc_mode(void);  // below: MPC's enum of the current Q-Link mode, -1 u
 static int qmo[16];        // below: each Q-Link's momentary setting, -1 unknown
 static const char *qa_json(void); // below: the picked Q-Link's assignments, as JSON
 static unsigned qa_sig(void);
+static int bl_read(void);  // below (MPC OS 3.11): MPC's bank layout, 0-3, -1 unknown
 // All 16 momentary settings in one number (2 bits each), so a change goes out at once.
 static unsigned qmo_sig(void) {
 	unsigned s = 0;
@@ -771,18 +772,19 @@ static void write_status(void) {
 		for (int q = 0; q < 16; q++) k += snprintf(mo + k, sizeof mo - k, "%c%d", q ? ',' : '[', qmo[q]);
 		snprintf(mo + k, sizeof mo - k, "]");
 	}
-	char b[2600], bankstr[8] = "null", modestr[8] = "null";
+	static const char *const BL[] = {"null", "\"row\"", "\"row-down\"", "\"column\"", "\"column-up\""};
+	char b[2640], bankstr[8] = "null", modestr[8] = "null";
 	if (st.bank) snprintf(bankstr, sizeof bankstr, "%d", st.bank);
 	if (st.mode) snprintf(modestr, sizeof modestr, "%d", st.mode);
 	int n = snprintf(b, sizeof b,
 	                 "{\"version\":\"%s\",\"firmware\":\"%s\",\"device\":\"%s\",\"tested\":%s,\"control\":%s,"
 	                 "\"panel_found\":%s,\"can_inject\":%s,\"trace\":%s,\"reads\":%ld,\"writes\":%ld,"
 	                 "\"injected\":%ld,\"delivered\":%ld,\"pending\":%u,\"polls_hooked\":%ld,"
-	                 "\"bank\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s,\"learn\":%s,\"learn_add\":%s,\"learn_range\":%s,\"learn_behaviour\":%s,\"learn_clear\":%s,\"qmode_enum\":%d,\"momentary\":%s,\"assign\":%s,\"knob\":%s%s,\"t\":%ld}\n",
+	                 "\"bank\":%s,\"bank_layout\":%s,\"can_select_bank\":%s,\"mode\":%s,\"mode_exact\":%s,\"can_select_mode\":%s,\"scripts_allowed\":%s,\"learn\":%s,\"learn_add\":%s,\"learn_range\":%s,\"learn_behaviour\":%s,\"learn_clear\":%s,\"qmode_enum\":%d,\"momentary\":%s,\"assign\":%s,\"knob\":%s%s,\"t\":%ld}\n",
 	                 VERSION, st.fw, st.device, st.tested ? "true" : "false", st.control ? "true" : "false",
 	                 panel_in >= 0 ? "true" : "false",
 	                 st.inject_ok ? "true" : "false", trace_on ? "true" : "false", st.reads, st.writes,
-	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr,
+	                 st.injected, st.delivered, (qt - qh) % (unsigned)sizeof q, st.polls_hooked, bankstr, BL[bl_read() + 1],
 	                 can_select() ? "true" : "false", modestr, qm_exact() ? "true" : "false", can_select_mode() ? "true" : "false",
 	                 st.scripts_allowed < 0 ? "null" : st.scripts_allowed ? "true" : "false",
 	                 learn_state() < 0 ? "null" : learn_state() ? "true" : "false", ladd, lrange, lbeh,
@@ -1158,7 +1160,7 @@ static void *control(void *arg) {
 	long next_status = 0;
 	int shown_bank = -1, saved_mode = st.mode;
 	unsigned shown_notices = 0;
-	int shown_learn = -2;
+	int shown_learn = -2, shown_layout = -2;
 	unsigned shown_momentary = 0, shown_assign = 0;
 	for (;;) {
 		struct pollfd p = {in, POLLIN, 0};
@@ -1180,7 +1182,8 @@ static void *control(void *arg) {
 			next_status = 0;
 		}
 		if (now_ms() >= next_status || st.bank != shown_bank || ss_notices != shown_notices || learn_sig() != shown_learn ||
-		    qmo_sig() != shown_momentary || qa_sig() != shown_assign) {
+		    qmo_sig() != shown_momentary || qa_sig() != shown_assign || bl_read() != shown_layout) {
+			shown_layout = bl_read();
 			shown_learn = learn_sig();
 			shown_momentary = qmo_sig();
 			shown_assign = qa_sig();
@@ -1937,6 +1940,28 @@ static void qmo_run(int q, int v) {
 	char m[48];
 	snprintf(m, sizeof m, "learn momentary: Q-Link %d = %d", q + 1, v);
 	say(m);
+}
+
+// Bank layout: which Q-Links a bank holds. Fixed per Q-Link mode, except in Screen mode, where
+// each page of each plug-in picks its own ("Bank Direction" in its Q-Links.json). MPC keeps the
+// one in use in its hardware Q-Links object (QLinkModeController + 0x178), an int property its
+// own knob-to-Q-Link function reads (0x1bdf3ac): 0 Row, 1 RowTopDown, 2 Column, 3 ColumnBottomUp.
+// Read only, and only from the class the offset is for (4 knobs, 4 banks: Live III).
+#define BL_HW_OFF 0x178
+#define BL_VTABLE 0x7ca7348ul // ACV7QLinks
+#define BL_VALUE_OFF 0x12c
+// Looked up and checked on every read, in case MPC replaces the object.
+static int bl_read(void) {
+	static volatile int said;
+	unsigned long o, vt;
+	int v;
+	if (!qm_prop || !peek(qm_prop - QM_PROP_OFF + BL_HW_OFF, &o, 8) || !o || !peek(o, &vt, 8)) return -1;
+	int ok = vt == qm_base + BL_VTABLE;
+	if (said != 1 + ok) {
+		said = 1 + ok;
+		say(ok ? "bank layout: reading MPC's own" : "bank layout: not the Q-Links class expected; guessing from the screen");
+	}
+	return ok && peek(o + BL_VALUE_OFF, &v, 4) && v >= 0 && v <= 3 ? v : -1;
 }
 
 static int qm_ready(void) { return qm_prop && qm_set_mode && qm_wake >= 0 && st.control; }

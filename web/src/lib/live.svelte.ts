@@ -3,7 +3,7 @@
 
 import { settings } from "./settings.svelte";
 import { needsPairing, post } from "./api";
-import { bankLayout } from "./modes";
+import { bankLayout, modeHasOwnLayout } from "./modes";
 import { resolveMode } from "./modeGuess";
 import { bankOf, bankQLinks, usedBanks } from "./qlinkLayout";
 import { validQlinkIndex } from "./qlink";
@@ -57,8 +57,12 @@ class Live {
     const names = this.mpc?.qlinks?.map((q) => q.n ?? "");
     return resolveMode(names, this.mpc?.track?.name ?? "", this.panel.mode);
   });
-  /** The current mode's bank layout (in Screen mode, the MPC screen's). */
-  layout = $derived(bankLayout(this.mode, this.mpc?.mode));
+  /** The bank layout: MPC's own where the add-in can read it, else the mode's usual one. While a
+   *  mode picked here is on its way, that mode's (the MPC still reports the old mode's). */
+  layout = $derived(
+    (this.pendingMode === null || modeHasOwnLayout(this.pendingMode) ? this.panel?.bank_layout : null) ??
+      bankLayout(this.mode, this.mpc?.mode),
+  );
   /** Banks (0-3) with at least one Q-Link in use. Volume, Pan and the Sends page by track, 16
    *  to a bank, so a small project has one; the MPC ignores the bank button there. */
   usedBanks = $derived(

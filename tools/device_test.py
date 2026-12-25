@@ -129,6 +129,9 @@ def run():
         check(cmd(f"mode-{m}") == 200, f"mode-{m} accepted")
         s, ok = wait_for(lambda s: panel(s).get("mode") == m)
         check(ok, f"{MODES[m - 1]} reported (got {panel(s).get('mode')})")
+        want = "column" if MODES[m - 1] in ("Project 1", "Project 2", "Track", "Track FX") else "row"  # Main screen: rows
+        s, ok = wait_for(lambda s: panel(s).get("bank_layout") == want)
+        check(ok, f"{MODES[m - 1]} has {want} banks, read from MPC (got {panel(s).get('bank_layout')})")
         check(not popup(s), f"no popup after {MODES[m - 1]} ({popup(s)!r})")
 
     print("Q-Link banks (in Screen mode: Volume, Pan and the Sends page by track, one bank per 16 tracks)")

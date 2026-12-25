@@ -13,7 +13,7 @@ relay picks the best one available ([adapter-design.md](adapter-design.md)).
 | Change the Q-Link bank | `POST /cmd a=bank-<1-4>`, `bank-next`, `bank-prev` | add-in injects the Q-Link button | [dv] |
 | See the Q-Link mode | `state.panel.mode`, checked against the names | add-in (overlay touches) + names | [dv] |
 | Change the Q-Link mode | `POST /cmd a=mode-<1-15>` | add-in: mode button (6 modes) or overlay tap (9 modes) | [dv] |
-| Know how Q-Links are laid out | page logic, [qlink-layouts.md](qlink-layouts.md) | per mode and screen | [dv] (two screens cataloged) |
+| Know how Q-Links are laid out | `state.panel.bank_layout`, [qlink-layouts.md](qlink-layouts.md) | add-in reads MPC's own (3.11); else the page guesses per mode and screen | [dv] |
 | See the current screen, track, open popup | `state.mode`, `state.track`, `state.popup` | script | [dv] |
 | Know which route is in use | `state.routes` | relay | [dv] |
 | Press an MPC button (incl. XL-only) | not yet | `controlSurface.<name>.Press()` | [p0], see [controls-inventory.md](controls-inventory.md) |

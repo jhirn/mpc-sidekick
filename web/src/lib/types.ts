@@ -1,3 +1,5 @@
+import type { BankLayout } from "./qlinkLayout";
+
 // What the relay serves (relay/server.go): GET /state and each /events message.
 export interface QLink {
   n?: string; // target name
@@ -17,6 +19,8 @@ export interface Panel {
   firmware: string;
   tested: boolean;
   bank: number | null; // 1-4
+  /** Which Q-Links a bank holds right now, read from MPC (MPC OS 3.11); null: unknown. */
+  bank_layout?: BankLayout | null;
   can_select_bank: boolean;
   mode: number | null; // 1-15, see MODES
   /** The mode is MPC's own (the add-in hooks its mode setter, MPC OS 3.11): no guessing needed. */

@@ -45,4 +45,4 @@ Target: MPC Live III, MPC OS 3.11. Each limit has its source (tags as in
 |---|---|
 | Tested on one device and firmware | Other models: display should work, switching turns itself off |
 | Q-Link drag sensitivity is fixed | A bit fast for fine-tuning wide-range parameters (roadmap) |
-| Screen-mode layouts cataloged only for Main and Track Edit | Other screens fall back to rows ([qlink-layouts.md](qlink-layouts.md)) |
+| The bank layout is read from MPC only on MPC OS 3.11 (build 20261129170449) | On other builds, Screen mode guesses: columns in Track Edit, rows elsewhere ([qlink-layouts.md](qlink-layouts.md)) |

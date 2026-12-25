@@ -244,6 +244,7 @@ type panelStatus struct {
 	Firmware      string `json:"firmware"`
 	Tested        bool   `json:"tested"`
 	Bank          *int   `json:"bank"`
+	BankLayout    string `json:"bank_layout"` // MPC's own (3.11): row, row-down, column, column-up
 	CanSelectBank bool   `json:"can_select_bank"`
 	Mode          *int   `json:"mode"`
 	ModeExact     bool   `json:"mode_exact"` // the add-in reads the mode from MPC's own setter (MPC OS 3.11)

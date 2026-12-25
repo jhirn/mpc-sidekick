@@ -17,7 +17,7 @@ MIDI or, through a native library, files. The relay turns that into plain HTTP.
 The files and HTTP API between the pieces, and everything they rely on in the MPC, are in
 [API-CONTRACT.md](API-CONTRACT.md). This document covers how the pieces work inside.
 
-The page (`web/`) renders `state.json`'s Q-Links in the MPC's layout for the current mode
+The page (`web/`) renders `state.json`'s Q-Links in the bank layout MPC is using
 ([qlink-layouts.md](qlink-layouts.md)), shows the mode panel while the add-in reports a mode,
 recognises a mode changed off the overlay from the Q-Link names (`web/src/lib/modeGuess.ts`),
 and hides the grid behind a "disconnected" message when the relay or the script is stale.

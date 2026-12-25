@@ -9,6 +9,14 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+### Fixed
+
+- **Banks follow the MPC's own layout, on every plug-in page** (MPC OS 3.11). Each page of a plug-in
+  picks its own: Fabric XL has bank A on top, others have columns, and Organ has both. Sidekick
+  guessed from the screen's name, so on Fabric XL it outlined columns, highlighted the wrong
+  Q-Links, and a tap could pick the wrong bank. It now reads the layout MPC is using, so
+  third-party plug-ins work too.
+
 ## [0.4.0] - 2026-12-17
 
 Q-Link Learn without the trip to Q-Link Edit: what each Q-Link controls, and every setting of each

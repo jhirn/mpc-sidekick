@@ -1,6 +1,6 @@
 <script lang="ts">
   import { live } from "../lib/live.svelte";
-  import { bankOf, gridCell, knobCell, neighbor, type Direction } from "../lib/qlinkLayout";
+  import { bankOf, gridCell, isRows, knobCell, neighbor, type Direction } from "../lib/qlinkLayout";
   import { settings } from "../lib/settings.svelte";
   import QLinkCell from "./QLinkCell.svelte";
 
@@ -8,11 +8,12 @@
   // (lib/qlinkLayout.ts). Or, with Settings > Q-Link layout on the knobs, every bank a column
   // in knob order, like the Live III's knobs. CSS lines are 1-based; the label track comes first.
   let knobs = $derived(settings.arrange === "knobs");
-  let row = $derived(!knobs && live.layout === "row");
-  /** Bank b's area: a grid row (A at the bottom) or column (A at the left), with its label. */
+  let row = $derived(!knobs && isRows(live.layout));
+  /** Bank b's area: a grid row (A at the bottom, or on top) or column (A at the left), with its label. */
+  const line = (b: number) => (live.layout === "row-down" ? b + 1 : 4 - b);
   const lane = (b: number) =>
-    row ? `grid-row: ${4 - b}; grid-column: 1 / -1` : `grid-column: ${b + 1}; grid-row: 1 / -1`;
-  const label = (b: number) => (row ? `grid-row: ${4 - b}; grid-column: 1` : `grid-row: 1; grid-column: ${b + 1}`);
+    row ? `grid-row: ${line(b)}; grid-column: 1 / -1` : `grid-column: ${b + 1}; grid-row: 1 / -1`;
+  const label = (b: number) => (row ? `grid-row: ${line(b)}; grid-column: 1` : `grid-row: 1; grid-column: ${b + 1}`);
   const at = (i: number) => (knobs ? knobCell(live.layout, i) : gridCell(i));
   const cell = (i: number) => {
     const { row: r, col: c } = at(i);
