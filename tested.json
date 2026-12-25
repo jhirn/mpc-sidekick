@@ -3,5 +3,6 @@
   {"version": "0.2.0", "device": "MPC Live III (Gen2)", "firmware": "3.10.1.12", "date": "2026-12-15"},
   {"id": "sidekick", "version": "0.3.0", "device": "MPC Live III (Gen2)", "firmware": "3.11", "date": "2026-12-16"},
   {"id": "sidekick", "version": "0.4.0", "device": "MPC Live III (Gen2)", "firmware": "3.11", "date": "2026-12-17"},
-  {"id": "sidekick", "version": "0.4.1", "device": "MPC Live III (Gen2)", "firmware": "3.11", "date": "2026-12-24"}
+  {"id": "sidekick", "version": "0.4.1", "device": "MPC Live III (Gen2)", "firmware": "3.11", "date": "2026-12-24"},
+  {"id": "sidekick", "version": "0.4.2", "device": "MPC Live III (Gen2)", "firmware": "3.11", "date": "2026-12-25"}
 ]
