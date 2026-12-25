@@ -149,7 +149,9 @@ atomically (write `.tmp`, rename):
 
 `qlinks` has 16 entries; `p` is `GetValue()` clamped to 0-1 (meaningful only where the
 parameter's units are 0-1). While a popup is open the last state is rewritten every 0.5 s
-with `"popup":"<name>"` first.
+with `"popup":"<name>"` first. Under the Menu ("Mode Select") and an insert effect's screen
+("Insert Effect Parameter Edit") the Q-Links and mode are still read, the track isn't
+(`QLINKS_UNDER_POPUP`: each checked on the MPC for a minute of turns).
 
 **`cmd`** (relay → script) and **`panel-cmd`** (relay → add-in): `<seq> <command>` per line,
 newest last, the last 32 kept; each reader remembers the highest `seq` it ran. Script

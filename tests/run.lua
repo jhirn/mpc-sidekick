@@ -253,6 +253,25 @@ test("an open popup is named once on the last state, then cleared", function()
 	assert(contains(s, "changed under the popup"), "state not refreshed after the popup")
 end)
 
+test("an insert effect's screen: its Q-Links are read, the project isn't, and Q-Edit stays off", function()
+	reset()
+	local f = mock.loadScript(TMP)
+	MpcSidekick.OnLoad()
+	MpcSidekick.HandleTimer()
+	f.world.popup = "Insert Effect Parameter Edit"
+	f.world.qlinks[0].value = "changed on the effect's screen"
+	f.mpc.tracks = setmetatable({}, {
+		__index = function()
+			error("project read under a popup")
+		end,
+	})
+	MpcSidekick.HandleTimer()
+	local s = readFile(TMP .. "/state.json")
+	assert(contains(s, '{"popup":"Insert Effect Parameter Edit",'), "popup not named: " .. s)
+	assert(contains(s, "changed on the effect's screen"), "Q-Links not read: " .. s)
+	assert(contains(s, '"count":'), "last track lost: " .. s)
+end)
+
 test("missing APIs degrade without errors", function()
 	reset()
 	local f = mock.loadScript(TMP)

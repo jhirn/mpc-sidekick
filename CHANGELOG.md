@@ -9,6 +9,12 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+### Fixed
+
+- **Screen mode on an insert effect's screen** (Trigger FX, AIR effects and the rest): the page kept
+  showing the Q-Links of the screen before it. It now shows the effect's own, with its banks, tabs and
+  values.
+
 ## [0.4.1] - 2026-12-24
 
 Fixes Sidekick not coming back after a power-off on some MPCs. Tested on an MPC Live III with MPC OS

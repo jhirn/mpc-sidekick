@@ -155,7 +155,10 @@ end
 
 -- Popups under which the Q-Links are still read (only them: controlSurface, not the project).
 -- Checked on the MPC one by one: turning Q-Links with it open for a minute, no abort.
-local QLINKS_UNDER_POPUP = { ["Mode Select"] = true } -- the Menu
+local QLINKS_UNDER_POPUP = {
+	["Mode Select"] = true, -- the Menu
+	["Insert Effect Parameter Edit"] = true, -- an insert effect's screen (Trigger FX, ...), its own Q-Links
+}
 local lastTrack = '{"name":"","index":0,"count":0}'
 
 -- qlinksOnly: under a popup, read the Q-Links and the mode, and keep the last track.
@@ -353,7 +356,7 @@ local ACTIONS = {
 	qedit = function()
 		-- Under a popup, only from the Menu (Mode Select): leaving it for another screen is what it's for.
 		local popup = currentPopup()
-		if popup and not QLINKS_UNDER_POPUP[popup] then
+		if popup and popup ~= "Mode Select" then
 			return H.log("qedit refused: popup open (" .. popup .. ")")
 		end
 		local em = H.safeIndex(mpc, "engineMode")
