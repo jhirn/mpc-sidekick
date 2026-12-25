@@ -162,7 +162,9 @@ def run():
         s, ok = wait_for(lambda s: abs((s["state"]["qlinks"][q].get("p") or 0) - before) < 0.02)
         check(ok, f"Q-Link {q + 1} back where it was")
 
-    print("step sequencer bars (Previous / Next; the edited bar comes from MPC's own notice)")
+    print("step sequencer bars (Previous / Next; the edited bar is read from MPC's step sequencer)")
+    ss = panel(get_state()).get("step_seq") or {}
+    check(ss.get("bar") and ss.get("pages"), f"the bar and page are known before anything moves them ({ss})")
     cmd("mode-8")
     wait_for(lambda s: panel(s).get("mode") == 8)
     for action in ("page-next", "page-next", "page-prev", "page-prev"):

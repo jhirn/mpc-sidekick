@@ -330,7 +330,7 @@ class Live {
       this.setStatus(
         "warn",
         "Relay up",
-        "Relay is running but the MPC script hasn't written any state yet. Check the script loaded (mise run mpc:logs).",
+        "The MPC hasn't loaded Sidekick's script. If it's still starting, give it a minute; if not, turn it off and on. Still stuck? Report it at github.com/jhirn/mpc-sidekick/issues with the MPC's /tmp/addin-restore.log.",
       );
     else if ((j.age_ms ?? 0) > 3000)
       this.setStatus(

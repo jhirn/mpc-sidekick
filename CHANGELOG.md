@@ -23,6 +23,13 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
   Q-Links, and a tap could pick the wrong bank. It now reads the layout MPC is using, so
   third-party plug-ins work too.
 
+### Changed
+
+- Step Seq always shows the bar and page, as soon as the mode opens and for a single page too
+  ("Bar 1", "Page 1/1"). They used to appear only after a bar change, and the page only when a bar had
+  more than one (MPC OS 3.11).
+- When the MPC hasn't loaded Sidekick's script, the page says what to do about it.
+
 ## [0.4.0] - 2026-12-17
 
 Q-Link Learn without the trip to Q-Link Edit: what each Q-Link controls, and every setting of each

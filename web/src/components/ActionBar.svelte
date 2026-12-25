@@ -25,7 +25,7 @@
     <div class="flex items-center gap-3 px-3 text-sm font-semibold tabular-nums text-fg" aria-live="polite">
       {#if step}
         <span>Bar {step.bar}{step.bars ? "/" + step.bars : ""}</span>
-        {#if step.pages && step.pages > 1}<span class="text-dim">Page {step.page}/{step.pages}</span>{/if}
+        {#if step.pages}<span class="text-dim">Page {step.page}/{step.pages}</span>{/if}
       {/if}
     </div>
     <PressButton title="The MPC's Next button: the bar after" disabled={!live.canSelectBank} onclick={() => live.stepPage("next")}>Bar ▶</PressButton>

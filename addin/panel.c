@@ -1547,11 +1547,19 @@ static void qm_install(void) {
 
 // Step sequencer: the bar being edited. MPC's "Editing bar 2, page 1" notice (Ghidra 0x2213890)
 // is handed the step sequencer, and reads it there: the bar at +0x160, the 16-step page at
-// +0x10b70, steps per bar at +0x138 (more than 16: pages). Hooked, the first notice shows us
-// the object; from then on its fields are read for the page.
+// +0x10b70, steps per bar at +0x138 (more than 16: pages). Those fields are read for the page.
+// Two hooks: the sequencer's constructor (MPC makes one, as it starts) shows us the object, so
+// the bar is known before anything changes it; the notice sends a change out at once.
+#define SS_CTOR 0x25436f0ul // called from 0x1649540 only; 8 register and 2 stack arguments
+static const unsigned SS_CTOR_INS[4] = {0xd503233f, 0xd10643ff, 0xa9137bfd, 0x9104c3fd};
 #define SS_NOTICE 0x2113890ul
 static const unsigned SS_NOTICE_INS[4] = {0xd503233f, 0xd10143ff, 0xaa0103e3, 0x9002fc82};
 static volatile long ss_obj;
+static void (*ss_ctor_orig)(long, long, long, long, long, long, long, long, long, long);
+static void ss_ctor_hook(long self, long a, long b, long c, long d, long e, long f, long g, long h, long i) {
+	ss_ctor_orig(self, a, b, c, d, e, f, g, h, i);
+	ss_obj = self;
+}
 static void (*ss_notice_orig)(long, long);
 static void ss_notice_hook(long self, long obj) {
 	ss_obj = obj;
@@ -1559,16 +1567,24 @@ static void ss_notice_hook(long self, long obj) {
 	__atomic_add_fetch(&ss_notices, 1, __ATOMIC_RELEASE);
 }
 static void ss_install(void) {
-	if (!qm_base || !qm_matches(qm_base + SS_NOTICE, SS_NOTICE_INS)) return;
-	void *t = qm_patch(qm_base + SS_NOTICE, 3, qm_base + QM_ADRP_PAGE, (void *)ss_notice_hook);
+	if (!qm_base) return;
+	void *t;
+	if (qm_matches(qm_base + SS_CTOR, SS_CTOR_INS)) {
+		t = qm_patch(qm_base + SS_CTOR, -1, 0, (void *)ss_ctor_hook);
+		if (t) ss_ctor_orig = (void (*)(long, long, long, long, long, long, long, long, long, long))t;
+	}
+	if (!qm_matches(qm_base + SS_NOTICE, SS_NOTICE_INS)) return;
+	t = qm_patch(qm_base + SS_NOTICE, 3, qm_base + QM_ADRP_PAGE, (void *)ss_notice_hook);
 	if (t) ss_notice_orig = (void (*)(long, long))t;
 }
-// ,"step_seq":{...} for panel.json, or "" before the first notice.
+// ,"step_seq":{...} for panel.json, or "" while the sequencer isn't known.
+static int peek(unsigned long a, void *b, int n); // below: memory read that fails safely
 static void ss_json(char *out, int n) {
 	out[0] = 0;
 	long o = ss_obj;
 	if (!o) return;
-	long bar = *(long *)(o + 0x160), page = *(long *)(o + 0x10b70), steps = *(long *)(o + 0x138);
+	long bar, page, steps;
+	if (!peek(o + 0x160, &bar, 8) || !peek(o + 0x10b70, &page, 8) || !peek(o + 0x138, &steps, 8)) return;
 	if (bar < 0 || bar > 9999 || page < 0 || steps < 1 || steps > 4096) return;
 	long pages = (steps + 15) / 16;
 	snprintf(out, n, ",\"step_seq\":{\"bar\":%ld,\"page\":%ld,\"pages\":%ld}", bar + 1, page + 1, pages);
@@ -1715,7 +1731,6 @@ static long qc_control(long iface, int q) {
 // The assignments of one Q-Link (the one the page has picked), read on the main thread with the
 // momentary settings. A control's targets: shared_ptrs at control + 0x3b8 .. + 0x3c0, each to a
 // ProjectControlAssignment whose data is at its + 0x60 (docs/findings/qlink-assignments.md).
-static int peek(unsigned long a, void *b, int n);       // below: memory read that fails safely
 static int peek_text(unsigned long a, char *out, int n); // below
 #define QA_VECTOR 0x3b8
 #define QA_PCA_VTABLE 0x7d9a538ul   // ProjectControlAssignment (as objects point to it)

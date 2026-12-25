@@ -105,8 +105,8 @@ explained in [docs/security.md](docs/security.md).
 
 Next:
 
-- **Macro contents on the page:** while learning, see what a macro Q-Link controls, without
-  opening Q-Link Edit.
+- **Step sequencer timing:** see the time division, change it in a tap and toggle triplets.
+- **Real values on Config's dials:** dB, pan and ON/OFF, labelled as the MPC does.
 
 Later:
 
