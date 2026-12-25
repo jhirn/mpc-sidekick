@@ -45,7 +45,7 @@ echo "built dist/relay/sidekick ($VERSION)"
 [tasks."build:bridge"]
 description = "Cross-compile the script's file bridge for the MPC (needs clang, plus lld or Rust's rust-lld)"
 sources = ["bridge/bridge.c"]
-outputs = ["dist/bridge.so"]
+outputs = ["dist/bridge.bin"]
 run = '''
 set -eu
 mkdir -p dist tmp
@@ -57,8 +57,9 @@ else
   export DYLD_LIBRARY_PATH="$SYSROOT/lib" # rust-lld needs libLLVM from there
   LLD="$(find "$SYSROOT/lib/rustlib" -name rust-lld | head -n 1) -flavor gnu"
 fi
-$LLD -shared -soname bridge.so -z now -o dist/bridge.so tmp/bridge.o
-echo "built dist/bridge.so"
+# Not named .so: Addin Restore preloads the first .so it finds in the folder, which must be panel.so.
+$LLD -shared -soname bridge.bin -z now -o dist/bridge.bin tmp/bridge.o
+echo "built dist/bridge.bin"
 '''
 
 [tasks."build:addin"]
@@ -135,13 +136,13 @@ description = "What CI runs"
 depends = ["lint", "lint:web", "test"]
 
 [tasks."deploy:dev"]
-description = "Dev: put panel.so, bridge.so, the script and the relay (with the page) on the MPC and restart the MPC app (~30 s; save your project first). For the page alone, use `mise run dev:web` instead: no deploy at all"
+description = "Dev: put panel.so, bridge.bin, the script and the relay (with the page) on the MPC and restart the MPC app (~30 s; save your project first). For the page alone, use `mise run dev:web` instead: no deploy at all"
 confirm = "Restart the MPC app? Save your project first."
 depends = ["build:addin", "build:bridge", "build:relay"]
 run = '''
 set -eu
 scp -q dist/panel.so "$MPC_HOST:$MPC_ADDIN_DIR/panel.so.new"
-scp -q dist/bridge.so "$MPC_HOST:$MPC_ADDIN_DIR/bridge.so.new"
+scp -q dist/bridge.bin "$MPC_HOST:$MPC_ADDIN_DIR/bridge.bin.new"
 scp -q script/MpcSidekick.lua "$MPC_HOST:$MPC_ADDIN_DIR/MpcSidekick.lua.new"
 scp -q script/MpcSidekick.ini "$MPC_HOST:$MPC_ADDIN_DIR/MpcSidekick.ini"
 scp -q dist/relay/sidekick "$MPC_HOST:$MPC_ADDIN_DIR/sidekick.new"
@@ -149,7 +150,7 @@ scp -q dist/relay/sidekick "$MPC_HOST:$MPC_ADDIN_DIR/sidekick.new"
 # relay isn't restarted on its own: its MIDI port going away unloads the script until MPC
 # restarts. The add-in restarts a replaced relay when MPC starts.
 # The manifest's version follows VERSION (0.3.1-dev), so the Plugin Manager shows the build that's on the MPC.
-ssh $MPC_HOST "cd '$MPC_ADDIN_DIR' && mv panel.so.new panel.so && mv bridge.so.new bridge.so && mv MpcSidekick.lua.new MpcSidekick.lua && mv sidekick.new sidekick && sed -i 's/^ADDIN_VERSION=.*/ADDIN_VERSION=$(cat VERSION)/' addin.manifest && systemctl restart acvs"
+ssh $MPC_HOST "cd '$MPC_ADDIN_DIR' && mv panel.so.new panel.so && mv bridge.bin.new bridge.bin && mv MpcSidekick.lua.new MpcSidekick.lua && mv sidekick.new sidekick && sed -i 's/^ADDIN_VERSION=.*/ADDIN_VERSION=$(cat VERSION)/' addin.manifest && systemctl restart acvs"
 for i in $(seq 1 90); do
   ssh $MPC_HOST "journalctl -u acvs -o cat --since '-2min' | grep -q 'MpcSidekick: loaded'" && { echo "MPC up, script loaded (${i} s)"; exit 0; }
   sleep 1
@@ -265,10 +266,12 @@ run = '''
 set -eu
 D=dist/addin
 rm -rf "$D" && mkdir -p "$D"
-cp dist/panel.so dist/bridge.so dist/relay/sidekick "$D/"
+cp dist/panel.so dist/bridge.bin dist/relay/sidekick "$D/"
 cp tools/mpc-relay.sh "$D/relay.sh" && chmod 755 "$D/relay.sh" "$D/sidekick"
 cp script/MpcSidekick.lua script/MpcSidekick.ini "$D/"
 cp addin/addin.manifest addin/sidekick.conf LICENSE "$D/"
+# After a power-off, Addin Restore preloads the first .so in the folder, in disk order: with two, some MPCs get the wrong one.
+[ "$(cd "$D" && ls *.so)" = panel.so ] || { echo "panel.so must be the only .so in $D" >&2; exit 1; }
 ls -l "$D"
 '''
 

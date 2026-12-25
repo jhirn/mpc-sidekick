@@ -25,7 +25,7 @@ and hides the grid behind a "disconnected" message when the relay or the script 
 ## File bridge
 
 The MPC's Lua has no `io` or `os`, but `package.loadlib` works, so the script loads
-`/data/mpc-addins/sidekick/bridge.so` (`bridge/bridge.c`). The MPC doesn't export the Lua C API, so the
+`/data/mpc-addins/sidekick/bridge.bin` (`bridge/bridge.c`). The MPC doesn't export the Lua C API, so the
 library reads its string arguments straight from Lua 5.4's memory layout and never writes to it.
 It answers by how many values it returns. It reads through `process_vm_readv`, so a wrong pointer
 is an error, not a crash of the MPC app. It also exposes a thread-CPU clock the script

@@ -5,7 +5,7 @@ How Sidekick's pieces fit together, in brief. The details are in
 
 ```
                        ┌──────────────────── MPC app process ─────────────────────┐
- browser ──HTTP──► relay│  MpcSidekick.lua ── bridge.so        panel.so (add-in)    │
+ browser ──HTTP──► relay│  MpcSidekick.lua ── bridge.bin        panel.so (add-in)    │
  (web page)  ◄─SSE─ (Go)│  (controller script)  (file access)  (LD_PRELOAD)         │
                     │   └────────▲────────────────▲──────────────────▲─────────────┘
                     │            │                │                  │
@@ -77,7 +77,7 @@ the Q-Links to it. Each tick it reads the Q-Links, screen and track, writes `sta
 something changed, and runs queued `cmd` commands. Leaves the project alone while a popup is
 open (some API calls can crash the MPC then).
 
-**Bridge** (`bridge/bridge.c`, `bridge.so`). A small C library the script loads with
+**Bridge** (`bridge/bridge.c`, `bridge.bin`). A small C library the script loads with
 `package.loadlib`, because the MPC's Lua has no file access and the MPC doesn't export the
 Lua C API. It writes `state.json`, polls `cmd` (with up to four small numeric arguments),
 measures the script's CPU use, and starts the relay. It only reads Lua's memory, never

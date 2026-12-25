@@ -18,7 +18,7 @@ local dev = MpcSidekick
 
 -- SIDEKICK_DIR is only ever set by the test harness and simulator; on the MPC it is nil.
 local DIR = rawget(_G, "SIDEKICK_DIR") or "/dev/shm/mpc-sidekick"
-local LIB = rawget(_G, "SIDEKICK_LIB") or "/data/mpc-addins/sidekick/bridge.so" -- the addin folder
+local LIB = rawget(_G, "SIDEKICK_LIB") or "/data/mpc-addins/sidekick/bridge.bin" -- the addin folder
 local START_RELAY = rawget(_G, "SIDEKICK_DIR") == nil
 local TICK_MS = 50 -- same cadence as the Launch Control XL 3 script
 local HEARTBEAT_MS = 1000 -- rewrite at least this often so the page can detect staleness
@@ -408,7 +408,7 @@ function dev.OnLoad()
 		return
 	end
 	if START_RELAY then
-		local relayScript = LIB:gsub("/bridge%.so$", "/relay.sh")
+		local relayScript = LIB:gsub("/bridge%.bin$", "/relay.sh")
 		if count(bridge.start(relayScript)) ~= 1 then
 			H.log("relay startup failed: " .. relayScript)
 		end

@@ -11,6 +11,12 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ### Fixed
 
+- **Sidekick not coming back after a power-off on some MPCs**
+  ([#1](https://github.com/jhirn/mpc-sidekick/issues/1)): the relay wasn't running, and starting it by
+  hand gave "the MPC script hasn't written any state yet". Addin Restore reloads add-ins after a
+  power-off by taking the first `.so` in each one's folder, and Sidekick had two; which comes first
+  depends on how that MPC's drive was formatted. The second one is now `bridge.bin`, and the old
+  `bridge.so` is removed when MPC starts with the new version.
 - **Banks follow the MPC's own layout, on every plug-in page** (MPC OS 3.11). Each page of a plug-in
   picks its own: Fabric XL has bank A on top, others have columns, and Organ has both. Sidekick
   guessed from the screen's name, so on Fabric XL it outlined columns, highlighted the wrong

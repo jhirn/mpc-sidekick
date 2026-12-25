@@ -64,7 +64,7 @@ end)
 test("MPC startup starts the relay through its launcher", function()
 	reset()
 	local f = mock.loadScript(nil, {
-		lib = "/data/mpc-sidekick/bridge.so",
+		lib = "/data/mpc-sidekick/bridge.bin",
 		hostLib = "tmp/bridge-host.so",
 	})
 	MpcSidekick.OnLoad()

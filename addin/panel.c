@@ -88,6 +88,7 @@ extern int inotify_add_watch(int, const char *, unsigned);
 extern int mkdir(const char *, unsigned);
 extern int rename(const char *, const char *);
 extern int access(const char *, int);
+extern int unlink(const char *);
 extern int clock_gettime(int, struct timespec *);
 extern int snprintf(char *, usize, const char *, ...);
 extern int pthread_create(void *, const void *, void *(*)(void *), void *);
@@ -1326,6 +1327,7 @@ static void check_scripts_allowed(void) {
 // The addin folder holds the script; MPC only loads it from its Devices folder, which is
 // on exFAT (no symlinks). So it is copied there, before MPC scans for scripts. After an
 // uninstall the copy stays but does nothing: the bridge it loads is gone with the addin.
+static void remove_old_bridge(void); // below
 static void install_script(void) {
 	const char *root = 0;
 	char docs[200];
@@ -1360,6 +1362,19 @@ static void install_script(void) {
 		snprintf(m, sizeof m, "controller script installed in %s", dev);
 		say(m);
 	}
+	remove_old_bridge();
+}
+
+// Up to 0.4.0 the script's bridge was called bridge.so. After a power-off, Addin Restore preloads
+// the first .so it finds in the addin folder, in the disk's own order: on some MPCs that was the
+// bridge, and Sidekick didn't start. The installer leaves files a new version no longer has, so
+// remove it here, once the script that uses bridge.bin is in place.
+static void remove_old_bridge(void) {
+	char p[300];
+	snprintf(p, sizeof p, "%s/bridge.bin", addin_dir);
+	if (access(p, 0) != 0) return;
+	snprintf(p, sizeof p, "%s/bridge.so", addin_dir);
+	if (access(p, 0) == 0 && unlink(p) == 0) say("removed bridge.so, left by an older version");
 }
 
 // Is the relay's MIDI port ("MPC Sidekick") registered with the ALSA sequencer?

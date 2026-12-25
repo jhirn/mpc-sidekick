@@ -38,7 +38,7 @@ jobs:
           subject-path: |
             dist/MPC-Sidekick-*-mpc-aarch64.zip
             dist/addin/panel.so
-            dist/addin/bridge.so
+            dist/addin/bridge.bin
             dist/addin/sidekick
       - name: Verify the attestation, as a user would
         env:
