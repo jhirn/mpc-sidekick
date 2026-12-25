@@ -9,6 +9,10 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-25
+
+Tested on an MPC Live III with MPC OS 3.11 (build 20261129170449).
+
 ### Fixed
 
 - **Screen mode on an insert effect's screen** (Trigger FX, AIR effects and the rest): the page kept
@@ -208,7 +212,8 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md). In short:
 - After a cold boot the MPC app restarts once (Open MPC's Addin Restore) before add-ins,
   Sidekick included, are running.
 
-[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/jhirn/mpc-sidekick/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/jhirn/mpc-sidekick/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/jhirn/mpc-sidekick/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/jhirn/mpc-sidekick/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jhirn/mpc-sidekick/compare/v0.2.0-beta...v0.3.0
