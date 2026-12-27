@@ -5,7 +5,9 @@
 <p align="center"><b>The missing auxiliary screen for your MPC.</b><br>
 It starts with the Q-Links, on your iPad, phone or any browser, with more to come.</p>
 
-<p align="center"><b>v0.4.2</b> · <a href="CHANGELOG.md">changelog</a> · for the MPC Live III with MPC OS 3.11</p>
+<p align="center"><b>v0.4.2</b> · <a href="https://open-mpc.github.io/#p-sidekick"><b>Get it on Open MPC</b></a> · <a href="CHANGELOG.md">changelog</a></p>
+
+<p align="center"><b>Gen2 only</b>, tested on the MPC Live III with MPC OS 3.11 · <a href="#got-a-gen1-mpc">Got a Gen1? Help test it</a></p>
 
 ![Sidekick on an iPad: the 16 Q-Links of the Main screen with their live values and meters, bank A outlined, and the Q-Link mode panel on the right](docs/screenshots/qlinks-row.png)
 
@@ -54,11 +56,23 @@ control-surface API to read the Q-Links and turn them. The add-on covers what th
 offer yet, like switching the Q-Link bank and mode. It's a necessary evil, kept small on
 purpose, and it shrinks as Akai's API grows. More in [docs/overview.md](docs/overview.md).
 
+### Got a Gen1 MPC?
+
+Sidekick is Gen2 only for now. To do what Akai's API can't, the add-on calls the MPC app's own
+functions directly in memory. Gen1 MPCs (like the One, Live II, X and Force) run a different,
+32-bit build of that app, so every one of those calls has to be found and tested again.
+
+The plan is to get it working in an emulator first, so all that's left is a check on real
+hardware. If you have a Gen1 and you're up for trying a beta,
+[open an issue](https://github.com/jhirn/mpc-sidekick/issues/new?title=Gen1%20tester) with your
+model and MPC OS version.
+
 ## Install
 
 Sidekick is an [Open MPC](https://open-mpc.github.io) add-on. You need:
 
-- an MPC Live III on **MPC OS 3.11**;
+- a Gen2 MPC on **MPC OS 3.11** (tested on the Live III; on other models some buttons stay off
+  until they're tested);
 - root SSH access to the MPC.
 
 > [!CAUTION]
@@ -110,7 +124,8 @@ Next:
 
 Later:
 
-- **More MPCs and firmware:** the Live II, One and X, and newer firmware.
+- **More MPCs and firmware:** [Gen1](#got-a-gen1-mpc) (the One, Live II, X and Force), more Gen2
+  models, and newer firmware.
 - **The MPC XL's extra buttons** on the Controls tab, for the Live and One.
 - **More layouts:** 4x4 (like the Midi Fighter Twister), 8x2 (like the Launch Control XL),
   16x1 (like the MPC XL).
