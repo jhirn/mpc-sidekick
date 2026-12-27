@@ -9,6 +9,11 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+### Changed
+
+- With a Q-Link picked, an open page no longer asks the MPC about it every 2 seconds in the modes that
+  have no assignments to show (Screen, Volume, Pan, the Sends, MIDI, Step Seq).
+
 ### Fixed
 
 - Two commands sent at the same moment, as a tap on a Q-Link does (its bank, and which Q-Link you

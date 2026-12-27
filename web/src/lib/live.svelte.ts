@@ -1,6 +1,7 @@
 // Live data from the relay: Server-Sent Events (/events), polling /state as a fallback.
 // Also the Q-Link bank and mode the page shows.
 
+import { shouldSelect } from "./selectSync";
 import { settings } from "./settings.svelte";
 import { needsPairing, post } from "./api";
 import { bankLayout, modeHasOwnLayout } from "./modes";
@@ -236,12 +237,14 @@ class Live {
   }
   private selectedSent = -1;
   private selectedAt = 0;
-  /** Tell the add-in which Q-Link to report: on a change, and again if it isn't reporting it (MPC restarted). */
+  /** Tell the add-in which Q-Link to report, when it needs telling (see shouldSelect). */
   syncSelected() {
     if (this.panel?.learn_clear !== true) return;
     const q = this.learnTarget === null ? 0 : this.learnTarget + 1;
-    const reported = q === 0 || this.panel?.assign?.q === q - 1;
-    if (q === this.selectedSent && (reported || Date.now() - this.selectedAt < 2000)) return;
+    const a = this.panel?.assign;
+    const reported = a ? a.q + 1 : null;
+    const sinceSent = Date.now() - this.selectedAt;
+    if (!shouldSelect({ q, sent: this.selectedSent, sinceSent, reported, learnMode: this.learnModes })) return;
     this.selectedSent = q;
     this.selectedAt = Date.now();
     this.send("learn-select-" + q);
