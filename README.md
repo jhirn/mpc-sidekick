@@ -2,8 +2,8 @@
 
 <h1 align="center">MPC Sidekick</h1>
 
-<p align="center"><b>The missing auxiliary screen for your MPC.</b><br>
-It starts with the Q-Links, on your iPad, phone or any browser, with more to come.</p>
+<p align="center"><b>A hybrid display and controller for your MPC, focused on the Q-Links.</b><br>
+Runs in the browser, with touch support for phones and tablets.</p>
 
 <p align="center"><b>v0.4.2</b> · <a href="https://open-mpc.github.io/#p-sidekick"><b>Get it on Open MPC</b></a> · <a href="CHANGELOG.md">changelog</a></p>
 
