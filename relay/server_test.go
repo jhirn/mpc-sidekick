@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -551,5 +552,39 @@ func TestRangeCommand(t *testing.T) {
 	// Go's form parser drops a pair with a ';' in it: the field falls back to "keep", nothing gets through.
 	if got, _ := rangeCommand(form("q=1&t=1&k=p&lo=1;rm")); strings.Contains(got, "rm") {
 		t.Errorf("injected: %q", got)
+	}
+}
+
+// A tap on a Q-Link sends two commands at once (its bank, and which Q-Link to report): both must land.
+func TestCommandsSentAtOnce(t *testing.T) {
+	r := NewRelay(t.TempDir())
+	const n = 24 // under keepCommands, so the file holds them all
+	errs := make(chan error, n)
+	for i := range n {
+		go func() {
+			_, err := r.EnqueuePanel(fmt.Sprintf("qlink learn select %d", i))
+			errs <- err
+		}()
+	}
+	for range n {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+	b, err := os.ReadFile(r.panelCmds.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != n {
+		t.Fatalf("%d commands in the file, want %d", len(lines), n)
+	}
+	last := int64(0)
+	for _, l := range lines {
+		seq, _ := strconv.ParseInt(strings.Fields(l)[0], 10, 64)
+		if seq <= last {
+			t.Fatalf("out of order: %d after %d", seq, last)
+		}
+		last = seq
 	}
 }

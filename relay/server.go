@@ -570,19 +570,21 @@ func rangeCommand(req *http.Request) (string, error) {
 // cmdFile is one command file: "<seq> <command>" per line, newest last, with the
 // last keepCommands kept. Only the relay writes it, always by rename.
 type cmdFile struct {
+	mu    sync.Mutex // held until the file is written: two commands sent at once both land, in order
 	path  string
 	seq   int64
 	queue []string
 }
 
 // Enqueue appends an action for the script.
-func (r *Relay) Enqueue(action string) (int64, error) { return r.enqueue(&r.cmds, action) }
+func (r *Relay) Enqueue(action string) (int64, error) { return r.cmds.enqueue(action) }
 
 // EnqueuePanel appends a command for the panel add-in.
-func (r *Relay) EnqueuePanel(cmd string) (int64, error) { return r.enqueue(&r.panelCmds, cmd) }
+func (r *Relay) EnqueuePanel(cmd string) (int64, error) { return r.panelCmds.enqueue(cmd) }
 
-func (r *Relay) enqueue(f *cmdFile, line string) (int64, error) {
-	r.mu.Lock()
+func (f *cmdFile) enqueue(line string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.seq++
 	seq := f.seq
 	f.queue = append(f.queue, fmt.Sprintf("%d %s", seq, line))
@@ -590,12 +592,10 @@ func (r *Relay) enqueue(f *cmdFile, line string) (int64, error) {
 		f.queue = f.queue[len(f.queue)-keepCommands:]
 	}
 	data := strings.Join(f.queue, "\n") + "\n"
-	path := f.path
-	r.mu.Unlock()
 
-	tmp := path + ".tmp"
+	tmp := f.path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(data), 0o644); err != nil {
 		return 0, err
 	}
-	return seq, os.Rename(tmp, path)
+	return seq, os.Rename(tmp, f.path)
 }

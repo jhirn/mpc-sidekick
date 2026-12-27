@@ -9,6 +9,11 @@ The Open MPC catalog only takes `X.Y.Z`, so a pre-release ships there as its cor
 
 ## [Unreleased]
 
+### Fixed
+
+- Two commands sent at the same moment, as a tap on a Q-Link does (its bank, and which Q-Link you
+  picked), no longer collide in the relay, where one could be held up until the next one.
+
 ## [0.4.2] - 2026-12-25
 
 Tested on an MPC Live III with MPC OS 3.11 (build 20261129170449).
