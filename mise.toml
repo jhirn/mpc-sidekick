@@ -290,7 +290,7 @@ PRE=""
 case "$VERSION" in *-dev) echo "VERSION is $VERSION: a development build, for this MPC only. To publish, set VERSION to the release (CONTRIBUTING, Releasing)." >&2 ;; esac
 rm -f dist/*.zip
 python "$O/tools/release_addin.py" --dir dist/addin --version "$PKG" --repo "$SIDEKICK_REPO" --license MIT \
-  --about "A second screen for the MPC: the 16 Q-Links in a browser, with Q-Link bank and mode switching.$PRE" \
+  --about "A hybrid display and controller for the MPC: the 16 Q-Links in a browser, with Q-Link bank and mode switching.$PRE" \
   --requires "MPC Live III, MPC OS 3.11 (build 20261129170449), with Preferences > Enhancements > Unverified Controller Scripts on. Addin Restore, so it comes back after a reboot." \
   -o dist
 ZIP=$(ls dist/*-mpc-aarch64.zip)
