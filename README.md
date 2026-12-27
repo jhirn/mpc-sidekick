@@ -5,7 +5,7 @@
 <p align="center"><b>A hybrid display and controller for your MPC, focused on the Q-Links.</b><br>
 Runs in the browser, with touch support for phones and tablets.</p>
 
-<p align="center"><b>v0.4.2</b> · <a href="https://open-mpc.github.io/#p-sidekick"><b>Get it on Open MPC</b></a> · <a href="CHANGELOG.md">changelog</a></p>
+<p align="center"><b>v0.4.3</b> · <a href="https://open-mpc.github.io/#p-sidekick"><b>Get it on Open MPC</b></a> · <a href="CHANGELOG.md">changelog</a></p>
 
 <p align="center"><b>Gen2 only</b>, tested on the MPC Live III with MPC OS 3.11 · <a href="#got-a-gen1-mpc">Got a Gen1? Help test it</a></p>
 
